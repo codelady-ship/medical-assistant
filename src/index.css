@@ -181,3 +181,25 @@ textarea { font: inherit; width: 100%; padding: .5rem .75rem; margin-top: .25rem
 .feature b { display: block; font-size: 1.15rem; margin-bottom: .35rem; }
 .landing-login { padding: 3rem 1rem; }
 :root.contrast .band-iris { background: #000; border-top: 3px solid #fff; border-bottom: 3px solid #fff; }
+
+/* Elmi analiz */
+.stats { align-items: center; margin: 1rem 0; }
+.ref { min-height: 32px; min-width: 40px; padding: 0 .4rem; margin: 0 .1rem; font-size: .85rem; background: var(--lilac); border-color: var(--iris); color: var(--ink); }
+.cause { border-top: 1px solid rgba(16,23,34,.12); padding: .6rem 0; }
+.cause p { margin: .35rem 0; }
+.cat { display: inline-block; padding: .15rem .75rem; border-radius: 9999px; font-weight: 700; font-size: .85rem; background: var(--lilac); color: var(--ink); text-transform: capitalize; }
+.cat-endokrin { background: #ffe0b3; } .cat-psixoloji { background: #d9c6ff; } .cat-allergik { background: #ffd1dc; }
+.cat-dermatoloji { background: #c8f0dc; } .cat-infeksion { background: #ffe5e8; }
+.article.has { border-left: 6px solid var(--iris); }
+.arthead { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.artn { font-weight: 700; }
+.lvl { padding: .1rem .6rem; border-radius: 9999px; font-size: .8rem; font-weight: 700; border: 2px solid currentColor; }
+.lvl1, .lvl2, .lvl3 { color: #1e7b34; } .lvl4, .lvl5 { color: var(--iris); } .lvl6, .lvl7, .lvl8 { color: var(--muted); }
+.finding { font-weight: 600; }
+.extlink { align-self: center; color: var(--iris); font-weight: 600; }
+.abstract { line-height: 1.7; background: var(--bg); padding: 1rem; border-radius: 16px; }
+.abstract mark { background: #ffeb3b; color: #101722; padding: .1em .15em; border-radius: 4px; }
+.filereview { border: 2px dashed var(--iris); border-radius: 16px; padding: 1rem; margin-top: .75rem; }
+.loading ol li { margin: .4rem 0; }
+input[type=file] { min-height: auto; padding: .75rem; }
+:root.contrast .abstract mark { background: #ffd600; color: #000; }

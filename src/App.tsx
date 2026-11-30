@@ -6,9 +6,10 @@ import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import Advisor from './Advisor'
 import Hero from './Hero'
+import Research from './Research'
 
 type Role = 'family' | 'doctor'
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -44,6 +45,7 @@ export default function App() {
           <button onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
           <button onClick={() => setScreen({ name: 'support' })}>Dəstək və təlimlər</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
+          {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
           {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
         </div>
       </header>
@@ -79,6 +81,10 @@ export default function App() {
             update({ ...db, members: [...db.members, { ...m, ownerFin: user.fin }] })
             setScreen({ name: 'home' })
           }} existingFins={db.members.map((m) => m.fin)} />
+        )}
+
+        {user && screen.name === 'research' && (
+          <Research initialProblem={screen.problem} initialContext={screen.context} onBack={() => setScreen({ name: 'home' })} />
         )}
 
         {user?.role === 'family' && screen.name === 'advisor' && (
