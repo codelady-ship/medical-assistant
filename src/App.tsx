@@ -1,0 +1,293 @@
+import { useEffect, useState } from 'react'
+import type { DialysisReading, Member } from './types'
+import { checkReading, latestAlerts, worst } from './rules'
+import { isValidFin, load, normFin, save, uid } from './store'
+
+type Role = 'family' | 'doctor'
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' }
+
+const SIZES = [20, 24, 30]
+const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
+
+export default function App() {
+  const [db, setDb] = useState(load)
+  const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
+  const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
+  const [user, setUser] = useState<{ fin: string; role: Role } | null>(null)
+  const [screen, setScreen] = useState<Screen>({ name: 'home' })
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = size + 'px'
+    localStorage.setItem('medasist.size', String(size))
+  }, [size])
+  useEffect(() => {
+    document.documentElement.classList.toggle('contrast', contrast)
+    localStorage.setItem('medasist.contrast', contrast ? '1' : '0')
+  }, [contrast])
+
+  const update = (next: typeof db) => { setDb(next); save(next) }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Ailə Sağlıq Köməkçisi</h1>
+        <div className="tools" aria-label="Görünüş ayarları">
+          <span>Yazı ölçüsü:</span>
+          {SIZES.map((s, i) => (
+            <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 16 + i * 6 }}
+              onClick={() => setSize(s)} aria-label={`Yazı ölçüsü ${i + 1}`}>A</button>
+          ))}
+          <button onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
+          {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
+        </div>
+      </header>
+
+      <main>
+        {!user && <Login onLogin={(fin, role) => setUser({ fin, role })} />}
+
+        {user?.role === 'family' && screen.name === 'home' && (
+          <FamilyHome members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)}
+            readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
+            onAdd={() => setScreen({ name: 'addMember' })} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'addMember' && (
+          <AddMember onCancel={() => setScreen({ name: 'home' })} onSave={(m) => {
+            update({ ...db, members: [...db.members, { ...m, ownerFin: user.fin }] })
+            setScreen({ name: 'home' })
+          }} existingFins={db.members.map((m) => m.fin)} />
+        )}
+
+        {user?.role === 'doctor' && screen.name === 'home' && (
+          <DoctorSearch members={db.members} onOpen={(id) => setScreen({ name: 'member', id })} />
+        )}
+
+        {user && screen.name === 'member' && (() => {
+          const m = db.members.find((x) => x.id === screen.id)
+          if (!m) return null
+          return (
+            <MemberPage member={m} canEdit={user.role === 'family'}
+              readings={db.readings.filter((r) => r.memberId === m.id)}
+              onBack={() => setScreen({ name: 'home' })}
+              onAddReading={(r) => update({ ...db, readings: [...db.readings, r] })} />
+          )
+        })()}
+      </main>
+
+      <footer className="disclaimer">
+        Bu proqram həkimi əvəz etmir və diaqnoz qoymur. Təcili halda <b>103</b>-ə zəng edin.
+        Hazırda yalnız <b>demo (uydurma) məlumat</b> istifadə olunur.
+      </footer>
+    </div>
+  )
+}
+
+function Login({ onLogin }: { onLogin: (fin: string, role: Role) => void }) {
+  const [fin, setFin] = useState('')
+  const [err, setErr] = useState('')
+  const go = (role: Role) => {
+    const f = normFin(fin)
+    if (!isValidFin(f)) { setErr('FİN kod 7 simvol olmalıdır (hərf və rəqəm). Məsələn: 7XYZ789'); return }
+    onLogin(f, role)
+  }
+  return (
+    <section className="card narrow">
+      <h2>Daxil olun</h2>
+      <label htmlFor="fin">Sizin FİN kodunuz</label>
+      <input id="fin" value={fin} maxLength={7} autoComplete="off" inputMode="text"
+        onChange={(e) => { setFin(e.target.value.toUpperCase()); setErr('') }} placeholder="7XYZ789" />
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="stack">
+        <button className="primary big" onClick={() => go('family')}>Ailə üzvü kimi daxil ol</button>
+        <button className="big" onClick={() => go('doctor')}>Həkim kimi daxil ol</button>
+      </div>
+      <p className="hint">Demo: ailə FİN <b>7XYZ789</b>, xəstə FİN <b>5ABC123</b></p>
+    </section>
+  )
+}
+
+function StatusBadge({ readings }: { readings: DialysisReading[] }) {
+  const alerts = latestAlerts(readings)
+  const lvl = readings.length ? worst(alerts) : 'ok'
+  return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
+}
+
+function FamilyHome({ members, readings, onOpen, onAdd }: {
+  members: Member[]; readings: DialysisReading[]; onOpen: (id: string) => void; onAdd: () => void
+}) {
+  const problems = members
+    .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id)) }))
+    .filter((x) => worst(x.alerts) !== 'ok')
+  return (
+    <section>
+      {problems.map(({ m, alerts }) => (
+        <div key={m.id} className={'alertbox ' + worst(alerts)} role="alert">
+          <h2>⚠ {m.name}</h2>
+          <ul>{alerts.map((a, i) => <li key={i}>{a.text}</li>)}</ul>
+          <button className="big" onClick={() => onOpen(m.id)}>Ətraflı bax</button>
+        </div>
+      ))}
+      <h2>Ailə üzvləri</h2>
+      {members.length === 0 && <p>Hələ heç kim əlavə edilməyib.</p>}
+      <div className="list">
+        {members.map((m) => (
+          <button key={m.id} className="memberrow" onClick={() => onOpen(m.id)}>
+            <span className="mname">{m.name}</span>
+            <span className="msub">Dializ · FİN {m.fin}</span>
+            <StatusBadge readings={readings.filter((r) => r.memberId === m.id)} />
+          </button>
+        ))}
+      </div>
+      <button className="primary big" onClick={onAdd}>+ Ailə üzvü əlavə et</button>
+    </section>
+  )
+}
+
+function AddMember({ onSave, onCancel, existingFins }: {
+  onSave: (m: Omit<Member, 'ownerFin'>) => void; onCancel: () => void; existingFins: string[]
+}) {
+  const [name, setName] = useState('')
+  const [fin, setFin] = useState('')
+  const [year, setYear] = useState('')
+  const [err, setErr] = useState('')
+  const submit = () => {
+    const f = normFin(fin)
+    if (!name.trim()) return setErr('Adı yazın')
+    if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır')
+    if (existingFins.includes(f)) return setErr('Bu FİN kod artıq əlavə edilib')
+    onSave({ id: uid(), name: name.trim(), fin: f, birthYear: Number(year) || undefined, condition: 'dializ' })
+  }
+  return (
+    <section className="card narrow">
+      <h2>Ailə üzvü əlavə et</h2>
+      <label htmlFor="n">Adı</label>
+      <input id="n" value={name} onChange={(e) => setName(e.target.value)} />
+      <label htmlFor="f">FİN kodu</label>
+      <input id="f" value={fin} maxLength={7} onChange={(e) => setFin(e.target.value.toUpperCase())} />
+      <label htmlFor="y">Doğum ili (istəyə görə)</label>
+      <input id="y" value={year} inputMode="numeric" maxLength={4} onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))} />
+      <label>Xəstəlik</label>
+      <p className="fixed">Dializ (böyrək çatışmazlığı)</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="row">
+        <button className="primary big" onClick={submit}>Yadda saxla</button>
+        <button className="big" onClick={onCancel}>Geri</button>
+      </div>
+    </section>
+  )
+}
+
+function DoctorSearch({ members, onOpen }: { members: Member[]; onOpen: (id: string) => void }) {
+  const [fin, setFin] = useState('')
+  const [msg, setMsg] = useState('')
+  const search = () => {
+    const m = members.find((x) => x.fin === normFin(fin))
+    if (m) onOpen(m.id)
+    else setMsg('Bu FİN kodla pasiyent tapılmadı')
+  }
+  return (
+    <section className="card narrow">
+      <h2>Pasiyenti tap</h2>
+      <label htmlFor="pf">Pasiyentin FİN kodu</label>
+      <input id="pf" value={fin} maxLength={7} onChange={(e) => { setFin(e.target.value.toUpperCase()); setMsg('') }}
+        onKeyDown={(e) => e.key === 'Enter' && search()} />
+      {msg && <p className="error" role="alert">{msg}</p>}
+      <button className="primary big" onClick={search}>Göstər</button>
+      <p className="hint">Növbəti mərhələdə: həkim yalnız pasiyentin icazəsi ilə görəcək.</p>
+    </section>
+  )
+}
+
+const EMPTY = { weightBefore: '', weightAfter: '', sysBefore: '', diaBefore: '', sysAfter: '', diaAfter: '', pulse: '', ufLiters: '' }
+const FIELDS: [keyof typeof EMPTY, string][] = [
+  ['weightBefore', 'Çəki dializdən ƏVVƏL (kq)'], ['weightAfter', 'Çəki dializdən SONRA (kq)'],
+  ['sysBefore', 'Təzyiq əvvəl — yuxarı'], ['diaBefore', 'Təzyiq əvvəl — aşağı'],
+  ['sysAfter', 'Təzyiq sonra — yuxarı'], ['diaAfter', 'Təzyiq sonra — aşağı'],
+  ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
+]
+
+function MemberPage({ member, readings, canEdit, onBack, onAddReading }: {
+  member: Member; readings: DialysisReading[]; canEdit: boolean; onBack: () => void; onAddReading: (r: DialysisReading) => void
+}) {
+  const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
+  const [form, setForm] = useState(EMPTY)
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [feelsBad, setFeelsBad] = useState(false)
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState('')
+
+  const submit = () => {
+    const nums = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(String(v).replace(',', '.'))]))
+    if (Object.values(nums).some((n) => !n || n < 0)) return setErr('Bütün xanaları rəqəmlə doldurun')
+    onAddReading({ id: uid(), memberId: member.id, date, feelsBad, note, ...(nums as Record<keyof typeof EMPTY, number>) })
+    setForm(EMPTY); setFeelsBad(false); setNote(''); setErr('')
+  }
+
+  return (
+    <section>
+      <button className="big" onClick={onBack}>← Geri</button>
+      <h2>{member.name}</h2>
+      <p className="msub">FİN {member.fin}{member.birthYear ? ` · ${member.birthYear}` : ''} · Dializ</p>
+
+      {(() => {
+        const a = latestAlerts(readings)
+        if (!readings.length) return null
+        return (
+          <div className={'alertbox ' + worst(a)}>
+            <h3>Son vəziyyət: {LEVEL_TEXT[worst(a)]}</h3>
+            {a.length > 0 && <ul>{a.map((x, i) => <li key={i}>{x.text}</li>)}</ul>}
+          </div>
+        )
+      })()}
+
+      {canEdit && (
+        <div className="card">
+          <h3>Bugünkü dializ nəticəsini yaz</h3>
+          <label htmlFor="d">Tarix</label>
+          <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <div className="grid">
+            {FIELDS.map(([k, label]) => (
+              <div key={k}>
+                <label htmlFor={k}>{label}</label>
+                <input id={k} inputMode="decimal" value={form[k]}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
+            Özünü pis hiss edir
+          </label>
+          <label htmlFor="nt">Qeyd</label>
+          <input id="nt" value={note} onChange={(e) => setNote(e.target.value)} />
+          {err && <p className="error" role="alert">{err}</p>}
+          <button className="primary big" onClick={submit}>Yadda saxla</button>
+        </div>
+      )}
+
+      <h3>Tarixçə</h3>
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Maye</th><th>Vəziyyət</th></tr>
+          </thead>
+          <tbody>
+            {sorted.map((r) => {
+              const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
+              const prev = asc[asc.findIndex((x) => x.id === r.id) - 1]
+              const lvl = worst(checkReading(r, prev))
+              return (
+                <tr key={r.id}>
+                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td>
+                  <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters} L</td>
+                  <td><span className={'badge ' + lvl}>{LEVEL_TEXT[lvl]}</span></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
