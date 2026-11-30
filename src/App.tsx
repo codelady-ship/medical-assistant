@@ -5,6 +5,7 @@ import { activeSub, addPlan, isValidFin, load, normFin, save, today, uid } from 
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import Advisor from './Advisor'
+import Hero from './Hero'
 
 type Role = 'family' | 'doctor'
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' }
@@ -50,7 +51,21 @@ export default function App() {
       <main>
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
 
-        {!user && screen.name !== 'support' && <Login onLogin={(fin, role) => setUser({ fin, role })} />}
+        {!user && screen.name !== 'support' && (
+          <div className="landing">
+            <Hero onStart={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })} />
+            <section className="band-iris">
+              <h2>Bir abunə — bütün ailə üçün qayğı</h2>
+              <div className="features">
+                <div className="feature"><b>Gündəlik izləmə</b>Dializ nəticələri, təzyiq, çəki. Problem ehtimalında ekranınızda xəbərdarlıq.</div>
+                <div className="feature"><b>Həkim FİN kodla görür</b>Keçmiş problemlər tarixi ilə, hazırkı fiziki və psixoloji vəziyyət.</div>
+                <div className="feature"><b>24 saat AI məsləhət</b>Həkim və psixoloq yanaşması, ÜST və NHS mənbələri ilə.</div>
+                <div className="feature"><b>Rəsmi video təlimlər</b>İlk yardım, hamiləlik, yeni ana — yalnız peşəkar qurumlardan.</div>
+              </div>
+            </section>
+            <div id="login" className="landing-login"><Login onLogin={(fin, role) => setUser({ fin, role })} /></div>
+          </div>
+        )}
 
         {user?.role === 'family' && screen.name === 'home' && (
           <FamilyHome members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)}
