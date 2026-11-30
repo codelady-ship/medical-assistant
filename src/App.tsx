@@ -26,6 +26,7 @@ export default function App() {
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
   const [user, setUser] = useState<{ fin: string; role: Role } | null>(null)
+  const [aa, setAa] = useState(false)
   const [keys, setKeys] = useState<CloudKeys | null>(null)
   const [cloudAt, setCloudAt] = useState<string>('')
   const [linkCode] = useState(() => new URLSearchParams(location.search).get('link')?.replace(/D/g, '') ?? '')
@@ -86,22 +87,32 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>Ailə Sağlıq Köməkçisi</h1>
-        <div className="tools" aria-label="Görünüş ayarları">
-          <span>Yazı ölçüsü:</span>
-          {SIZES.map((s, i) => (
-            <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 16 + i * 6 }}
-              onClick={() => setSize(s)} aria-label={`Yazı ölçüsü ${i + 1}`}>A</button>
-          ))}
-          <button onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
-          <button onClick={() => setScreen({ name: 'support' })}>Dəstək və təlimlər</button>
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
+        <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label="Ana səhifə">Ailə Sağlıq Köməkçisi</button>
+        <nav className="navlinks" aria-label="Menyu">
+          {!user && <><a href="#kime">Kimə kömək edirik</a><a href="#nece">Necə işləyir</a></>}
+          <button onClick={() => setScreen({ name: 'support' })}>Təlimlər</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>Psixoloq</button>}
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>Həkim / psixoloq tap</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>Həkim tap</button>}
           {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
-          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>💻 Web versiya</button>}
-          {user && <span className="cloud" title="Məlumatlar serverdə şifrəli saxlanılır">{cloudAt === 'xəta' ? '☁️ ✕ saxlanmadı' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
-          {user && <button onClick={logout}>Çıxış</button>}
+          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>💻 Web</button>}
+        </nav>
+        <div className="navright">
+          {user && <span className="cloud" title="Məlumatlar serverdə şifrəli saxlanılır">{cloudAt === 'xəta' ? '☁️ ✕' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          <div className="aa">
+            <button onClick={() => setAa(!aa)} aria-expanded={aa} aria-label="Yazı ölçüsü və kontrast">Aa</button>
+            {aa && (
+              <div className="aapop" role="dialog" aria-label="Görünüş">
+                <p>Yazı ölçüsü</p>
+                <div className="row">{SIZES.map((s, i) => (
+                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-label={`Yazı ölçüsü ${i + 1}`}>A</button>
+                ))}</div>
+                <button className="wide" onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
+              </div>
+            )}
+          </div>
+          {user ? <button onClick={logout}>Çıxış</button>
+            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>Daxil ol</button>}
         </div>
       </header>
 
@@ -114,14 +125,32 @@ export default function App() {
 
         {!user && screen.name !== 'support' && (
           <div className="landing">
-            <Hero onStart={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })} />
-            <section className="band-iris">
-              <h2>Bir abunə — bütün ailə üçün qayğı</h2>
-              <div className="features">
-                <div className="feature"><b>Gündəlik izləmə</b>Dializ nəticələri, təzyiq, çəki. Problem ehtimalında ekranınızda xəbərdarlıq.</div>
-                <div className="feature"><b>Həkim FİN kodla görür</b>Keçmiş problemlər tarixi ilə, hazırkı fiziki və psixoloji vəziyyət.</div>
-                <div className="feature"><b>24 saat AI məsləhət</b>Həkim və psixoloq yanaşması, ÜST və NHS mənbələri ilə.</div>
-                <div className="feature"><b>Rəsmi video təlimlər</b>İlk yardım, hamiləlik, yeni ana — yalnız peşəkar qurumlardan.</div>
+            <Hero onStart={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}
+              onHow={() => document.getElementById('nece')?.scrollIntoView({ behavior: 'smooth' })} />
+            <section id="kime" className="band-iris">
+              <div className="wrap">
+                <h2>Kimə kömək edirik</h2>
+                <p className="sub">Çətin vəziyyətdə olan hər kəsə — özünə, ailəsinə və həkiminə.</p>
+                <div className="who">
+                  <article><span className="wico" aria-hidden>🤰</span><h3>Hamilə və yeni analar</h3><p>Təhlükə əlamətləri, doğuşdan sonrakı əhval, körpə baxımı — ÜST və NHS tövsiyələri ilə, psixoloq dəstəyi ilə.</p></article>
+                  <article><span className="wico" aria-hidden>🩺</span><h3>Xəstələr və yaşlılar</h3><p>Dializ, təzyiq, gündəlik ölçmələr. Təhlükə olanda xəbərdarlıq həm sizə, həm qızınıza, həyat yoldaşınıza gedir.</p></article>
+                  <article><span className="wico" aria-hidden>🧠</span><h3>Psixoloji dəstək</h3><p>Stress, narahatlıq, valideynlik, həyat qərarları. Səsli danışın — rəqəmsal psixoloq dinləyir, sual verir, lazım olsa real psixoloqa yönləndirir.</p></article>
+                  <article><span className="wico" aria-hidden>👨‍👩‍👧</span><h3>Bütün ailə</h3><p>Uşaqdan yaşlıya hər yaş üçün. Ailə psixoloqu hər üzvlə ayrıca danışır, sonra ailəyə birlikdə yol göstərir.</p></article>
+                </div>
+              </div>
+            </section>
+            <section id="nece" className="band-lav">
+              <div className="wrap">
+                <h2>Necə işləyir</h2>
+                <div className="steps">
+                  <article className="step"><b>1</b><h3>FİN kodla daxil olun</h3><p>Bank tətbiqi kimi: FİN + 4 rəqəmli PIN. Məlumatlarınız şifrəli saxlanılır — telefonu dəyişsəniz də geri gəlir.</p></article>
+                  <article className="step"><b>2</b><h3>Danışın və ya yazın</h3><p>Nə narahat edir? Köməkçi əvvəlcə dəqiqləşdirici suallar verir — tələsik nəticə çıxarmır.</p></article>
+                  <article className="step"><b>3</b><h3>Sübutla cavab</h3><p>Hər fikir 30+ elmi məqalədən yoxlanılmış sitatla. Həkiminiz mənbəni açır, əsas cümlələr sarı işarəlidir.</p></article>
+                  <article className="step"><b>4</b><h3>Real mütəxəssis</h3><p>Lazım olanda həkim və ya psixoloqla onlayn/oflayn görüş. Reytinq yalnız real pasiyent rəylərindən.</p></article>
+                </div>
+                <div className="trust">
+                  <span>📚 Europe PMC · ÜST · NHS · FDA</span><span>🔒 Şifrəli, yalnız sizin razılığınızla paylaşılır</span><span>⚖️ Pulla reklam yoxdur</span>
+                </div>
               </div>
             </section>
             <div id="login" className="landing-login"><PinLogin onLogin={login} /></div>

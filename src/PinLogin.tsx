@@ -92,7 +92,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
       {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'fin' ? (
         <>
           <h2>Daxil olun</h2>
-          <div className="segment" role="tablist" aria-label="Kim kimi">
+          <div className="segment roles" role="tablist" aria-label="Kim kimi">
             {ROLES.map((x) => <button key={x.r} role="tab" aria-selected={role === x.r} className={role === x.r ? 'on' : ''} onClick={() => setRole(x.r)}><span aria-hidden>{x.i}</span> {x.t}</button>)}
           </div>
           <label htmlFor="fin">FİN kodunuz</label>

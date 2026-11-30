@@ -303,28 +303,36 @@ select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid v
 .linkbtn { background: none; border: 0; color: var(--iris); min-height: 0; font-weight: 600; }
 .careplan .chips .chipbtn { font-size: .85rem; }
 
-/* ===== WhatsApp üslubu (refero: WhatsApp.com design system) — krem kətan, ağ səth, yaşıl yalnız əsas əməl ===== */
-:root:not(.contrast) {
-  --bg: #fcf5eb;
-  --card: #ffffff;
-  --text: #1c1e21;
-  --ink: #111b21;
-  --muted: #5e5e5e;
-  --border: #d1d7db;
-  --primary: #25d366;
-  --primary-text: #111b21; /* yaşıl üzərində tünd yazı: yaşlılar üçün kontrast ≥ 7:1 */
-  --iris: #25d366;
-  --lilac: #e7f8ec;
-  --link: #0373e9;
-}
-:root:not(.contrast) body { background: var(--bg); }
-:root:not(.contrast) .card { box-shadow: none; border: 1px solid #f0f4f9; border-radius: 16px; }
-:root:not(.contrast) .topbar { background: #fff; border-bottom: 0; box-shadow: none; }
-:root:not(.contrast) a { color: var(--link); }
-:root:not(.contrast) button, :root:not(.contrast) input, :root:not(.contrast) textarea, :root:not(.contrast) select { border-radius: 50px; }
-:root:not(.contrast) textarea { border-radius: 20px; }
-:root:not(.contrast) button { border: 1px solid #1c1e21; }
-:root:not(.contrast) button.primary { border-color: var(--primary); }
+/* ===== DESIGN (2).md — "Healthy Together": midnight ink + electric iris + lavender, Inter, 42px kartlar, pill düymələr =====
+   WhatsApp üslubu YALNIZ söhbət ekranında (.wa) qalır. */
+html, body { overflow-x: clip; }
+body { background: #f9f0ff; font-feature-settings: "ss01" on, "cv11" on; }
+.app { max-width: none; padding: 0; }
+.topbar { position: sticky; top: 0; z-index: 40; margin: 0 !important; min-height: 64px; background: #101722 !important; padding: .5rem clamp(1rem, 4vw, 2.5rem) !important; }
+.topbar h1 { color: #fff; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.03em; display: flex; align-items: center; gap: .5rem; }
+.topbar h1::before { content: "♥"; color: #fe0f83; }
+.topbar .tools { font-size: .85rem; color: rgba(255,255,255,.75); }
+.topbar button { background: transparent; color: #fff !important; border: 1px solid rgba(255,255,255,.28); border-radius: 9999px; min-height: 44px; padding: .4rem 1rem; font-weight: 600; font-size: .85rem; }
+.topbar button:hover { background: rgba(255,255,255,.08); }
+.topbar button.size { min-width: 44px; padding: 0; }
+.topbar button.size.active { background: #4541fe; border-color: #4541fe; }
+.topbar .cloud { color: rgba(255,255,255,.7); }
+main { max-width: 1200px; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 4rem; }
+.card { border-radius: 42px; border: 0; box-shadow: rgba(23,73,77,.15) 0 20px 30px; padding: 24px 28px; }
+input, select { border-radius: 12px; }
+button.primary { background: #4541fe; border-color: #4541fe; color: #fff; }
+.landing { width: auto; margin: 0 calc(-1 * clamp(1rem, 4vw, 2rem)); }
+.landing-login { background: #f9f0ff; padding: 56px 1rem; }
+
+/* Giriş (bank kimi) — rollar kartın içində qalır */
+.bank { max-width: 460px; padding: 32px 28px; }
+.bank h2 { font-size: 1.6rem; letter-spacing: -0.04em; margin: .5rem 0 1rem; }
+.segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: #f9f0ff; border-radius: 9999px; padding: 4px; }
+.segment button { min-width: 0; border: 0; background: none; border-radius: 9999px; min-height: 48px; padding: .35rem .5rem; font-size: .85rem; font-weight: 600; line-height: 1.15; color: #3f424e; white-space: normal; display: flex; align-items: center; justify-content: center; gap: .3rem; }
+.segment button.on { background: #fff; color: #101722; box-shadow: rgba(23,73,77,.15) 0 6px 14px; }
+.segment.roles button { flex-direction: column; border-radius: 20px; min-height: 64px; }
+.segment.roles { border-radius: 24px; }
+.finbox { border-radius: 12px; }
 .cloud { font-size: .85rem; color: var(--muted); white-space: nowrap; align-self: center; }
 
 /* Söhbət ekranı — WhatsApp kimi */
@@ -375,3 +383,66 @@ select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid v
 .excard ul, .excard ol { margin: .2rem 0; padding-left: 1.2rem; }
 .excard a.chipbtn { text-decoration: none; color: #111b21; font-weight: 500; font-size: .9rem; display: inline-flex; align-items: center; }
 .week li { margin: .2rem 0; }
+
+/* ===== Naviqasiya (DESIGN.md: 64px tünd bar, loqo solda, linklər ortada, iris CTA sağda) ===== */
+.topbar { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { background: none !important; border: 0 !important; color: #fff !important; font-weight: 700; font-size: 16px !important; letter-spacing: -0.03em; padding: 0 !important; display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.brand::before { content: "♥"; color: #fe0f83; font-size: 18px; }
+.navlinks { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: center; }
+.navlinks a, .navlinks button { color: #fff !important; text-decoration: none; font-weight: 600; font-size: 14px !important; padding: 8px 14px !important; border-radius: 9999px; border: 0 !important; background: none; min-height: 40px !important; white-space: nowrap; display: inline-flex; align-items: center; }
+.navlinks a:hover, .navlinks button:hover { background: rgba(255,255,255,.08); }
+.navright { display: flex; align-items: center; gap: 8px; }
+.navright > button, .aa > button { font-size: 14px !important; min-height: 40px !important; padding: 8px 16px !important; }
+.topbar .cta { background: #4541fe !important; border-color: #4541fe !important; color: #fff !important; }
+.aa { position: relative; }
+.aapop { position: absolute; right: 0; top: calc(100% + 8px); background: #fff; color: #101722; border-radius: 20px; padding: 16px; box-shadow: rgba(23,73,77,.15) 0 20px 30px; width: 220px; z-index: 50; }
+.aapop p { margin: 0 0 8px; font-weight: 600; font-size: 14px; }
+.aapop button { color: #101722 !important; border-color: rgba(16,23,34,.2) !important; }
+.aapop button.active { background: #4541fe !important; color: #fff !important; }
+.aapop .wide { width: 100%; margin-top: 10px; }
+@media (max-width: 860px) { .navlinks { display: none; } .topbar { flex-direction: row !important; } }
+
+/* ===== Hero ===== */
+.hero { background: #101722; }
+.hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
+.hero-video.on { opacity: 1; }
+.hero-ribbon-svg { position: absolute; left: 0; right: 0; top: 18%; width: 100%; height: 70%; pointer-events: none; }
+.hero-ribbon { display: none; }
+.hero-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(16,23,34,.15), rgba(16,23,34,.75)); pointer-events: none; }
+.hero-copy, .hero-final { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; z-index: 2; }
+.hero .eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #d9c6ff; margin: 0 0 20px; }
+.hero .display { font-size: clamp(48px, 8vw, 92px); line-height: .92; letter-spacing: -0.05em; font-weight: 700; color: #fff; margin: 0; }
+.hero .lead { font-size: clamp(17px, 1.6vw, 22px); line-height: 1.4; color: rgba(255,255,255,.82); max-width: 640px; margin: 24px 0 32px; letter-spacing: -0.02em; }
+.hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.pill { border-radius: 9999px; padding: 14px 28px; font-weight: 600; font-size: 16px; border: 0; min-height: 52px; cursor: pointer; }
+.pill.light { background: #fff; color: #101722; }
+.pill.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }
+.hero-urgent { margin-top: 28px; font-size: 14px; color: rgba(255,255,255,.7); }
+.hero-urgent a { color: #fff; font-weight: 700; }
+.figure, .spark, .hint-scroll, .hero-stage { display: none !important; }
+
+/* ===== Bölmələr ===== */
+.wrap { max-width: 1200px; margin: 0 auto; }
+.band-iris { background: #4541fe; color: #fff; padding: 96px 24px; }
+.band-iris h2, .band-lav h2 { font-size: clamp(36px, 5vw, 64px); line-height: 1.05; letter-spacing: -0.05em; margin: 0 0 12px; }
+.band-iris .sub { font-size: 20px; color: rgba(255,255,255,.8); margin: 0 0 40px; }
+.who { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.who article { background: rgba(255,255,255,.1); border-radius: 42px; padding: 28px; }
+.who h3 { font-size: 22px; letter-spacing: -0.03em; margin: 12px 0 8px; }
+.who p { margin: 0; font-size: 16px; line-height: 1.4; color: rgba(255,255,255,.85); }
+.wico { font-size: 36px; }
+.band-lav { background: #f9f0ff; color: #101722; padding: 96px 24px 40px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
+.step { background: #fff; border-radius: 42px; padding: 28px; box-shadow: rgba(23,73,77,.15) 0 20px 30px; }
+.step b { display: inline-flex; width: 40px; height: 40px; border-radius: 50%; background: #101722; color: #fff; align-items: center; justify-content: center; }
+.step h3 { font-size: 22px; letter-spacing: -0.03em; margin: 14px 0 8px; }
+.step p { margin: 0; color: #3f424e; font-size: 16px; line-height: 1.4; }
+.trust { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+.trust span { background: #d9c6ff; color: #101722; border-radius: 9999px; padding: 8px 16px; font-size: 14px; font-weight: 600; }
+.landing-login { padding: 24px 24px 96px !important; }
+.band-iris .features { display: none; }
+.landing { width: 100vw !important; margin: -1.5rem 0 0 calc(50% - 50vw) !important; }
+.install { left: auto !important; right: 16px; bottom: 16px; transform: none !important; display: flex; gap: 8px; align-items: center; padding: 10px 12px !important; border-radius: 9999px !important; max-width: calc(100vw - 32px); }
+.install button { min-height: 44px !important; margin: 0 !important; font-size: 15px !important; }
+.install p { margin: 0 8px; font-size: 14px; }
+.who h3 { color: #fff !important; } .who p { font-weight: 400; }
