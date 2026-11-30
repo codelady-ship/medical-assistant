@@ -97,6 +97,7 @@ export interface SessionMsg {
   at: string
   voice?: boolean // səslə deyilib
   image?: string // şəklin təsviri (şəklin özü saxlanmır)
+  nonverbal?: string[] // kamera: görünən davranışın neytral təsviri (kadr saxlanmır)
   evidence?: { question: string; claims: { text: string; refs: number[] }[]; articles: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]; counts: { analyzed: number; withEvidence: number; rejectedQuotes: number } }
   crisis?: 'child' | 'self'
 }

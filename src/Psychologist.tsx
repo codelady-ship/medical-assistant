@@ -92,25 +92,53 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
   const endRef = useRef<HTMLDivElement>(null)
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [s.messages.length, busy])
 
+  /* ---- Kamera: yalnız razılıqla; kadr serverdə saxlanılmır, yalnız neytral təsvir qalır ---- */
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const [cam, setCam] = useState<'off' | 'consent' | 'on'>('off')
+  const [consent, setConsent] = useState(false)
+  const stopCam = () => { streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null; setCam('off') }
+  useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), [])
+  const startCam = async () => {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false })
+      streamRef.current = st; setCam('on')
+      requestAnimationFrame(() => { if (videoRef.current) { videoRef.current.srcObject = st; videoRef.current.play().catch(() => {}) } })
+    } catch { setErr('Kameraya icazə verilmədi'); setCam('off') }
+  }
+  const look = async (): Promise<string[] | undefined> => {
+    const v = videoRef.current
+    if (cam !== 'on' || !v || !v.videoWidth) return undefined
+    const k = Math.min(1, 512 / v.videoWidth)
+    const c = document.createElement('canvas'); c.width = v.videoWidth * k; c.height = v.videoHeight * k
+    c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+    try {
+      const o = await post<{ people: number; cues: string[]; qualityOk: boolean }>('/api/psych/observe', { data: c.toDataURL('image/jpeg', 0.7).split(',')[1], mime: 'image/jpeg' })
+      return o.qualityOk && o.cues.length ? [`Kadrda ${o.people} nəfər`, ...o.cues] : undefined
+    } catch { return undefined }
+  }
+
   const save = (messages: SessionMsg[], extra: Partial<Session> = {}) => onSave({ ...s, messages, ...extra })
 
   const ask = async (messages: SessionMsg[], evidence?: string) => {
     const d = await post<{ reply: string; evidenceQuestion: string | null; crisis: 'child' | 'self' | null }>('/api/psych/turn',
-      { messages: messages.map((m) => ({ role: m.role, text: m.image ? `${m.text}\n[Şəklin təsviri: ${m.image}]` : m.text })), profile: s.profile, evidence, name })
+      { messages: messages.map((m) => ({ role: m.role, text: m.text + (m.image ? `\n[Şəklin təsviri: ${m.image}]` : '') + (m.nonverbal ? `\n[Kamera müşahidəsi: ${m.nonverbal.join('; ')}]` : '') })), profile: s.profile, evidence, name })
     return d
   }
 
   const send = async (q: string, opts: { voice?: boolean; image?: string } = {}) => {
     q = q.trim()
     if ((!q && !opts.image) || busy) return
-    let msgs: SessionMsg[] = [...s.messages, { role: 'user', text: q || 'Şəkil əlavə etdim', at: now(), ...opts }]
+    const nonverbal = cam === 'on' ? await look() : undefined
+    let msgs: SessionMsg[] = [...s.messages, { role: 'user', text: q || 'Şəkil əlavə etdim', at: now(), ...opts, ...(nonverbal ? { nonverbal } : {}) }]
+    const voiceReply = autoRead || !!opts.voice // səsli mesaja səsli cavab
     save(msgs); setText(''); setErr('')
     try {
       setBusy('Psixoloq düşünür…')
       const d = await ask(msgs)
       msgs = [...msgs, { role: 'ai', text: d.reply, at: now(), crisis: d.crisis ?? undefined }]
       save(msgs)
-      if (autoRead) speak(d.reply)
+      if (voiceReply) speak(d.reply)
       if (d.evidenceQuestion) {
         setBusy('Elmi mənbələr yoxlanılır (30+ məqalə, 1–3 dəqiqə)…')
         const r = await post<Result>('/api/evidence/analyze', { problem: d.evidenceQuestion, context: s.profile })
@@ -127,7 +155,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
           },
         }]
         save(msgs)
-        if (autoRead) speak(d2.reply)
+        if (voiceReply) speak(d2.reply)
       }
     } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
   }
@@ -182,8 +210,9 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
               <input autoFocus aria-label="Assistentin adı" value={nameDraft} maxLength={30} onChange={(e) => setNameDraft(e.target.value)} onBlur={rename} />
             </form>
           ) : <b>{name}</b>}
-          <span className="msub">{busy ? 'yazır…' : listening ? 'sizi dinləyir…' : 'rəqəmsal psixoloq · onlayn'}</span>
+          <span className="msub">{busy ? 'yazır…' : listening ? 'sizi dinləyir…' : cam === 'on' ? '📷 kamera açıqdır' : 'rəqəmsal psixoloq · onlayn'}</span>
         </div>
+        <button className={'waicon' + (cam === 'on' ? ' camon' : '')} onClick={() => (cam === 'on' ? stopCam() : setCam('consent'))} aria-label={cam === 'on' ? 'Kameranı bağla' : 'Kameranı aç'} title="Kamera">📷</button>
         <button className="waicon" onClick={() => { setNameDraft(name); setRenaming(true) }} aria-label="Assistentə ad ver" title="Assistentə ad ver">✏️ Ad ver</button>
       </header>
       <div className="watools">
@@ -191,6 +220,20 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
         <label className="check"><input type="checkbox" checked={autoRead} onChange={(e) => { setAutoRead(e.target.checked); localStorage.setItem('medasist.autoread', e.target.checked ? '1' : '0') }} /> Cavabları səslə oxu</label>
       </div>
 
+      {cam === 'consent' && (
+        <div className="camconsent" role="dialog" aria-label="Kamera razılığı">
+          <h3>📷 Kamera ilə seans</h3>
+          <p>{name} danışarkən duruşu, baxışı, əl və üz hərəkətlərini <b>görüb neytral qeyd edəcək</b> və real psixoloq kimi bunu incə sual vermək üçün istifadə edəcək.</p>
+          <ul>
+            <li>Üz ifadəsindən emosiyanı “oxumaq” elmi cəhətdən etibarlı deyil — ona görə nəticə çıxarılmır, yalnız soruşulur.</li>
+            <li>Video yazılmır. Hər mesajda bir kadr təsvir üçün göndərilir və saxlanılmır; söhbətdə yalnız mətn təsviri qalır.</li>
+            <li>Kimlik, yaş, görünüş qiymətləndirilmir.</li>
+          </ul>
+          <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Kadrda olan hər kəs razıdır (uşaqlar üçün valideyn razılığı)</label>
+          <div className="row"><button className="primary" disabled={!consent} onClick={startCam}>Kameranı aç</button><button onClick={() => setCam('off')}>İmtina</button></div>
+        </div>
+      )}
+      {cam === 'on' && <video ref={videoRef} className="campip" muted playsInline aria-label="Kamera önbaxışı" />}
       <div className="wachat" aria-live="polite">
         <p className="waday">{new Date(s.startedAt).toLocaleDateString('az-AZ')}</p>
         <p className="wanote">🔒 Söhbət şifrəli şəkildə serverdə saxlanılır. {name} lisenziyalı psixoloqu əvəz etmir.</p>
@@ -199,6 +242,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
             {m.voice && <span className="wavoice">🎤 Səsli mesaj</span>}
             {m.image && <p className="msub">🖼 Şəklin təsviri: {m.image}</p>}
             <p>{m.text}</p>
+            {m.nonverbal && <details className="nv"><summary>📷 Görünən davranış</summary><ul>{m.nonverbal.map((c, j) => <li key={j}>{c}</li>)}</ul></details>}
             {m.crisis && (
               <div className="alertbox danger">
                 {m.crisis === 'child'

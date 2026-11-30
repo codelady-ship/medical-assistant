@@ -6,7 +6,7 @@ import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
 import { cloudRoutes } from './cloud.mjs'
-import { familyReport, sessionSummary, sessionTurn, tts } from './psych.mjs'
+import { familyReport, observe, sessionSummary, sessionTurn, tts } from './psych.mjs'
 
 const PORT = Number(process.env.PORT || 5181)
 
@@ -52,6 +52,10 @@ const routes = {
   '/api/psych/turn': async ({ messages, profile, evidence, name }) => {
     if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
     return sessionTurn({ messages, profile: String(profile || '').slice(0, 1000), evidence: evidence ? String(evidence).slice(0, 12000) : null, name: String(name || '').replace(/[^\p{L}\p{N} .'-]/gu, '').slice(0, 30) })
+  },
+  '/api/psych/observe': async ({ data, mime }) => {
+    if (typeof data !== 'string' || mime !== 'image/jpeg' || data.length > 2_000_000) throw bad('Kadr səhvdir')
+    return observe({ data, mime }) // kadr saxlanılmır
   },
   '/api/psych/summary': async ({ messages }) => {
     if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')

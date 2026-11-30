@@ -359,3 +359,12 @@ select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid v
 .qr { display: block; margin: 1rem auto; border-radius: 16px; border: 1px solid #e9edef; }
 .linkcode { font-size: 2rem; letter-spacing: .15em; font-weight: 700; margin: .25rem 0; }
 @media (max-width: 640px) { .wa { height: calc(100dvh - 160px); border-radius: 0; margin: 0 -.75rem; } .wachat { padding: .75rem 3%; } .wabubble { max-width: 88%; } }
+
+/* Kamera */
+.wa { position: relative; }
+.waicon.camon { background: #25d366; border-color: #25d366 !important; }
+.campip { position: absolute; top: 120px; right: 12px; width: 132px; aspect-ratio: 3/4; object-fit: cover; border-radius: 16px; border: 3px solid #fff; z-index: 5; transform: scaleX(-1); background: #111b21; }
+.camconsent { background: #fff; margin: .5rem .9rem; padding: 1rem; border-radius: 16px; }
+.camconsent ul { padding-left: 1.2rem; font-size: .92rem; }
+.nv { font-size: .8rem; color: #54656f; margin-top: .25rem; }
+.nv ul { margin: .2rem 0; padding-left: 1.1rem; }

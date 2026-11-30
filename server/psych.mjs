@@ -30,7 +30,13 @@ Seans qaydası:
    • Məsləhəti AYRI-AYRI ver: (a) tələbənin özü üçün — konkret növbəti addım (məs. bu həftə seçdiyi ixtisasda oxuyan 2 nəfərlə danışmaq, ixtisasın 1-ci kurs fənlərinə baxmaq, "ən pis ssenari" planı); (b) ana üçün və (c) ata üçün — valideynin dediyi konkret narahatlığa uyğun, muxtariyyəti dəstəkləyən ünsiyyət (məs. "sən nə düşünürsən?" ilə başlamaq, qərarı onun yerinə verməmək, öz qorxusunu övladın üzərinə köçürməmək); (d) ailə birlikdə — strukturlaşdırılmış ailə söhbəti (vaxt, qaydalar: sözü kəsmədən dinləmək, hər kəs 1 qorxu + 1 ümid deyir).
    • Valideyn/tələbə sözlərindən sitat gətir ki, cavab fərdi olsun. Ailə üzvlərindən birini "günahkar" etmə.
    • "Bu seçim uğur gətirəcəkmi?", "bu ixtisas gələcəkdə tələb olunacaqmı?" kimi fakt suallarında — özündən demə, evidenceQuestion yaz.
-10. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
+10. KAMERA MÜŞAHİDƏSİ ("[Kamera müşahidəsi: ...]" bloku): bunlar yalnız görünən qeyri-verbal davranışın neytral təsviridir.
+   Elmi qayda: üz ifadəsi və bədən dili emosiyanı etibarlı şəkildə GÖSTƏRMİR (eyni ifadə fərqli hisslər deməkdir; mədəniyyət və şəxsiyyətdən asılıdır).
+   Real psixoloq kimi davran: müşahidəni NƏTİCƏ kimi demə ("siz qəzəblisiniz", "yalan deyirsiniz" QADAĞANDIR). Lazım olanda incə və bir dəfə əks etdir, sual kimi:
+   "Atanızdan danışanda başınızı aşağı saldığınızı gördüm — bu mövzu sizin üçün necədir?" Söz ilə bədən dili uyğun gəlmirsə, mühakiməsiz maraqla soruş.
+   Ailə seansında: kimin kimə baxdığı, kimin danışarkən digərinin reaksiyası, məsafə — yalnız söhbəti açmaq üçün, heç kəsi ittiham etmədən. Hər mesajda müşahidəni xatırlatma — yalnız mənalı olanda.
+   Göz yaşı, kəskin həyəcan görünürsə — tempi yavaşlat, dəstək ver.
+11. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
 JSON: {"reply":"...","evidenceQuestion":null,"crisis":null}`
 
 export async function sessionTurn({ messages, profile = '', evidence = null, name = '' }) {
@@ -40,7 +46,7 @@ export async function sessionTurn({ messages, profile = '', evidence = null, nam
     temperature: 0.4,
     system: SESSION + (name ? `
 
-İstifadəçi sənə "${name}" adı verib — özünü bu adla təqdim et.` : '') + (profile ? `\n\nİstifadəçi haqqında: ${profile}` : '') + ev,
+İstifadəçi sənə "${name}" adı verib — bu sənin adındır. Özünü yalnız söhbətin İLK cavabında təqdim et, sonra "Salam, mən ..." təkrarlama.` : '') + (profile ? `\n\nİstifadəçi haqqında: ${profile}` : '') + ev,
     messages: messages.slice(-24).map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: String(m.text).slice(0, 3000) })),
   })
   // Təhlükəsizlik AI-ın qərarına buraxılmır: açar sözlər həmişə resursları göstərir
@@ -145,5 +151,25 @@ Sübutsuz iddia yazma. Azərbaycan dilində. JSON: {"dynamics":[{"text":"...","r
     steps: (Array.isArray(fin.steps) ? fin.steps : []).map(String).slice(0, 8),
     evidenceCounts: ev.counts,
     articles: ev.articles.filter((a) => cited.has(a.n)).map(({ n, title, year, level, quotes, pmid, doi, abstract, finding }) => ({ n, title, year, level, quotes, pmid, doi, abstract, finding })),
+  }
+}
+
+/* ---------- Kamera: qeyri-verbal davranışın NEYTRAL təsviri (emosiya etiketi yox, şəxsiyyət yox) ---------- */
+export async function observe({ data, mime }) {
+  const out = await gemini({
+    json: true,
+    temperature: 0.2,
+    system: `Sən psixoloq üçün kadrda GÖRÜNƏN qeyri-verbal davranışı neytral təsvir edən köməkçisən.
+QADAĞAN: emosiya adı vermək (qəzəbli, kədərli, yalan deyir və s.), diaqnoz, şəxsiyyət/kimlik, irq, yaş təxmini (yalnız "uşaq" / "böyük" deyə bilərsən), görünüş haqqında qiymət.
+İCAZƏLİ — müşahidə olunan hərəkətlər: kadrda neçə nəfər; duruş (irəli əyilib, arxaya söykənib, çiyinlər qalxıb); baxış istiqaməti (kameraya, aşağı, yana, bir-birinə);
+üz hərəkətləri əzələ dili ilə (qaşlar çatılıb/qalxıb, dodaqlar sıxılıb, gülümsəmə, göz yaşı görünür); əllər (qollar çarpaz, əllər üzdə, barmaqlarla oynayır); insanlar arası məsafə və toxunma.
+Əmin deyilsənsə yazma. Şəkil qaranlıq/bulanıqdırsa "qualityOk": false.
+Azərbaycan dilində, qısa. JSON: {"people":1,"cues":["..."],"qualityOk":true}`,
+    messages: [{ role: 'user', text: 'Bu kadrda görünən qeyri-verbal davranışı təsvir et.', image: { mime, data } }],
+  })
+  return {
+    people: Number(out.people) || 0,
+    cues: (Array.isArray(out.cues) ? out.cues : []).map(String).filter((c) => !/qəzəbl|kədərl|yalan|depress|narahat(dır|dı)|xoşbəxt/i.test(c)).slice(0, 6),
+    qualityOk: out.qualityOk !== false,
   }
 }

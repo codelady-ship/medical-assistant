@@ -52,6 +52,9 @@
 - [x] Tətbiqi silib yenidən yükləyəndə: FİN → "Məlumatları geri gətir" → köhnə PIN; serverdə 5 səhvdə 15 dəq blok
 - [x] Web versiya (WhatsApp Web kimi): kompüterdə QR/8 rəqəmli kod → telefonda təsdiq → açar ECDH ilə uçdan-uca şifrəli ötürülür
 - [x] Həyat qərarları (tələbə, ixtisas seçimi): MI, qərar balansı, dəyərlər (ACT), Holland, SDT, ailə sistemləri; tələbə/ana/ata/ailə üçün ayrı-ayrı, konkret detallara əsaslanan məsləhət
+- [x] Səsli mesaja avtomatik səsli cavab (yazmağa ərinən üçün)
+- [x] Kamera (razılıqla): hər mesajda bir kadr → görünən qeyri-verbal davranışın neytral təsviri (emosiya etiketi yox, kimlik yox, kadr saxlanmır) → psixoloq bunu yalnız incə sual üçün istifadə edir
+- [ ] Kamera: klinik psixoloqla yoxlanılmalı; Aİ AI Aktı emosiya tanımanı təhsil/iş yerində qadağan edir — bu modul yalnız şəxsi istifadə üçün
 - [ ] 4 rəqəmli PIN zəifdir: real versiyada server tərəfi giriş + SMS OTP, daha uzun PIN/biometrik
 - [ ] Real ödəniş (bank/kart provayderi), video görüş linki, SMS OTP, lisenziyanın rəsmi reyestrdən yoxlanılması, şikayət/moderasiya
 - [ ] App Store / Google Play: PWA-nı Capacitor ilə paketləmək (developer hesabları owner-dən)
