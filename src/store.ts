@@ -1,4 +1,4 @@
-import type { DialysisReading, MedEvent, Member, Notice, Plan, PsychCheck, Subscription } from './types'
+import type { DialysisReading, MedEvent, Member, Notice, Session, Plan, PsychCheck, Subscription } from './types'
 
 /**
  * Hələlik məlumat yalnız bu brauzerdə (localStorage) saxlanır, demo məlumatı SİNTETİKDİR.
@@ -13,6 +13,7 @@ export interface DB {
   subs: Subscription[]
   notices: Notice[]
   history: MedEvent[]
+  sessions: Session[]
 }
 
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
@@ -56,7 +57,7 @@ function seed(): DB {
   return { members: [m], readings, psych, subs: [], notices: [], history: [
     { id: 'h1', memberId: m.id, date: '2025-03', text: 'Mədə xorası, müalicə alıb', organ: 'mədə', by: 'həkim' },
     { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
-  ] }
+  ], sessions: [] }
 }
 
 export function load(): DB {
@@ -64,7 +65,7 @@ export function load(): DB {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [] }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [] }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

@@ -5,6 +5,7 @@ import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
+import { sessionSummary, sessionTurn, tts } from './psych.mjs'
 
 const PORT = Number(process.env.PORT || 5181)
 
@@ -47,6 +48,14 @@ const routes = {
     if (!problem?.trim()) throw bad('Problemi yazın')
     return analyze({ problem: String(problem).slice(0, 3000), context: String(context || '').slice(0, 6000), answers: Array.isArray(answers) ? answers.slice(0, 10) : [] })
   },
+  '/api/psych/turn': async ({ messages, profile, evidence }) => {
+    if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
+    return sessionTurn({ messages, profile: String(profile || '').slice(0, 1000), evidence: evidence ? String(evidence).slice(0, 12000) : null })
+  },
+  '/api/psych/summary': async ({ messages }) => {
+    if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
+    return sessionSummary({ messages })
+  },
   '/api/rx/check': async ({ drugs, patient }) => {
     const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean).slice(0, 10)
     if (!list.length) throw bad('Ən azı bir dərman yazın')
@@ -68,6 +77,14 @@ const routes = {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
+  if (req.method === 'POST' && req.url === '/api/tts') {
+    if (!hasKey()) return send(503, { error: 'AI qoşulmayıb' })
+    let b = ''; for await (const c of req) { b += c; if (b.length > 20_000) return send(413, { error: 'çox uzun' }) }
+    try {
+      const audio = await tts(String(JSON.parse(b || '{}').text || ''))
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); return res.end(audio)
+    } catch (e) { console.error('tts', e.message); return send(502, { error: 'Səsli oxuma alınmadı' }) }
+  }
   const handler = req.method === 'POST' && routes[req.url]
   if (!handler) return send(404, { error: 'not found' })
   if (!hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })

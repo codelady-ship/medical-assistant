@@ -89,3 +89,29 @@ export interface HistoryEvent {
   level: Level
   text: string
 }
+
+/** Rəqəmsal psixoloq seansı — transkript saxlanılır; "shared" = pasiyent psixoloqla paylaşmağa razıdır */
+export interface SessionMsg {
+  role: 'user' | 'ai'
+  text: string
+  at: string
+  voice?: boolean // səslə deyilib
+  image?: string // şəklin təsviri (şəklin özü saxlanmır)
+  evidence?: { question: string; claims: { text: string; refs: number[] }[]; articles: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]; counts: { analyzed: number; withEvidence: number; rejectedQuotes: number } }
+  crisis?: 'child' | 'self'
+}
+
+export interface SessionSummary {
+  reason: string; themes: string[]; strengths: string[]; concerns: string[]
+  stepsAgreed: string[]; riskFlags: string[]; questionsForPsychologist: string[]
+}
+
+export interface Session {
+  id: string
+  ownerFin: string
+  startedAt: string
+  profile: string // məs. "Yeni valideyn, uşaq 8 aylıq"
+  messages: SessionMsg[]
+  summary?: SessionSummary
+  shared: boolean
+}

@@ -33,6 +33,11 @@
 - [ ] SMS/WhatsApp bildiriş — provayder lazımdır (məs. yerli SMS şlüzü); hazırda yalnız tətbiq daxilində
 - [ ] myGov / TRƏS: FİN ilə analizləri avtomatik götürmək — RƏSMİ API və razılaşma olmadan mümkün deyil (docx §6, §16). Adapter yeri saxlanılıb; indilik PDF/şəkil/əl ilə
 - [ ] Azərbaycanda qeydiyyatlı dərman reyestri ilə uyğunlaşdırma (hazırda ticarət adı → maddə AI ilə + FDA-da təsdiq)
+- [x] Rəqəmsal psixoloq: seans (mətn + səs: Chrome az-AZ tanıma, Gemini TTS oxuma), hər dəfə bir sual, MI/KDT/ÜST valideynlik; uşağa təsir sualında 30+ məqalə analizi və yalnız sübutla izah
+- [x] Təhlükəsizlik: uşaq zorakılığı/özünə zərər açar sözləri → 116 111 / 102 / 103 (AI-dan asılı olmadan)
+- [x] Uşaq rəsmi/şəkli: yalnız təsvir, rəsmlə diaqnoz qoyulmadığı açıq deyilir
+- [x] Seans transkripti + xülasə (SOAP-a yaxın); pasiyent razılığı ilə real psixoloq FİN kodla görür (+ həkim qeydləri, PHQ-4)
+- [ ] Real paylaşma üçün backend: hazırda məlumat bir brauzerdədir — psixoloq başqa kompüterdən görə bilməz
 - [ ] Gemini pulsuz limiti: bir elmi analiz ≈ 6 çağırış; çox istifadədə 429 — ödənişli plan və ya keş
 
 ## Mərhələ 2 — UI-ni yaşlılarla yoxlamaq

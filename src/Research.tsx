@@ -1,14 +1,14 @@
 import { useState } from 'react'
 
 /* Server cavabının tipləri (server/evidence.mjs) */
-interface Article {
+export interface Article {
   n: number; id: string; pmid: string | null; pmcid: string | null; doi: string | null
   title: string; journal: string; year: number | null; authors: string; openAccess: boolean
   level: string; levelRank: number; abstract: string; quotes: string[]; finding: string; relevant: boolean
 }
-interface Claim { text: string; refs: number[] }
+export interface Claim { text: string; refs: number[] }
 interface Cause extends Claim { category: string; checks: string }
-interface Result {
+export interface Result {
   query: string; totalHits: number
   counts: { analyzed: number; withEvidence: number; rejectedQuotes: number }
   articles: Article[]
@@ -220,7 +220,7 @@ function Refs({ refs, onRef }: { refs: number[]; onRef: (n: number) => void }) {
   ))}</>
 }
 
-function Claims({ items, onRef }: { items: Claim[]; onRef: (n: number) => void }) {
+export function Claims({ items, onRef }: { items: Claim[]; onRef: (n: number) => void }) {
   if (!items.length) return <p className="msub">Sübutla dəstəklənən nəticə yoxdur.</p>
   return <ul>{items.map((c, i) => <li key={i}>{c.text} <Refs refs={c.refs} onRef={onRef} /></li>)}</ul>
 }
@@ -240,7 +240,7 @@ export function Highlighted({ text, quotes }: { text: string; quotes: string[] }
   return <p className="abstract">{parts.map((p, i) => p.m ? <mark key={i}>{p.t}</mark> : <span key={i}>{p.t}</span>)}</p>
 }
 
-function ArticleCard({ a, open, onToggle }: { a: Article; open: boolean; onToggle: () => void }) {
+export function ArticleCard({ a, open, onToggle }: { a: Article; open: boolean; onToggle: () => void }) {
   const has = a.quotes.length > 0
   return (
     <div id={'art-' + a.n} className={'card article' + (has ? ' has' : '')}>

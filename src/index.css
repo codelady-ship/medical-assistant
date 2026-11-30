@@ -227,3 +227,11 @@ input[type=file] { min-height: auto; padding: .75rem; }
 .reminder p { margin: .3rem 0; }
 .reminder blockquote { margin: .5rem 0; padding: .5rem .75rem; background: #fffbe0; border-radius: 10px; color: #101722; }
 .reminder mark { background: #ffeb3b; color: #101722; }
+
+/* Rəqəmsal psixoloq */
+.speak { min-height: 40px; margin-top: .4rem; font-size: .9rem; }
+.mic.on { background: var(--danger); color: #fff; border-color: var(--danger); animation: pulse 1.4s ease-in-out infinite; }
+.filebtn { display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--border); border-radius: 9999px; padding: .6rem 1.4rem; min-height: 60px; cursor: pointer; font-weight: 600; background: var(--card); margin: .5rem 0; }
+.evblock { margin-top: .75rem; padding: .75rem; background: var(--bg); border-radius: 16px; border: 2px solid var(--lilac); }
+.evblock ul { margin: .3rem 0; padding-left: 1.2rem; }
+.summarybox { background: var(--bg); border-radius: 16px; padding: 1rem; margin: .75rem 0; }

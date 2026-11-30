@@ -9,9 +9,10 @@ import Hero from './Hero'
 import Research from './Research'
 import { AlertList, Contacts, NoticeBanner } from './Alarm'
 import { History, RxCheck } from './Rx'
+import { PsychSessions, PsychologistView } from './Psychologist'
 
-type Role = 'family' | 'doctor'
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string }
+type Role = 'family' | 'doctor' | 'psychologist'
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -64,6 +65,7 @@ export default function App() {
           <button onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
           <button onClick={() => setScreen({ name: 'support' })}>Dəstək və təlimlər</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>Psixoloq</button>}
           {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
           {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
         </div>
@@ -110,6 +112,15 @@ export default function App() {
 
         {user && screen.name === 'research' && (
           <Research initialProblem={screen.problem} initialContext={screen.context} onBack={() => setScreen({ name: 'home' })} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'psych' && (
+          <PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
+            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} />
+        )}
+
+        {user?.role === 'psychologist' && screen.name === 'home' && (
+          <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} />
         )}
 
         {user?.role === 'family' && screen.name === 'advisor' && (
@@ -175,6 +186,7 @@ function Login({ onLogin }: { onLogin: (fin: string, role: Role) => void }) {
       <div className="stack">
         <button className="primary big" onClick={() => go('family')}>Ailə üzvü kimi daxil ol</button>
         <button className="big" onClick={() => go('doctor')}>Həkim kimi daxil ol</button>
+        <button className="big" onClick={() => go('psychologist')}>Psixoloq kimi daxil ol</button>
       </div>
       <p className="hint">Demo: ailə FİN <b>7XYZ789</b>, xəstə FİN <b>5ABC123</b></p>
     </section>
