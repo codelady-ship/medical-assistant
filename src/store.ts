@@ -1,10 +1,10 @@
-import type { DialysisReading, MedEvent, Member, Notice, Session, Plan, PsychCheck, Subscription } from './types'
+import type { Appointment, CarePlan, DialysisReading, FamilyReport, MedEvent, Member, Notice, Pro, Review, Session, Plan, PsychCheck, Subscription } from './types'
 
 /**
  * Hələlik məlumat yalnız bu brauzerdə (localStorage) saxlanır, demo məlumatı SİNTETİKDİR.
  * Növbəti mərhələdə backend (Spring Boot + PostgreSQL) və FİN ilə təhlükəsiz giriş gələcək.
  */
-const KEY = 'medasist.v4'
+const KEY = 'medasist.v5'
 
 export interface DB {
   members: Member[]
@@ -14,6 +14,11 @@ export interface DB {
   notices: Notice[]
   history: MedEvent[]
   sessions: Session[]
+  pros: Pro[]
+  appointments: Appointment[]
+  familyReports: FamilyReport[]
+  reviews: Review[]
+  carePlans: CarePlan[]
 }
 
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
@@ -33,6 +38,29 @@ export function addPlan(start: string, plan: Plan): string {
 
 export const activeSub = (db: DB, fin: string) =>
   db.subs.find((s) => s.ownerFin === fin && s.end >= today())
+
+/** DEMO profillər — uydurma şəxslərdir, real həkim deyil */
+const WEEK = [1, 2, 3, 4, 5]
+export const DEMO_PROS: Pro[] = [
+  { id: 'p1', fin: '1DOC001', kind: 'həkim', name: 'Dr. Aysel Məmmədova (demo)', specialty: 'LOR — qulaq, burun, boğaz', license: 'DEMO-LOR-0001', verified: true,
+    hospital: 'Demo Klinika №1', sector: 'özəl', address: 'Bakı (demo ünvan)', hours: WEEK.map((day) => ({ day, from: '09:00', to: '13:00' })), modes: ['oflayn', 'onlayn'], price: 40, slotMin: 30,
+    bio: 'Uşaq və böyüklərdə xroniki sinusit, adenoid, eşitmə problemləri.', education: 'Tibb Universiteti (demo), LOR rezidenturası',
+    works: [{ title: 'Uşaqlarda adenoid hipertrofiyası: 5 illik müşahidə (demo)', year: 2024 }, { title: 'Endoskopik sinus cərrahiyyəsi təcrübəsi (demo)', year: 2022 }], languages: ['az', 'ru', 'en'], demo: true },
+  { id: 'p2', fin: '1PSY002', kind: 'psixoloq', name: 'Leyla Həsənova (demo)', specialty: 'Ailə və uşaq psixoloqu', license: 'DEMO-PSY-0002', verified: true,
+    hospital: 'Demo Psixoloji Mərkəz', sector: 'özəl', address: 'Bakı (demo ünvan)', hours: [2, 4, 6].map((day) => ({ day, from: '10:00', to: '18:00' })), modes: ['onlayn', 'oflayn'], price: 50, slotMin: 50,
+    bio: 'Valideyn–uşaq münasibətləri, doğuşdan sonrakı depressiya, ailə seansları. KDT və sübut əsaslı valideynlik proqramları.', education: 'Psixologiya magistri (demo), KDT sertifikatı',
+    works: [{ title: 'Yeni valideynlərdə stress: qrup proqramı nəticələri (demo)', year: 2025 }], languages: ['az', 'tr'], demo: true },
+  { id: 'p3', fin: '1DOC003', kind: 'həkim', name: 'Dr. Rauf Quliyev (demo)', specialty: 'Nefroloq — böyrək, dializ', license: 'DEMO-NEF-0003', verified: false,
+    hospital: 'Demo Dializ Mərkəzi', sector: 'dövlət', address: 'Sumqayıt (demo ünvan)', hours: WEEK.map((day) => ({ day, from: '14:00', to: '18:00' })), modes: ['oflayn'], price: 35, slotMin: 30,
+    bio: 'Hemodializ xəstələrinin izlənməsi, maye və təzyiq nəzarəti.', education: 'Tibb Universiteti (demo), nefrologiya', works: [], languages: ['az', 'ru'], demo: true },
+]
+
+/** Demo rəylər (uydurma) — real sistemdə yalnız görüşdən sonra pasiyent yazır */
+export const DEMO_REVIEWS: Review[] = [
+  { id: 'r1', proId: 'p1', appointmentId: 'demo-a1', patientFin: '9AAA001', stars: 5, text: 'Diqqətli idi, hər şeyi izah etdi (demo rəy).', date: '2026-10-12', demo: true },
+  { id: 'r2', proId: 'p1', appointmentId: 'demo-a2', patientFin: '9AAA002', stars: 4, text: 'Növbə bir az gecikdi, amma müalicə kömək etdi (demo rəy).', date: '2026-11-02', demo: true },
+  { id: 'r3', proId: 'p2', appointmentId: 'demo-a3', patientFin: '9AAA003', stars: 5, text: 'Valideyn kimi özümü günahkar hiss etmədim, konkret addımlar verdi (demo rəy).', date: '2026-11-15', demo: true },
+]
 
 function seed(): DB {
   const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789',
@@ -57,7 +85,7 @@ function seed(): DB {
   return { members: [m], readings, psych, subs: [], notices: [], history: [
     { id: 'h1', memberId: m.id, date: '2025-03', text: 'Mədə xorası, müalicə alıb', organ: 'mədə', by: 'həkim' },
     { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
-  ], sessions: [] }
+  ], sessions: [], pros: DEMO_PROS, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [] }
 }
 
 export function load(): DB {
@@ -65,7 +93,7 @@ export function load(): DB {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [] }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [] }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

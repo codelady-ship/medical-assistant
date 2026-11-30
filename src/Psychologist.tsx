@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
+import type { CarePlan, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
 import { ArticleCard, type Article, type Result } from './Research'
 import { uid } from './store'
 import { gad2, phq2 } from './rules'
@@ -39,20 +39,24 @@ async function speak(text: string) {
 
 /* ---------- Seanslar siyahısı ---------- */
 
-export function PsychSessions({ fin, sessions, onSave, onResearch, onBack }: {
-  fin: string; sessions: Session[]; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void
+export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFindPro, onFamily }: {
+  fin: string; sessions: Session[]; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; onFamily: () => void
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [profile, setProfile] = useState('')
   const mine = sessions.filter((s) => s.ownerFin === fin).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const open = mine.find((s) => s.id === openId)
-  if (open) return <SessionView s={open} onSave={onSave} onResearch={onResearch} onBack={() => setOpenId(null)} />
+  if (open) return <SessionView s={open} onSave={onSave} onResearch={onResearch} onFindPro={onFindPro} onBack={() => setOpenId(null)} />
 
   return (
     <section>
       <button className="big" onClick={onBack}>← Geri</button>
       <h2>Rəqəmsal psixoloq</h2>
       <p>Fikirlərinizi yazın və ya <b>səslə danışın</b>. Psixoloq suallar verir, uşağa və ya sizə təsir haqqında fikirləri <b>elmi mənbələrə</b> əsaslanaraq deyir. Seans qeydləri saxlanılır; istəsəniz real psixoloqla paylaşa bilərsiniz.</p>
+      <div className="row">
+        <button className="big" onClick={onFindPro}>👩‍⚕️ Real psixoloqla görüş (onlayn / oflayn)</button>
+        <button className="big" onClick={onFamily}>👨‍👩‍👧 Ailə psixoloqu</button>
+      </div>
       <div className="card">
         <label htmlFor="pf">Özünüz haqqında qısa (istəyə görə)</label>
         <input id="pf" value={profile} onChange={(e) => setProfile(e.target.value)} placeholder="Məs.: yeni ana, körpə 8 aylıq; ilk dəfə valideynəm" />
@@ -78,7 +82,7 @@ export function PsychSessions({ fin, sessions, onSave, onResearch, onBack }: {
 
 /* ---------- Seans ---------- */
 
-function SessionView({ s, onSave, onResearch, onBack }: { s: Session; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void }) {
+function SessionView({ s, onSave, onResearch, onBack, onFindPro }: { s: Session; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -167,6 +171,7 @@ function SessionView({ s, onSave, onResearch, onBack }: { s: Session; onSave: (s
       <button className="big" onClick={onBack}>← Seanslar</button>
       <h2>Seans · {new Date(s.startedAt).toLocaleDateString('az-AZ')}</h2>
       <div className="row">
+        <button onClick={onFindPro}>👩‍⚕️ Real psixoloqla danış</button>
         <label className="check"><input type="checkbox" checked={autoRead} onChange={(e) => { setAutoRead(e.target.checked); localStorage.setItem('medasist.autoread', e.target.checked ? '1' : '0') }} /> Cavabları səslə oxu</label>
       </div>
 
@@ -237,6 +242,8 @@ function SummaryView({ sm }: { sm: SessionSummary }) {
   return (
     <div className="summarybox">
       <p><b>Müraciət səbəbi:</b> {sm.reason}</p>
+      {block('Ailə və ətraf (ana, ata, partnyor, dəstək)', sm.familyContext ?? [])}
+      {block('Həyat tarixçəsi', sm.history ?? [])}
       {block('Mövzular', sm.themes)}
       {block('Güclü tərəflər', sm.strengths)}
       {block('Narahatlıqlar', sm.concerns)}
@@ -249,8 +256,9 @@ function SummaryView({ sm }: { sm: SessionSummary }) {
 
 /* ---------- Real psixoloq: FİN ilə baxış ---------- */
 
-export function PsychologistView({ sessions, members, history, psych, onBack }: {
+export function PsychologistView({ sessions, members, history, psych, onBack, plans, me, onPlan }: {
   sessions: Session[]; members: Member[]; history: MedEvent[]; psych: PsychCheck[]; onBack?: () => void
+  plans: CarePlan[]; me: { fin: string; role: CarePlan['authorRole']; name?: string }; onPlan: (p: CarePlan) => void
 }) {
   const [fin, setFin] = useState('')
   const [q, setQ] = useState('')
@@ -303,6 +311,126 @@ export function PsychologistView({ sessions, members, history, psych, onBack }: 
           )}
         </div>
       ))}
+
+      {q && (shared.length > 0 || member) && <CarePlanPanel patientFin={f} plans={plans.filter((p) => p.patientFin === f)} sessions={shared} me={me} onPlan={onPlan} />}
     </section>
+  )
+}
+
+/* ---------- Ailə psixoloqu: hər üzv ayrıca seans → ümumi ailə mənzərəsi ---------- */
+
+export function FamilyPsych({ fin, members, sessions, reports, onSave, onBack, onFindPro }: {
+  fin: string; members: Member[]; sessions: Session[]; reports: FamilyReport[]
+  onSave: (r: FamilyReport) => void; onBack: () => void; onFindPro: () => void
+}) {
+  // ailə: hesab sahibi + onun əlavə etdiyi üzvlər + onların yaxınları
+  const fam = members.filter((m) => m.ownerFin === fin)
+  const people = [{ fin, label: 'Siz (hesab sahibi)' }, ...fam.map((m) => ({ fin: m.fin, label: m.name })),
+    ...fam.flatMap((m) => (m.contacts ?? []).map((c) => ({ fin: c.fin, label: `${c.name} (${c.relation})` })))]
+    .filter((p, i, a) => a.findIndex((x) => x.fin === p.fin) === i)
+  const rows = people.map((p) => {
+    const own = sessions.filter((s) => s.ownerFin === p.fin)
+    const ready = own.filter((s) => s.shared && s.summary)
+    return { ...p, total: own.length, ready }
+  })
+  const withData = rows.filter((r) => r.ready.length)
+  const mine = reports.filter((r) => r.ownerFin === fin).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [openArt, setOpenArt] = useState<number | null>(null)
+  const last = mine[0]
+
+  const run = async () => {
+    setBusy(true); setErr('')
+    try {
+      const r = await post<Omit<FamilyReport, 'id' | 'ownerFin' | 'createdAt' | 'members'>>('/api/psych/family',
+        { members: withData.map((m) => ({ label: m.label, summaries: m.ready.map((s) => s.summary) })) })
+      onSave({ ...r, id: uid(), ownerFin: fin, createdAt: now(), members: withData.map((m) => m.label) })
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <section>
+      <button className="big" onClick={onBack}>← Geri</button>
+      <h2>Ailə psixoloqu</h2>
+      <p>Hər ailə üzvü <b>öz FİN kodu ilə daxil olub ayrıca seans</b> keçir (başqası onun söhbətini görmür). Seansı bitirib "paylaş" seçənlərin xülasələri burada birləşir və ailə haqqında fikirlər <b>elmi mənbələrlə</b> yoxlanılır.</p>
+      <div className="card">
+        <h3>Ailə üzvlərinin seansları</h3>
+        <table><thead><tr><th>Üzv</th><th>FİN</th><th>Seans</th><th>Paylaşılıb (xülasə ilə)</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.fin}><td>{r.label}</td><td>{r.fin}</td><td>{r.total}</td><td>{r.ready.length ? <span className="badge ok">{r.ready.length}</span> : <span className="badge warn">yoxdur</span>}</td></tr>)}</tbody></table>
+        <p className="hint">Üzv seans keçmək üçün çıxıb öz FİN kodu ilə "Ailə üzvü kimi" daxil olur → Psixoloq → seans → "Seansı bitir" → "paylaş".</p>
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="primary big" disabled={busy || !withData.length} onClick={run}>
+          {busy ? 'Ailə mənzərəsi hazırlanır (30+ məqalə, 1–3 dəq)…' : `Ailə hesabatı hazırla (${withData.length} üzv)`}</button>
+      </div>
+
+      {last && (
+        <div className="card">
+          <h3>Ailə hesabatı · {new Date(last.createdAt).toLocaleDateString('az-AZ')}</h3>
+          <p className="msub">Daxil edilən: {last.members.join(', ')}</p>
+          <p>{last.overview}</p>
+          {last.perMember.length > 0 && <><h4>Hər üzv</h4><ul>{last.perMember.map((p, i) => <li key={i}><b>{p.label}:</b> {p.note}</li>)}</ul></>}
+          {last.strengths.length > 0 && <><h4>Ailənin güclü tərəfləri</h4><ul>{last.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+          <h4>Elmi mənbələrə görə</h4>
+          {last.evidenceCounts && <p className="msub">📚 {last.evidenceCounts.analyzed} məqalə analiz olundu · {last.evidenceCounts.withEvidence} məqalədə sübut · {last.evidenceCounts.rejectedQuotes} yoxlanılmayan sitat atıldı</p>}
+          {last.dynamics.length ? <ul>{last.dynamics.map((d, i) => <li key={i}>{d.text} <span className="msub">[{d.refs.join(', ')}]</span></li>)}</ul> : <p className="msub">Bu ailənin vəziyyəti üzrə yoxlanılmış sübut tapılmadı — fikir deyilmir.</p>}
+          {last.steps.length > 0 && <><h4>Ailə üçün addımlar</h4><ul>{last.steps.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+          {(last.articles ?? []).map((a) => (
+            <ArticleCard key={a.n} open={openArt === a.n} onToggle={() => setOpenArt(openArt === a.n ? null : a.n)}
+              a={{ ...a, id: String(a.n), pmcid: null, journal: '', authors: '', openAccess: false, levelRank: 0, relevant: true } as Article} />
+          ))}
+          <p className="hint">Bu, ailə terapiyasını əvəz etmir. Real ailə psixoloqu ilə görüş üçün: <button onClick={onFindPro}>Ailə psixoloqu tap</button></p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/* ---------- Real mütəxəssisin qərarı: müalicə planı ---------- */
+
+// Sübut əsaslı yanaşmalar (seçim mütəxəssisindir; AI seçmir)
+const METHODS = ['KDT (idrak-davranış terapiyası)', 'Ailə terapiyası (sistemli)', 'Valideyn–uşaq qarşılıqlı terapiyası (PCIT)', 'Valideynlik proqramı (ÜST / Triple P və s.)',
+  'Travma-fokuslu KDT', 'EMDR', 'Kişilərarası terapiya (IPT)', 'Thinking Healthy (ÜST, doğuşdan sonrakı)', 'Problemin həlli terapiyası', 'Psixoedukasiya',
+  'Cüt terapiyası', 'Psixiatr konsultasiyası', 'Həkimə yönləndirmə (fiziki səbəbləri istisna)', 'Müşahidə, təkrar qiymətləndirmə']
+
+function CarePlanPanel({ patientFin, plans, sessions, me, onPlan }: {
+  patientFin: string; plans: CarePlan[]; sessions: Session[]; me: { fin: string; role: CarePlan['authorRole']; name?: string }; onPlan: (p: CarePlan) => void
+}) {
+  const [methods, setMethods] = useState<string[]>([])
+  const [other, setOther] = useState('')
+  const [frequency, setFrequency] = useState('Həftədə 1 dəfə, 50 dəq')
+  const [goals, setGoals] = useState('')
+  const [notes, setNotes] = useState('')
+  const [seen, setSeen] = useState(false)
+  const sorted = [...plans].sort((a, b) => b.date.localeCompare(a.date))
+  return (
+    <div className="card careplan">
+      <h3>Müalicə planı — mütəxəssisin qərarı</h3>
+      {sorted.map((p) => (
+        <div key={p.id} className="review">
+          <p><b>{p.date}</b> · {p.authorName || p.authorFin} ({p.authorRole}) · baxılmış seans: {p.reviewedSessions.length}</p>
+          <p><b>Metodlar:</b> {p.methods.join(', ')}</p>
+          <p><b>Tezlik:</b> {p.frequency}</p>
+          {p.goals && <p><b>Məqsədlər:</b> {p.goals}</p>}
+          {p.notes && <p><b>Qeyd:</b> {p.notes}</p>}
+        </div>
+      ))}
+      <p className="hint">Rəqəmsal assistentin qeydləri yalnız məlumatdır. Pasiyentlə necə davam ediləcəyinə <b>siz</b> qərar verirsiniz.</p>
+      <label>Metodlar (bir neçəsi seçilə bilər)</label>
+      <div className="chips">{METHODS.map((m) => <button key={m} className={'chipbtn' + (methods.includes(m) ? ' on' : '')} onClick={() => setMethods(methods.includes(m) ? methods.filter((x) => x !== m) : [...methods, m])}>{m}</button>)}</div>
+      <input aria-label="Başqa metod" placeholder="Başqa metod (istəyə görə)" value={other} onChange={(e) => setOther(e.target.value)} />
+      <label htmlFor="cf">Tezlik və müddət</label>
+      <input id="cf" value={frequency} onChange={(e) => setFrequency(e.target.value)} />
+      <label htmlFor="cg">Məqsədlər</label>
+      <textarea id="cg" rows={2} value={goals} onChange={(e) => setGoals(e.target.value)} placeholder="məs. valideynin qışqırmasını azaltmaq; uşaqla gündəlik 10 dəq oyun" />
+      <label htmlFor="cn">Klinik qeyd</label>
+      <textarea id="cn" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <label className="check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> Assistentin seans qeydlərinə ({sessions.length}) baxdım və pasiyentlə özüm görüşdüm / görüşəcəyəm</label>
+      <button className="primary big" disabled={!seen || (!methods.length && !other.trim())} onClick={() => {
+        onPlan({ id: uid(), patientFin, authorFin: me.fin, authorRole: me.role, authorName: me.name, date: new Date().toISOString().slice(0, 10),
+          methods: [...methods, ...(other.trim() ? [other.trim()] : [])], frequency: frequency.trim(), goals: goals.trim(), notes: notes.trim(), reviewedSessions: sessions.map((x) => x.id) })
+        setMethods([]); setOther(''); setGoals(''); setNotes(''); setSeen(false)
+      }}>Planı yadda saxla</button>
+    </div>
   )
 }

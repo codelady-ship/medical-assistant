@@ -9,10 +9,12 @@ import Hero from './Hero'
 import Research from './Research'
 import { AlertList, Contacts, NoticeBanner } from './Alarm'
 import { History, RxCheck } from './Rx'
-import { PsychSessions, PsychologistView } from './Psychologist'
+import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
+import { InstallButton } from './Install'
+import { PinLogin, type Role } from './PinLogin'
+import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 
-type Role = 'family' | 'doctor' | 'psychologist'
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -66,11 +68,13 @@ export default function App() {
           <button onClick={() => setScreen({ name: 'support' })}>Dəstək və təlimlər</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>Psixoloq</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>Həkim / psixoloq tap</button>}
           {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
           {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
         </div>
       </header>
 
+      <InstallButton />
       <main>
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
 
@@ -86,7 +90,7 @@ export default function App() {
                 <div className="feature"><b>Rəsmi video təlimlər</b>İlk yardım, hamiləlik, yeni ana — yalnız peşəkar qurumlardan.</div>
               </div>
             </section>
-            <div id="login" className="landing-login"><Login onLogin={(fin, role) => setUser({ fin, role })} /></div>
+            <div id="login" className="landing-login"><PinLogin onLogin={(fin, role) => setUser({ fin, role })} /></div>
           </div>
         )}
 
@@ -116,11 +120,36 @@ export default function App() {
 
         {user?.role === 'family' && screen.name === 'psych' && (
           <PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
+            onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })} onFamily={() => setScreen({ name: 'family' })}
             onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} />
         )}
 
-        {user?.role === 'psychologist' && screen.name === 'home' && (
-          <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} />
+        {user?.role === 'family' && screen.name === 'family' && (
+          <FamilyPsych fin={user.fin} members={db.members} sessions={db.sessions} reports={db.familyReports}
+            onBack={() => setScreen({ name: 'psych' })} onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })}
+            onSave={(r) => setDb((cur) => { const next = { ...cur, familyReports: [...cur.familyReports, r] }; save(next); return next })} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'pros' && (
+          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+            onBack={() => setScreen({ name: 'home' })}
+            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
+        )}
+        {user?.role === 'family' && screen.name === 'home' && (
+          <MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
+            onReview={(r) => update({ ...db, reviews: [...db.reviews, r] })}
+            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} />
+        )}
+
+        {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
+          <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), p] })} />
+        )}
+
+        {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
+          <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
+            me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
+            onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} />
         )}
 
         {user?.role === 'family' && screen.name === 'advisor' && (
@@ -165,31 +194,6 @@ export default function App() {
         Hazırda yalnız <b>demo (uydurma) məlumat</b> istifadə olunur.
       </footer>
     </div>
-  )
-}
-
-function Login({ onLogin }: { onLogin: (fin: string, role: Role) => void }) {
-  const [fin, setFin] = useState('')
-  const [err, setErr] = useState('')
-  const go = (role: Role) => {
-    const f = normFin(fin)
-    if (!isValidFin(f)) { setErr('FİN kod 7 simvol olmalıdır (hərf və rəqəm). Məsələn: 7XYZ789'); return }
-    onLogin(f, role)
-  }
-  return (
-    <section className="card narrow">
-      <h2>Daxil olun</h2>
-      <label htmlFor="fin">Sizin FİN kodunuz</label>
-      <input id="fin" value={fin} maxLength={7} autoComplete="off" inputMode="text"
-        onChange={(e) => { setFin(e.target.value.toUpperCase()); setErr('') }} placeholder="7XYZ789" />
-      {err && <p className="error" role="alert">{err}</p>}
-      <div className="stack">
-        <button className="primary big" onClick={() => go('family')}>Ailə üzvü kimi daxil ol</button>
-        <button className="big" onClick={() => go('doctor')}>Həkim kimi daxil ol</button>
-        <button className="big" onClick={() => go('psychologist')}>Psixoloq kimi daxil ol</button>
-      </div>
-      <p className="hint">Demo: ailə FİN <b>7XYZ789</b>, xəstə FİN <b>5ABC123</b></p>
-    </section>
   )
 }
 

@@ -235,3 +235,70 @@ input[type=file] { min-height: auto; padding: .75rem; }
 .evblock { margin-top: .75rem; padding: .75rem; background: var(--bg); border-radius: 16px; border: 2px solid var(--lilac); }
 .evblock ul { margin: .3rem 0; padding-left: 1.2rem; }
 .summarybox { background: var(--bg); border-radius: 16px; padding: 1rem; margin: .75rem 0; }
+
+/* Həkim / psixoloq kataloqu və görüş */
+.fair { background: var(--lilac, #f9f0ff); border-radius: 16px; padding: .75rem 1rem; }
+.procard { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; text-align: left; }
+.days { display: flex; gap: .4rem; overflow-x: auto; padding: .5rem 0; }
+.days button { min-width: 72px; line-height: 1.25; border-radius: 16px; }
+.days button:disabled { opacity: .4; }
+.hoursgrid .row { align-items: center; gap: .5rem; }
+.hoursgrid input[type=time] { width: auto; }
+select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid var(--border); min-height: 52px; width: 100%; background: var(--card); color: inherit; }
+.install { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 50; box-shadow: 0 8px 30px rgba(16,23,34,.25); }
+@media (max-width: 640px) {
+  .topbar { flex-direction: column; align-items: stretch; }
+  .topbar .tools { flex-wrap: wrap; gap: .35rem; }
+  .grid { grid-template-columns: 1fr !important; }
+  main { padding: .75rem !important; }
+}
+
+/* Instagram üslubu: lent və profil */
+.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; object-fit: cover; background: linear-gradient(135deg, var(--iris), #b06cff); color: #fff; font-weight: 700; flex: none; }
+.ring { display: inline-flex; padding: 3px; border-radius: 50%; background: conic-gradient(from 180deg, #4541fe, #b06cff, #ff7aa8, #ffb35c, #4541fe); }
+.ring .avatar { border: 3px solid var(--card, #fff); }
+.stories { display: flex; gap: 1rem; overflow-x: auto; padding: .5rem 0 1rem; scrollbar-width: none; }
+.story { display: flex; flex-direction: column; align-items: center; gap: .3rem; background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; }
+.sname { font-size: .85rem; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.chipbtn { border-radius: 9999px; padding: .45rem 1rem; min-height: 44px; border: 2px solid var(--border); background: var(--card); font-weight: 600; }
+.chipbtn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.post { background: var(--card); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; margin: 1rem 0; max-width: 560px; }
+.posthead { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; background: none; border: 0; width: 100%; text-align: left; min-height: 0; cursor: pointer; }
+.postimg { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 0; }
+.postbody { padding: .75rem 1rem 1rem; }
+.tick { color: #fff; background: var(--iris); border-radius: 50%; font-size: .7em; padding: .1em .35em; }
+.stars { color: #f5a623; font-weight: 700; }
+.profile-ig { max-width: 720px; }
+.ighead { display: flex; align-items: center; gap: 1.5rem; margin: 1rem 0; }
+.igstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; flex: 1; text-align: center; }
+.igstats b { display: block; font-size: 1.3em; }
+.igstats span { font-size: .85rem; opacity: .75; }
+.tabs { display: flex; border-top: 1px solid var(--border); margin-top: 1rem; }
+.tabs button { flex: 1; background: none; border: 0; border-top: 3px solid transparent; border-radius: 0; text-transform: uppercase; font-size: .85rem; letter-spacing: .05em; }
+.tabs button.on { border-top-color: var(--ink); font-weight: 700; }
+.iggrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.igcell { aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; background: var(--bg); overflow: hidden; min-height: 0; }
+.igcell img { width: 100%; height: 100%; object-fit: cover; }
+.igtext { display: flex; align-items: center; justify-content: center; height: 100%; padding: .5rem; font-size: .8rem; background: var(--lilac, #f9f0ff); }
+.lightbox { position: fixed; inset: 0; background: rgba(16,23,34,.7); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 1rem; }
+.lightbox .card { max-width: 560px; max-height: 90vh; overflow: auto; }
+.lightbox img { width: 100%; border-radius: 12px; }
+.review { border-bottom: 1px solid var(--border); padding: .75rem 0; }
+.starbtn { font-size: 1.8rem; color: #ccc; background: none; border: 0; min-height: 48px; padding: 0 .2rem; }
+.starbtn.on { color: #f5a623; }
+
+/* Bank üslubunda giriş */
+.bank { text-align: center; max-width: 420px; }
+.segment { display: flex; background: var(--bg); border-radius: 16px; padding: 4px; margin-bottom: 1rem; }
+.segment button { flex: 1; border: 0; background: none; border-radius: 12px; font-size: .9rem; min-height: 52px; }
+.segment button.on { background: var(--card); box-shadow: 0 2px 8px rgba(16,23,34,.12); font-weight: 700; }
+.finbox { text-align: center; font-size: 1.6rem; letter-spacing: .3em; font-weight: 700; }
+.dots { display: flex; justify-content: center; gap: 1rem; margin: 1.25rem 0; }
+.dots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); }
+.dots span.on { background: var(--ink); }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; max-width: 300px; margin: 0 auto; }
+.keypad button { aspect-ratio: 1.4; font-size: 1.7rem; font-weight: 600; border-radius: 20px; border: 0; background: var(--bg); }
+.keypad button:active { background: var(--lilac, #e9e3ff); }
+.linkbtn { background: none; border: 0; color: var(--iris); min-height: 0; font-weight: 600; }
+.careplan .chips .chipbtn { font-size: .85rem; }

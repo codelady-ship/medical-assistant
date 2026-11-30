@@ -102,7 +102,7 @@ export interface SessionMsg {
 }
 
 export interface SessionSummary {
-  reason: string; themes: string[]; strengths: string[]; concerns: string[]
+  reason: string; familyContext?: string[]; history?: string[]; themes: string[]; strengths: string[]; concerns: string[]
   stepsAgreed: string[]; riskFlags: string[]; questionsForPsychologist: string[]
 }
 
@@ -114,4 +114,94 @@ export interface Session {
   messages: SessionMsg[]
   summary?: SessionSummary
   shared: boolean
+}
+
+/** Həkim / psixoloq profili. Sıralamada pullu üstünlük YOXDUR (torpilsiz): yalnız ən yaxın boş vaxt və təsadüfi bərabər sıra. */
+export interface WorkDay { day: number; from: string; to: string } // day: 1=B.e ... 7=Bazar
+export interface Pro {
+  id: string
+  fin: string // peşəkarın öz FİN-i (öz profilini redaktə etmək üçün)
+  kind: 'həkim' | 'psixoloq'
+  name: string
+  specialty: string // məs. LOR (qulaq-burun-boğaz), ailə psixoloqu
+  license: string // lisenziya / diplom nömrəsi
+  verified: boolean // lisenziya yoxlanılıb (hazırda demo: əl ilə)
+  hospital: string
+  sector: 'dövlət' | 'özəl' // xəstəxana növü
+  address: string
+  hours: WorkDay[]
+  modes: ('onlayn' | 'oflayn')[]
+  price: number // AZN, bir görüş
+  slotMin: number
+  bio: string
+  education: string
+  works: Work[]
+  avatar?: string // peşəkarın öz yüklədiyi şəkil (kiçildilmiş)
+  languages: string[]
+  demo?: boolean
+}
+
+export interface Appointment {
+  id: string
+  proId: string
+  patientFin: string
+  date: string // YYYY-MM-DD
+  time: string // HH:MM
+  mode: 'onlayn' | 'oflayn'
+  price: number
+  status: 'ödənilib' | 'ləğv edilib'
+  reason: string
+  createdAt: string
+}
+
+export interface FamilyReport {
+  id: string
+  ownerFin: string
+  createdAt: string
+  members: string[] // kimlərin seansı daxil edildi
+  overview: string
+  dynamics: { text: string; refs: number[] }[]
+  perMember: { label: string; note: string }[]
+  strengths: string[]
+  steps: string[]
+  evidenceCounts?: { analyzed: number; withEvidence: number; rejectedQuotes: number }
+  articles?: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]
+}
+
+/** Peşəkarın işi (Instagram postu kimi). AI ilə yaradılmış şəkil QƏBUL EDİLMİR. */
+export interface Work {
+  title: string
+  year: number
+  link?: string
+  image?: string // kiçildilmiş JPEG (data URL)
+  caption?: string
+  declaredReal?: boolean // "real işimdir, AI ilə yaradılmayıb, pasiyent razılığı var"
+  postedAt?: string
+}
+
+/** Rəy: yalnız həmin mütəxəssisdə ödənilmiş və vaxtı keçmiş görüşü olan pasiyent yaza bilər, hər görüşə bir rəy */
+export interface Review {
+  id: string
+  proId: string
+  appointmentId: string
+  patientFin: string
+  stars: 1 | 2 | 3 | 4 | 5
+  text: string
+  date: string
+  demo?: boolean
+}
+
+/** Real psixoloq/həkimin qərarı: assistentin qeydlərinə baxdıqdan sonra müalicə planı */
+export interface CarePlan {
+  id: string
+  patientFin: string
+  authorFin: string
+  authorRole: 'psixoloq' | 'həkim'
+  authorName?: string
+  date: string
+  methods: string[]
+  frequency: string
+  goals: string
+  notes: string
+  reviewedSessions: string[] // baxılmış seans id-ləri
 }

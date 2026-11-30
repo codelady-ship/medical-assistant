@@ -5,7 +5,7 @@ import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
-import { sessionSummary, sessionTurn, tts } from './psych.mjs'
+import { familyReport, sessionSummary, sessionTurn, tts } from './psych.mjs'
 
 const PORT = Number(process.env.PORT || 5181)
 
@@ -56,6 +56,11 @@ const routes = {
     if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
     return sessionSummary({ messages })
   },
+  '/api/psych/family': async ({ members }) => {
+    const list = (Array.isArray(members) ? members : []).filter((m) => Array.isArray(m.summaries) && m.summaries.length).slice(0, 10)
+    if (!list.length) throw bad('Heç bir ailə üzvünün paylaşılmış seans xülasəsi yoxdur')
+    return familyReport({ members: list.map((m) => ({ label: String(m.label || 'Üzv').slice(0, 60), summaries: m.summaries.slice(0, 5) })) })
+  },
   '/api/rx/check': async ({ drugs, patient }) => {
     const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean).slice(0, 10)
     if (!list.length) throw bad('Ən azı bir dərman yazın')
@@ -94,6 +99,7 @@ http.createServer(async (req, res) => {
     send(200, await handler(JSON.parse(body || '{}')))
   } catch (e) {
     console.error(req.url, e.message)
-    send(e.code || 502, { error: e.code ? e.message : 'Xidmət cavab vermədi. Bir az sonra yenidən cəhd edin.' })
+    const ok = Number.isInteger(e.code) && e.code >= 400 && e.code < 600
+    send(ok ? e.code : 502, { error: ok ? e.message : (/429|əlçatan deyil|timeout/i.test(e.message) ? 'AI limiti dolub və ya məşğuldur. Bir az sonra yenidən cəhd edin.' : 'Xidmət cavab vermədi. Bir az sonra yenidən cəhd edin.') })
   }
 }).listen(PORT, () => console.log(`Server: http://localhost:${PORT}  model=${modelName()}  key=${hasKey() ? 'var' : 'YOXDUR'}`))

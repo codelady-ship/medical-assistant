@@ -2,6 +2,7 @@
 // Prinsip: psixoloq uşağa/insana təsir haqqında FAKT uydurmur — belə suallarda "evidenceQuestion" qaytarır,
 // tətbiq elmi analizi (30+ məqalə, yoxlanılmış sitatlar) işlədir və növbəti cavab YALNIZ həmin sübuta əsaslanır.
 import { gemini } from './gemini.mjs'
+import { analyze } from './evidence.mjs'
 
 const SESSION = `Sən "Rəqəmsal psixoloq"san — sübut əsaslı psixoloji dəstək köməkçisi. Lisenziyalı psixoloqu əvəz etmirsən və bunu lazım gələndə xatırladırsan.
 Yanaşma (beynəlxalq, sübut əsaslı): motivasion müsahibə (açıq suallar, əks etdirmə, mühakiməsiz), KDT (fikir–hiss–davranış əlaqəsi), ÜST-ün valideynlik təlimatı (müsbət diqqət, tərif, aydın göstəriş, sakit nəticələr, sərt cəzadan qaçmaq) və "Thinking Healthy".
@@ -13,7 +14,15 @@ Seans qaydası:
 5. Uşaq rəsmi/şəkli: rəsmlərlə psixoloji diaqnoz qoymaq elmi cəhətdən etibarlı deyil — bunu de; yalnız uşaqla rəsm haqqında söhbət üçün sual təklif et.
 6. TƏHLÜKƏSİZLİK: uşağa fiziki/cinsi zorakılıq, ciddi baxımsızlıq, uşağın təhlükədə olması → "crisis":"child" və reply-də sakit şəkildə: uşağın təhlükəsizliyi birinci, 116 111 (Uşaq Qaynar Xətti, 24 saat), təcili halda 102 / 103.
    Özünə və ya başqasına zərər fikri → "crisis":"self", reply: dərhal 103, yaxın birinə de, tək qalma.
-7. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
+7. PEŞƏKAR QƏBUL (intake) — ilk seanslarda, söhbətin axarına uyğun, BİR-BİR və incə şəkildə öyrən (hamısını birdən soruşma, istifadəçi istəmirsə keç):
+   • indiki problem: nə vaxtdan, nə qədər tez-tez, gündəlik həyata təsiri;
+   • ana ilə münasibət (uşaqlıqda və indi), ata ilə münasibət, bacı-qardaşlar;
+   • həyat yoldaşı / partnyor, evdə kim yaşayır, ev daxilində gərginlik;
+   • ətraf və dəstək: dostlar, qohumlar, iş, maddi stress;
+   • ailədə psixoloji problemlər, asılılıq, itki, köçmə, zorakılıq kimi ağır hadisələr (yalnız istifadəçi hazır olanda);
+   • yuxu, iştah, enerji; əvvəllər psixoloji yardım alıbmı.
+   Bunlar sonra real psixoloqun qərarı üçündür — özün nəticə çıxarma, etiket qoyma.
+8. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
 JSON: {"reply":"...","evidenceQuestion":null,"crisis":null}`
 
 export async function sessionTurn({ messages, profile = '', evidence = null }) {
@@ -43,12 +52,12 @@ export async function sessionSummary({ messages }) {
     json: true,
     system: `Seans transkriptindən başqa psixoloq üçün peşəkar, qısa xülasə hazırla (SOAP-a yaxın). Yalnız transkriptdə olanı yaz, şərh etmə, diaqnoz qoyma.
 Elmi istinadlar [n] transkriptdə varsa saxla. Azərbaycan dilində. JSON:
-{"reason":"müraciət səbəbi","themes":["..."],"strengths":["..."],"concerns":["..."],"stepsAgreed":["..."],"riskFlags":["..."],"questionsForPsychologist":["..."]}`,
+{"reason":"müraciət səbəbi","familyContext":["ana/ata/bacı-qardaş/partnyor/ətraf/dəstək haqqında deyilənlər — yalnız transkriptdən"],"history":["əhəmiyyətli həyat hadisələri, əvvəlki yardım"],"themes":["..."],"strengths":["..."],"concerns":["..."],"stepsAgreed":["..."],"riskFlags":["..."],"questionsForPsychologist":["..."]}`,
     messages: [{ role: 'user', text: messages.map((m) => `${m.role === 'user' ? 'İstifadəçi' : 'Psixoloq'}: ${m.text}`).join('\n').slice(0, 30000) }],
   })
   const arr = (x) => (Array.isArray(x) ? x.map(String).slice(0, 8) : [])
   return {
-    reason: String(out.reason || ''), themes: arr(out.themes), strengths: arr(out.strengths), concerns: arr(out.concerns),
+    reason: String(out.reason || ''), familyContext: arr(out.familyContext), history: arr(out.history), themes: arr(out.themes), strengths: arr(out.strengths), concerns: arr(out.concerns),
     stepsAgreed: arr(out.stepsAgreed), riskFlags: arr(out.riskFlags), questionsForPsychologist: arr(out.questionsForPsychologist),
   }
 }
@@ -85,4 +94,46 @@ export async function tts(text) {
     return wav(Buffer.from(part.inlineData.data, 'base64'), rate)
   }
   throw new Error(`TTS alınmadı (${last})`)
+}
+
+/* ---------- Ailə psixoloqu: fərdi seans xülasələri → ailə mənzərəsi (sübutla) ---------- */
+
+export async function familyReport({ members }) {
+  const input = members.map((m) => `### ${m.label}\n${m.summaries.map((s) => JSON.stringify(s)).join('\n')}`).join('\n\n').slice(0, 30000)
+  const draft = await gemini({
+    json: true,
+    system: `Sən ailə psixoloqusan. Ailə üzvlərinin FƏRDİ seans xülasələri verilir (yalnız razılıq verənlər).
+Yalnız verilən xülasələrə əsaslan, şərh uydurma, diaqnoz qoyma. Üzvləri günahlandırma.
+1) "overview": ailənin ümumi vəziyyəti 2–3 cümlə.
+2) "perMember": hər üzv üçün 1 cümlə (onun xülasəsindən).
+3) "strengths": ailənin güclü tərəfləri.
+4) "evidenceQuestion": ailə dinamikası üzrə elmi ədəbiyyatda yoxlanmalı əsas sual (uşaqların yaşı daxil, ingiliscə terminlərlə yaza bilərsən).
+Azərbaycan dilində. JSON: {"overview":"...","perMember":[{"label":"...","note":"..."}],"strengths":["..."],"evidenceQuestion":"..."}`,
+    messages: [{ role: 'user', text: input }],
+  })
+  const q = String(draft.evidenceQuestion || 'family stress and parent-child relationship interventions')
+  const ev = await analyze({ problem: q, context: String(draft.overview || '') })
+  const evidence = ev.articles.filter((a) => a.quotes.length && a.relevant)
+  const fin = evidence.length ? await gemini({
+    json: true,
+    system: `Ailə psixoloqu kimi, YALNIZ verilən nömrələnmiş sübutlara əsaslanaraq:
+- "dynamics": bu ailənin vəziyyətinə aid elmi müşahidələr — hər biri ən azı bir [n] ilə ("refs").
+- "steps": ailə üçün praktik addımlar (ÜST valideynlik prinsipləri və sübuta uyğun), hər biri qısa.
+Sübutsuz iddia yazma. Azərbaycan dilində. JSON: {"dynamics":[{"text":"...","refs":[1]}],"steps":["..."]}`,
+    messages: [{ role: 'user', text: `AİLƏ: ${draft.overview}\n\nSÜBUTLAR:\n` + evidence.map((a) => `[${a.n}] (${a.level}, ${a.year}) ${a.finding}\nSitat: "${a.quotes.join('" / "')}"`).join('\n\n') }],
+  }) : { dynamics: [], steps: [] }
+  const valid = new Set(evidence.map((a) => a.n))
+  const dynamics = (Array.isArray(fin.dynamics) ? fin.dynamics : [])
+    .map((d) => ({ text: String(d.text || ''), refs: (Array.isArray(d.refs) ? d.refs : []).map(Number).filter((n) => valid.has(n)) }))
+    .filter((d) => d.text && d.refs.length)
+  const cited = new Set(dynamics.flatMap((d) => d.refs))
+  return {
+    overview: String(draft.overview || ''),
+    perMember: (Array.isArray(draft.perMember) ? draft.perMember : []).map((p) => ({ label: String(p.label || ''), note: String(p.note || '') })),
+    strengths: (Array.isArray(draft.strengths) ? draft.strengths : []).map(String).slice(0, 6),
+    dynamics,
+    steps: (Array.isArray(fin.steps) ? fin.steps : []).map(String).slice(0, 8),
+    evidenceCounts: ev.counts,
+    articles: ev.articles.filter((a) => cited.has(a.n)).map(({ n, title, year, level, quotes, pmid, doi, abstract, finding }) => ({ n, title, year, level, quotes, pmid, doi, abstract, finding })),
+  }
 }

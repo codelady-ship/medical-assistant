@@ -37,6 +37,17 @@
 - [x] Təhlükəsizlik: uşaq zorakılığı/özünə zərər açar sözləri → 116 111 / 102 / 103 (AI-dan asılı olmadan)
 - [x] Uşaq rəsmi/şəkli: yalnız təsvir, rəsmlə diaqnoz qoyulmadığı açıq deyilir
 - [x] Seans transkripti + xülasə (SOAP-a yaxın); pasiyent razılığı ilə real psixoloq FİN kodla görür (+ həkim qeydləri, PHQ-4)
+- [x] Psixoloq qəbulu (intake): ana, ata, bacı-qardaş, partnyor, ətraf, həyat hadisələri — bir-bir sual; xülasədə "Ailə və ətraf" bölməsi
+- [x] Ailə psixoloqu: hər üzv öz FİN-i ilə ayrıca seans → paylaşılan xülasələr birləşir → ailə mənzərəsi + elmi sübutla fikirlər
+- [x] Mütəxəssisin qərarı: qeydiyyatlı psixoloq/həkim assistentin qeydlərinə baxıb müalicə planı yazır (metodlar, tezlik, məqsəd)
+- [x] Həkim/psixoloq kataloqu (Instagram kimi): lent, profil, işlər şəbəkəsi, dövlət/özəl, onlayn/oflayn, iş saatları, xəstəxana
+- [x] Torpilsiz: pulla yuxarı çıxmaq yoxdur; reytinq yalnız görüşə gəlmiş pasiyentin rəyindən (hər görüşə bir rəy)
+- [x] AI ilə yaradılmış iş qəbul edilmir: faylda AI izi (C2PA/IPTC, generator adları) yoxlanılır + mütəxəssis "real işimdir" təsdiqi
+- [x] Görüş təyini: boş saat seçimi, demo ödəniş, ləğv, görüşdən sonra rəy
+- [x] Bank kimi giriş: rol → FİN → 4 rəqəmli PIN (cihazda heş), 5 səhvdə 5 dəq blok
+- [x] Mobil tətbiq (PWA): Android "Telefona yüklə", iPhone "Əsas ekrana əlavə et"; offline qabıq, tibbi API keşlənmir
+- [ ] Real ödəniş (bank/kart provayderi), video görüş linki, SMS OTP, lisenziyanın rəsmi reyestrdən yoxlanılması, şikayət/moderasiya
+- [ ] App Store / Google Play: PWA-nı Capacitor ilə paketləmək (developer hesabları owner-dən)
 - [ ] Real paylaşma üçün backend: hazırda məlumat bir brauzerdədir — psixoloq başqa kompüterdən görə bilməz
 - [ ] Gemini pulsuz limiti: bir elmi analiz ≈ 6 çağırış; çox istifadədə 429 — ödənişli plan və ya keş
 
