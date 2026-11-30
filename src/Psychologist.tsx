@@ -39,14 +39,14 @@ async function speak(text: string) {
 
 /* ---------- Seanslar siyahısı ---------- */
 
-export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFindPro, onFamily }: {
-  fin: string; sessions: Session[]; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; onFamily: () => void
+export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFindPro, onFamily, name, onRename }: {
+  name: string; onRename: (n: string) => void; fin: string; sessions: Session[]; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; onFamily: () => void
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [profile, setProfile] = useState('')
   const mine = sessions.filter((s) => s.ownerFin === fin).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const open = mine.find((s) => s.id === openId)
-  if (open) return <SessionView s={open} onSave={onSave} onResearch={onResearch} onFindPro={onFindPro} onBack={() => setOpenId(null)} />
+  if (open) return <SessionView s={open} onSave={onSave} onResearch={onResearch} onFindPro={onFindPro} name={name} onRename={onRename} onBack={() => setOpenId(null)} />
 
   return (
     <section>
@@ -62,7 +62,7 @@ export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFin
         <input id="pf" value={profile} onChange={(e) => setProfile(e.target.value)} placeholder="Məs.: yeni ana, körpə 8 aylıq; ilk dəfə valideynəm" />
         <button className="primary big" onClick={() => {
           const s: Session = { id: uid(), ownerFin: fin, startedAt: now(), profile: profile.trim(), shared: false,
-            messages: [{ role: 'ai', at: now(), text: 'Salam. Mən rəqəmsal psixoloqam — lisenziyalı psixoloqu əvəz etmirəm, amma sizi dinləyib sübut əsaslı dəstək verə bilərəm. Bu gün nə haqqında danışmaq istərdiniz?' }] }
+            messages: [{ role: 'ai', at: now(), text: `Salam. Mən ${name}, rəqəmsal psixoloqam —`.replace('Mən Psixoloq, ', 'Mən ') + ' lisenziyalı psixoloqu əvəz etmirəm, amma sizi dinləyib sübut əsaslı dəstək verə bilərəm. Bu gün nə haqqında danışmaq istərdiniz?' }] }
           onSave(s); setOpenId(s.id)
         }}>Yeni seans başlat</button>
       </div>
@@ -82,7 +82,7 @@ export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFin
 
 /* ---------- Seans ---------- */
 
-function SessionView({ s, onSave, onResearch, onBack, onFindPro }: { s: Session; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void }) {
+function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename }: { s: Session; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; name: string; onRename: (n: string) => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -96,7 +96,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro }: { s: Session;
 
   const ask = async (messages: SessionMsg[], evidence?: string) => {
     const d = await post<{ reply: string; evidenceQuestion: string | null; crisis: 'child' | 'self' | null }>('/api/psych/turn',
-      { messages: messages.map((m) => ({ role: m.role, text: m.image ? `${m.text}\n[Şəklin təsviri: ${m.image}]` : m.text })), profile: s.profile, evidence })
+      { messages: messages.map((m) => ({ role: m.role, text: m.image ? `${m.text}\n[Şəklin təsviri: ${m.image}]` : m.text })), profile: s.profile, evidence, name })
     return d
   }
 
@@ -166,19 +166,37 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro }: { s: Session;
     catch (e) { setErr((e as Error).message) } finally { setBusy('') }
   }
 
+  const [renaming, setRenaming] = useState(false)
+  const [nameDraft, setNameDraft] = useState(name)
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })
+  const rename = () => { onRename(nameDraft.trim().slice(0, 30) || 'Psixoloq'); setRenaming(false) }
+
   return (
-    <section>
-      <button className="big" onClick={onBack}>← Seanslar</button>
-      <h2>Seans · {new Date(s.startedAt).toLocaleDateString('az-AZ')}</h2>
-      <div className="row">
-        <button onClick={onFindPro}>👩‍⚕️ Real psixoloqla danış</button>
+    <section className="wa">
+      <header className="wahead">
+        <button className="waback" onClick={onBack} aria-label="Seanslara qayıt">←</button>
+        <span className="avatar" style={{ width: 44, height: 44, fontSize: 18 }} aria-hidden>{(name || 'P')[0].toUpperCase()}</span>
+        <div className="watitle">
+          {renaming ? (
+            <form onSubmit={(e) => { e.preventDefault(); rename() }}>
+              <input autoFocus aria-label="Assistentin adı" value={nameDraft} maxLength={30} onChange={(e) => setNameDraft(e.target.value)} onBlur={rename} />
+            </form>
+          ) : <b>{name}</b>}
+          <span className="msub">{busy ? 'yazır…' : listening ? 'sizi dinləyir…' : 'rəqəmsal psixoloq · onlayn'}</span>
+        </div>
+        <button className="waicon" onClick={() => { setNameDraft(name); setRenaming(true) }} aria-label="Assistentə ad ver" title="Assistentə ad ver">✏️ Ad ver</button>
+      </header>
+      <div className="watools">
+        <button onClick={onFindPro}>👩‍⚕️ Real psixoloq</button>
         <label className="check"><input type="checkbox" checked={autoRead} onChange={(e) => { setAutoRead(e.target.checked); localStorage.setItem('medasist.autoread', e.target.checked ? '1' : '0') }} /> Cavabları səslə oxu</label>
       </div>
 
-      <div className="chat" aria-live="polite">
+      <div className="wachat" aria-live="polite">
+        <p className="waday">{new Date(s.startedAt).toLocaleDateString('az-AZ')}</p>
+        <p className="wanote">🔒 Söhbət şifrəli şəkildə serverdə saxlanılır. {name} lisenziyalı psixoloqu əvəz etmir.</p>
         {s.messages.map((m, i) => (
-          <div key={i} className={'bubble ' + m.role}>
-            <span className="who">{m.role === 'user' ? `Siz${m.voice ? ' 🎤' : ''}` : 'Psixoloq'} · {new Date(m.at).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}</span>
+          <div key={i} className={'wabubble ' + (m.role === 'user' ? 'out' : 'in')}>
+            {m.voice && <span className="wavoice">🎤 Səsli mesaj</span>}
             {m.image && <p className="msub">🖼 Şəklin təsviri: {m.image}</p>}
             <p>{m.text}</p>
             {m.crisis && (
@@ -189,21 +207,21 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro }: { s: Session;
               </div>
             )}
             {m.evidence && <EvidenceBlock ev={m.evidence} onMore={() => onResearch(m.evidence!.question)} />}
-            {m.role === 'ai' && <button className="speak" onClick={() => speak(m.text)} aria-label="Səslə oxu">🔊 Dinlə</button>}
+            <span className="watime">{m.role === 'ai' && <button className="waplay" onClick={() => speak(m.text)} aria-label="Səslə oxu">🔊</button>}{hm(m.at)}{m.role === 'user' && ' ✓✓'}</span>
           </div>
         ))}
-        {busy && <p className="hint">{busy}</p>}
+        {busy && <div className="wabubble in typing"><p>{busy}</p></div>}
         <div ref={endRef} />
       </div>
       {err && <p className="error" role="alert">{err}</p>}
 
-      <label htmlFor="pt">Yazın və ya mikrofonla danışın</label>
-      <textarea id="pt" rows={3} value={text} onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text) } }} />
-      <div className="row">
-        <button className={'big mic' + (listening ? ' on' : '')} onClick={mic} disabled={!!busy}>{listening ? '⏹ Dayandır' : '🎤 Danış'}</button>
-        <button className="primary big" disabled={!!busy || !text.trim()} onClick={() => send(text)}>Göndər</button>
-        <label className="big filebtn">🖼 Şəkil<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => addImage(e.target.files?.[0])} /></label>
+      <div className="wabar">
+        <label className="waicon" aria-label="Şəkil əlavə et">📎<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => addImage(e.target.files?.[0])} /></label>
+        <textarea rows={1} aria-label="Mesaj" placeholder={listening ? 'Danışın…' : 'Mesaj yazın'} value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text) } }} />
+        {text.trim() && !listening
+          ? <button className="wasend" disabled={!!busy} onClick={() => send(text)} aria-label="Göndər">➤</button>
+          : <button className={'wasend' + (listening ? ' rec' : '')} disabled={!!busy} onClick={mic} aria-label={listening ? 'Dayandır və göndər' : 'Səsli mesaj'}>{listening ? '⏹' : '🎤'}</button>}
       </div>
 
       <div className="card">

@@ -5,6 +5,7 @@ import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
+import { cloudRoutes } from './cloud.mjs'
 import { familyReport, sessionSummary, sessionTurn, tts } from './psych.mjs'
 
 const PORT = Number(process.env.PORT || 5181)
@@ -48,9 +49,9 @@ const routes = {
     if (!problem?.trim()) throw bad('Problemi yazın')
     return analyze({ problem: String(problem).slice(0, 3000), context: String(context || '').slice(0, 6000), answers: Array.isArray(answers) ? answers.slice(0, 10) : [] })
   },
-  '/api/psych/turn': async ({ messages, profile, evidence }) => {
+  '/api/psych/turn': async ({ messages, profile, evidence, name }) => {
     if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
-    return sessionTurn({ messages, profile: String(profile || '').slice(0, 1000), evidence: evidence ? String(evidence).slice(0, 12000) : null })
+    return sessionTurn({ messages, profile: String(profile || '').slice(0, 1000), evidence: evidence ? String(evidence).slice(0, 12000) : null, name: String(name || '').replace(/[^\p{L}\p{N} .'-]/gu, '').slice(0, 30) })
   },
   '/api/psych/summary': async ({ messages }) => {
     if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
@@ -90,9 +91,10 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); return res.end(audio)
     } catch (e) { console.error('tts', e.message); return send(502, { error: 'Səsli oxuma alınmadı' }) }
   }
-  const handler = req.method === 'POST' && routes[req.url]
+  const cloud = req.method === 'POST' && cloudRoutes[req.url]
+  const handler = cloud || (req.method === 'POST' && routes[req.url])
   if (!handler) return send(404, { error: 'not found' })
-  if (!hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })
+  if (!cloud && !hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })
   let body = ''
   for await (const chunk of req) { body += chunk; if (body.length > 12_000_000) return send(413, { error: 'Fayl çox böyükdür (maks. ~8 MB)' }) }
   try {

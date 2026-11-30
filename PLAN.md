@@ -46,6 +46,13 @@
 - [x] Görüş təyini: boş saat seçimi, demo ödəniş, ləğv, görüşdən sonra rəy
 - [x] Bank kimi giriş: rol → FİN → 4 rəqəmli PIN (cihazda heş), 5 səhvdə 5 dəq blok
 - [x] Mobil tətbiq (PWA): Android "Telefona yüklə", iPhone "Əsas ekrana əlavə et"; offline qabıq, tibbi API keşlənmir
+- [x] WhatsApp üslubu (refero WhatsApp.com design system): krem fon, ağ/yaşıl mesaj qabarcıqları, oval sahə, mikrofon ↔ göndər düyməsi
+- [x] Assistentə ad vermək (sağ yuxarıda "✏️ Ad ver"); ad seansda istifadə olunur
+- [x] Şifrəli bulud ehtiyat nüsxəsi: FİN+PIN → açar yalnız brauzerdə (PBKDF2 → AES-GCM); server oxuya bilmir; hər dəyişiklikdən 2 san sonra avtomatik
+- [x] Tətbiqi silib yenidən yükləyəndə: FİN → "Məlumatları geri gətir" → köhnə PIN; serverdə 5 səhvdə 15 dəq blok
+- [x] Web versiya (WhatsApp Web kimi): kompüterdə QR/8 rəqəmli kod → telefonda təsdiq → açar ECDH ilə uçdan-uca şifrəli ötürülür
+- [x] Həyat qərarları (tələbə, ixtisas seçimi): MI, qərar balansı, dəyərlər (ACT), Holland, SDT, ailə sistemləri; tələbə/ana/ata/ailə üçün ayrı-ayrı, konkret detallara əsaslanan məsləhət
+- [ ] 4 rəqəmli PIN zəifdir: real versiyada server tərəfi giriş + SMS OTP, daha uzun PIN/biometrik
 - [ ] Real ödəniş (bank/kart provayderi), video görüş linki, SMS OTP, lisenziyanın rəsmi reyestrdən yoxlanılması, şikayət/moderasiya
 - [ ] App Store / Google Play: PWA-nı Capacitor ilə paketləmək (developer hesabları owner-dən)
 - [ ] Real paylaşma üçün backend: hazırda məlumat bir brauzerdədir — psixoloq başqa kompüterdən görə bilməz

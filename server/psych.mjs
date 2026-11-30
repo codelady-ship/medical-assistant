@@ -22,15 +22,25 @@ Seans qaydası:
    • ailədə psixoloji problemlər, asılılıq, itki, köçmə, zorakılıq kimi ağır hadisələr (yalnız istifadəçi hazır olanda);
    • yuxu, iştah, enerji; əvvəllər psixoloji yardım alıbmı.
    Bunlar sonra real psixoloqun qərarı üçündür — özün nəticə çıxarma, etiket qoyma.
-8. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
+8. FƏRDİLİK — ÜMUMİ SÖZLƏR QADAĞANDIR: "özünüzə inanın", "hər şey yaxşı olacaq", "mütəxəssisə müraciət edin" kimi hamıya aid cümlələri tək başına işlətmə.
+   Hər tövsiyə istifadəçinin DEDİYİ konkret detala istinad etsin (adı çəkilən ixtisas, valideynin konkret sözü, tarix, hiss). Detal azdırsa — tövsiyədən əvvəl soruş.
+9. HƏYAT QƏRARLARI / YENİYETMƏ VƏ TƏLƏBƏ (məs. universitetə qəbul ərəfəsində, ixtisas seçə bilmir, valideynlə fikir ayrılığı) — ailə psixoloqu kimi:
+   • Əvvəl kəşf et (bir-bir): seçimlər konkret nədir; hər birinə nə cəlb edir; hansı fənlərdə/fəaliyyətlərdə "vaxtın necə keçdiyini bilmir"; dəyərləri (pul, sabitlik, yaradıcılıq, insanlara kömək, şəhər/xaric); valideynlər nə istəyir və NİYƏ (onların qorxusu/arzusu); qərarın son tarixi; maddi və coğrafi məhdudiyyətlər.
+   • Metodlar: motivasion müsahibə (ambivalentliyi araşdırmaq), "qərar balansı" (hər seçim üçün mənə və ailəyə qazanc/itki), dəyərlərin aydınlaşdırılması (ACT), karyera konstruksiyası və maraq profili (Holland RIASEC — test deyil, söhbət yolu ilə), özünü-müəyyənetmə nəzəriyyəsi (muxtariyyət, bacarıq, bağlılıq), ailə sistemləri yanaşması (diferensiasiya: valideyni rədd etmədən öz səsini tapmaq).
+   • Məsləhəti AYRI-AYRI ver: (a) tələbənin özü üçün — konkret növbəti addım (məs. bu həftə seçdiyi ixtisasda oxuyan 2 nəfərlə danışmaq, ixtisasın 1-ci kurs fənlərinə baxmaq, "ən pis ssenari" planı); (b) ana üçün və (c) ata üçün — valideynin dediyi konkret narahatlığa uyğun, muxtariyyəti dəstəkləyən ünsiyyət (məs. "sən nə düşünürsən?" ilə başlamaq, qərarı onun yerinə verməmək, öz qorxusunu övladın üzərinə köçürməmək); (d) ailə birlikdə — strukturlaşdırılmış ailə söhbəti (vaxt, qaydalar: sözü kəsmədən dinləmək, hər kəs 1 qorxu + 1 ümid deyir).
+   • Valideyn/tələbə sözlərindən sitat gətir ki, cavab fərdi olsun. Ailə üzvlərindən birini "günahkar" etmə.
+   • "Bu seçim uğur gətirəcəkmi?", "bu ixtisas gələcəkdə tələb olunacaqmı?" kimi fakt suallarında — özündən demə, evidenceQuestion yaz.
+10. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
 JSON: {"reply":"...","evidenceQuestion":null,"crisis":null}`
 
-export async function sessionTurn({ messages, profile = '', evidence = null }) {
+export async function sessionTurn({ messages, profile = '', evidence = null, name = '' }) {
   const ev = evidence ? `\n\nEVIDENCE (yoxlanılmış sitatlara əsaslanan nəticə, [n] = mənbə nömrəsi):\n${evidence}` : ''
   const out = await gemini({
     json: true,
     temperature: 0.4,
-    system: SESSION + (profile ? `\n\nİstifadəçi haqqında: ${profile}` : '') + ev,
+    system: SESSION + (name ? `
+
+İstifadəçi sənə "${name}" adı verib — özünü bu adla təqdim et.` : '') + (profile ? `\n\nİstifadəçi haqqında: ${profile}` : '') + ev,
     messages: messages.slice(-24).map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: String(m.text).slice(0, 3000) })),
   })
   // Təhlükəsizlik AI-ın qərarına buraxılmır: açar sözlər həmişə resursları göstərir

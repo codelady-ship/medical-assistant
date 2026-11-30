@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import QRCode from 'qrcode'
 import { isValidFin, normFin } from './store'
+import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, type CloudKeys } from './cloud'
 
 export type Role = 'family' | 'doctor' | 'psychologist'
 const ROLES: { r: Role; t: string; i: string }[] = [
@@ -14,49 +16,80 @@ async function hash(pin: string, salt: string) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${pin}`))
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 }
+async function rememberPin(fin: string, pin: string) {
+  const pins = loadPins()
+  const salt = crypto.getRandomValues(new Uint32Array(2)).join('-')
+  pins[fin] = { salt, hash: await hash(pin, salt), fails: 0, lockUntil: 0 }
+  savePins(pins)
+}
 
-/** Bank tətbiqi kimi giriş: FİN → PIN. PIN cihazda yalnız heş şəklində saxlanılır (demo; real versiyada server + SMS OTP). */
-export function PinLogin({ onLogin }: { onLogin: (fin: string, role: Role) => void }) {
+type Login = (fin: string, role: Role, keys: CloudKeys, restored?: unknown) => void
+
+/** Bank tətbiqi kimi giriş: rol → FİN → PIN. Yenidən yükləyəndə köhnə PIN ilə serverdən bərpa. Kompüterdə "Web versiya" (QR). */
+export function PinLogin({ onLogin }: { onLogin: Login }) {
+  const [tab, setTab] = useState<'phone' | 'web'>('phone')
   const [role, setRole] = useState<Role>('family')
   const [fin, setFin] = useState('')
-  const [step, setStep] = useState<'fin' | 'pin' | 'new' | 'confirm'>('fin')
+  const [step, setStep] = useState<'fin' | 'pin' | 'new' | 'confirm' | 'restore'>('fin')
   const [pin, setPin] = useState('')
   const [first, setFirst] = useState('')
   const [err, setErr] = useState('')
-  const key = `${role}:${fin}`
+  const [busy, setBusy] = useState('')
+  const [cloud, setCloud] = useState<string | null>(null) // serverdə nüsxənin tarixi
 
-  const next = () => {
+  const next = async () => {
     const f = normFin(fin)
     if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır (hərf və rəqəm). Məsələn: 7XYZ789')
     setFin(f); setErr(''); setPin('')
-    setStep(loadPins()[`${role}:${f}`] ? 'pin' : 'new')
+    if (loadPins()[f]) return setStep('pin')
+    setStep('new')
+    backupExists(f).then((r) => setCloud(r.exists ? r.savedAt : null)).catch(() => setCloud(null))
   }
 
   const press = async (d: string) => {
-    if (pin.length >= LEN) return
+    if (pin.length >= LEN || busy) return
     const p = pin + d
     setPin(p); setErr('')
     if (p.length < LEN) return
-    const pins = loadPins()
     if (step === 'new') { setFirst(p); setPin(''); setStep('confirm'); return }
     if (step === 'confirm') {
       if (p !== first) { setErr('PIN-lər eyni deyil. Yenidən yaradın.'); setPin(''); setStep('new'); return }
-      const salt = crypto.getRandomValues(new Uint32Array(2)).join('-')
-      pins[key] = { salt, hash: await hash(p, salt), fails: 0, lockUntil: 0 }; savePins(pins)
-      return onLogin(fin, role)
+      setBusy('Açar hazırlanır…')
+      await rememberPin(fin, p)
+      return onLogin(fin, role, await deriveKeys(fin, p))
     }
-    const rec = pins[key]
+    if (step === 'restore') {
+      setBusy('Serverdən məlumatlar gətirilir…')
+      try {
+        const keys = await deriveKeys(fin, p)
+        const { data } = await downloadBackup(keys)
+        await rememberPin(fin, p)
+        return onLogin(fin, role, keys, data)
+      } catch (e) { setErr((e as Error).message === 'The operation failed for an operation-specific reason' ? 'PIN səhvdir' : (e as Error).message); setPin('') } finally { setBusy('') }
+      return
+    }
+    const pins = loadPins()
+    const rec = pins[fin]
     if (rec.lockUntil > Date.now()) { setPin(''); return setErr(`Çox səhv cəhd. ${Math.ceil((rec.lockUntil - Date.now()) / 60000)} dəq sonra yenidən yoxlayın.`) }
-    if (await hash(p, rec.salt) === rec.hash) { rec.fails = 0; savePins(pins); return onLogin(fin, role) }
+    if (await hash(p, rec.salt) === rec.hash) {
+      rec.fails = 0; savePins(pins); setBusy('Açar hazırlanır…')
+      return onLogin(fin, role, await deriveKeys(fin, p))
+    }
     rec.fails += 1
     if (rec.fails >= 5) { rec.lockUntil = Date.now() + 5 * 60_000; rec.fails = 0 }
     savePins(pins); setPin('')
     setErr(rec.lockUntil > Date.now() ? 'Çox səhv cəhd. 5 dəqiqə gözləyin.' : `Səhv PIN. Qalan cəhd: ${5 - rec.fails}`)
   }
 
+  const title = { pin: 'PIN-kodu daxil edin', new: 'Yeni 4 rəqəmli PIN yaradın', confirm: 'PIN-i təkrarlayın', restore: 'Köhnə PIN-i daxil edin', fin: '' }[step]
+
   return (
     <section className="card narrow bank">
-      {step === 'fin' ? (
+      <div className="segment" role="tablist" aria-label="Harada">
+        <button role="tab" aria-selected={tab === 'phone'} className={tab === 'phone' ? 'on' : ''} onClick={() => setTab('phone')}>📱 Daxil ol</button>
+        <button role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>💻 Web versiya</button>
+      </div>
+      {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'fin' ? (
         <>
           <h2>Daxil olun</h2>
           <div className="segment" role="tablist" aria-label="Kim kimi">
@@ -72,17 +105,75 @@ export function PinLogin({ onLogin }: { onLogin: (fin: string, role: Role) => vo
       ) : (
         <>
           <button className="linkbtn" onClick={() => { setStep('fin'); setPin(''); setErr('') }}>← {fin}</button>
-          <h2>{step === 'pin' ? 'PIN-kodu daxil edin' : step === 'new' ? 'Yeni 4 rəqəmli PIN yaradın' : 'PIN-i təkrarlayın'}</h2>
+          <h2>{title}</h2>
+          {step === 'new' && cloud && (
+            <div className="restorebox">
+              <p>☁️ Bu FİN üçün serverdə məlumatlarınız var ({new Date(cloud).toLocaleString('az-AZ')}).</p>
+              <button className="primary big" onClick={() => { setStep('restore'); setPin(''); setErr('') }}>Məlumatları geri gətir</button>
+            </div>
+          )}
           <div className="dots" aria-label={`${pin.length} / ${LEN} rəqəm`}>{Array.from({ length: LEN }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+          {busy && <p className="hint">{busy}</p>}
           {err && <p className="error" role="alert">{err}</p>}
           <div className="keypad">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => k === ''
               ? <span key={i} />
               : <button key={i} aria-label={k === '⌫' ? 'Sil' : k} onClick={() => (k === '⌫' ? setPin(pin.slice(0, -1)) : press(k))}>{k}</button>)}
           </div>
+          {step === 'restore' && <p className="hint">Məlumatlar köhnə PIN ilə şifrələnib — serverdə heç kim onları oxuya bilmir. PIN-i unutsanız, bərpa mümkün deyil.</p>}
           {step === 'pin' && <p className="hint">PIN-i unutmusunuz? Real versiyada SMS kodu ilə bərpa olunacaq.</p>}
         </>
       )}
     </section>
+  )
+}
+
+/** Kompüter: QR və kod göstərir, telefon təsdiqləyəndə avtomatik daxil olur (WhatsApp Web kimi) */
+function WebLink({ onLogin }: { onLogin: Login }) {
+  const [code, setCode] = useState('')
+  const [qr, setQr] = useState('')
+  const [err, setErr] = useState('')
+  const [round, setRound] = useState(0)
+  const login = useRef(onLogin)
+  login.current = onLogin
+  useEffect(() => {
+    let stop = false
+    let timer: number | undefined
+    ;(async () => {
+      try {
+        const { code, priv } = await startLink()
+        if (stop) return
+        setCode(code); setErr('')
+        setQr(await QRCode.toDataURL(`${location.origin}/?link=${code}`, { margin: 1, width: 260, color: { dark: '#111b21', light: '#ffffff' } }))
+        const tick = async () => {
+          if (stop) return
+          try {
+            const r = await pollLink(code, priv)
+            if (!r) { timer = window.setTimeout(tick, 2000); return }
+            const keys = await keysFromRaw(r.fin, r.raw)
+            const { data } = await downloadBackup(keys).catch(() => ({ data: undefined }))
+            localStorage.setItem('medasist.linked', JSON.stringify({ fin: r.fin, raw: r.raw, role: r.role }))
+            login.current(r.fin, r.role as Role, keys, data)
+          } catch (e) { if ((e as { status?: number }).status === 410) setRound((n) => n + 1); else setErr((e as Error).message) }
+        }
+        tick()
+      } catch (e) { setErr((e as Error).message) }
+    })()
+    return () => { stop = true; clearTimeout(timer) }
+  }, [round])
+
+  return (
+    <div className="weblink">
+      <h2>Kompüterdə istifadə edin</h2>
+      <ol>
+        <li>Telefonda tətbiqə daxil olun</li>
+        <li>Yuxarıda <b>💻 Web versiya</b> düyməsinə basın</li>
+        <li>Bu QR-ı telefonun kamerası ilə oxudun və ya kodu yazın</li>
+      </ol>
+      {qr ? <img className="qr" src={qr} alt="Qoşulma QR kodu" width={260} height={260} /> : <p className="hint">Kod hazırlanır…</p>}
+      {code && <p className="linkcode" aria-label="Qoşulma kodu">{code.slice(0, 4)} {code.slice(4)}</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+      <p className="hint">Kod 3 dəqiqə etibarlıdır, sonra avtomatik yenilənir. Məlumat telefondan kompüterə şifrəli ötürülür.</p>
+    </div>
   )
 }

@@ -19,6 +19,7 @@ export interface DB {
   familyReports: FamilyReport[]
   reviews: Review[]
   carePlans: CarePlan[]
+  names: Record<string, string> // FİN → istifadəçinin assistentə verdiyi ad
 }
 
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
@@ -85,15 +86,15 @@ function seed(): DB {
   return { members: [m], readings, psych, subs: [], notices: [], history: [
     { id: 'h1', memberId: m.id, date: '2025-03', text: 'Mədə xorası, müalicə alıb', organ: 'mədə', by: 'həkim' },
     { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
-  ], sessions: [], pros: DEMO_PROS, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [] }
+  ], sessions: [], pros: DEMO_PROS, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [], names: {} }
 }
 
-export function load(): DB {
+export function load(rawOverride?: string): DB {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = rawOverride ?? localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [] }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], names: d.names ?? {} }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

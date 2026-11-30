@@ -302,3 +302,60 @@ select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid v
 .keypad button:active { background: var(--lilac, #e9e3ff); }
 .linkbtn { background: none; border: 0; color: var(--iris); min-height: 0; font-weight: 600; }
 .careplan .chips .chipbtn { font-size: .85rem; }
+
+/* ===== WhatsApp üslubu (refero: WhatsApp.com design system) — krem kətan, ağ səth, yaşıl yalnız əsas əməl ===== */
+:root:not(.contrast) {
+  --bg: #fcf5eb;
+  --card: #ffffff;
+  --text: #1c1e21;
+  --ink: #111b21;
+  --muted: #5e5e5e;
+  --border: #d1d7db;
+  --primary: #25d366;
+  --primary-text: #111b21; /* yaşıl üzərində tünd yazı: yaşlılar üçün kontrast ≥ 7:1 */
+  --iris: #25d366;
+  --lilac: #e7f8ec;
+  --link: #0373e9;
+}
+:root:not(.contrast) body { background: var(--bg); }
+:root:not(.contrast) .card { box-shadow: none; border: 1px solid #f0f4f9; border-radius: 16px; }
+:root:not(.contrast) .topbar { background: #fff; border-bottom: 0; box-shadow: none; }
+:root:not(.contrast) a { color: var(--link); }
+:root:not(.contrast) button, :root:not(.contrast) input, :root:not(.contrast) textarea, :root:not(.contrast) select { border-radius: 50px; }
+:root:not(.contrast) textarea { border-radius: 20px; }
+:root:not(.contrast) button { border: 1px solid #1c1e21; }
+:root:not(.contrast) button.primary { border-color: var(--primary); }
+.cloud { font-size: .85rem; color: var(--muted); white-space: nowrap; align-self: center; }
+
+/* Söhbət ekranı — WhatsApp kimi */
+.wa { display: flex; flex-direction: column; height: calc(100dvh - 120px); min-height: 520px; max-width: 900px; margin: 0 auto; border-radius: 16px; overflow: hidden; background: #efeae2; border: 1px solid #e9edef; }
+.wahead { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem; background: #fff; }
+.wahead .avatar { background: #25d366; color: #111b21; }
+.waback { border: 0 !important; background: none; font-size: 1.5rem; min-height: 44px; padding: 0 .4rem; }
+.watitle { flex: 1; display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.watitle b { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watitle input { min-height: 40px; padding: .3rem .8rem; }
+.waicon { border: 1px solid #d1d7db !important; background: #fff; border-radius: 50px; padding: .4rem .9rem; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; font-size: .95rem; }
+.watools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .4rem .9rem; background: #f7f8fa; font-size: .9rem; }
+.watools button { min-height: 40px; padding: .3rem .9rem; }
+.wachat { flex: 1; overflow-y: auto; padding: 1rem 5%; display: flex; flex-direction: column; gap: .35rem; }
+.waday { align-self: center; background: #fff; color: #5e5e5e; font-size: .8rem; padding: .25rem .75rem; border-radius: 8px; margin: .25rem 0; }
+.wanote { align-self: center; text-align: center; background: #fff8d6; color: #54656f; font-size: .82rem; padding: .4rem .8rem; border-radius: 8px; max-width: 90%; margin: 0 0 .5rem; }
+.wabubble { max-width: min(78%, 560px); padding: .45rem .7rem .3rem; border-radius: 8px; color: #111b21; position: relative; }
+.wabubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wabubble.in { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
+.wabubble.out { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 2px; }
+.wabubble.typing { color: #5e5e5e; font-style: italic; }
+.watime { display: flex; justify-content: flex-end; align-items: center; gap: .3rem; font-size: .72rem; color: #667781; margin-top: .15rem; }
+.waplay { border: 0 !important; background: none; min-height: 0; padding: 0 .2rem; font-size: .95rem; }
+.wavoice { display: block; font-size: .78rem; color: #1f8f4e; font-weight: 600; }
+.wabubble .evblock { background: #f7f8fa; border-color: #e9edef; }
+.wabar { display: flex; align-items: flex-end; gap: .5rem; padding: .5rem .75rem; background: #f0f2f5; }
+.wabar textarea { flex: 1; min-height: 48px; max-height: 140px; resize: none; border: 0 !important; border-radius: 24px !important; padding: .7rem 1.1rem; background: #fff; }
+.wasend { width: 52px; height: 52px; min-height: 52px; border-radius: 50% !important; border: 0 !important; background: #25d366; color: #111b21; font-size: 1.3rem; padding: 0; flex: none; }
+.wasend.rec { background: #e53935; color: #fff; animation: pulse 1.4s ease-in-out infinite; }
+.restorebox { background: #e7f8ec; border-radius: 16px; padding: .75rem 1rem; margin: .5rem 0 1rem; }
+.weblink ol { text-align: left; }
+.qr { display: block; margin: 1rem auto; border-radius: 16px; border: 1px solid #e9edef; }
+.linkcode { font-size: 2rem; letter-spacing: .15em; font-weight: 700; margin: .25rem 0; }
+@media (max-width: 640px) { .wa { height: calc(100dvh - 160px); border-radius: 0; margin: 0 -.75rem; } .wachat { padding: .75rem 3%; } .wabubble { max-width: 88%; } }

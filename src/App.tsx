@@ -12,9 +12,11 @@ import { History, RxCheck } from './Rx'
 import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
 import { PinLogin, type Role } from './PinLogin'
+import { LinkDevice } from './LinkDevice'
+import { keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -24,6 +26,33 @@ export default function App() {
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
   const [user, setUser] = useState<{ fin: string; role: Role } | null>(null)
+  const [keys, setKeys] = useState<CloudKeys | null>(null)
+  const [cloudAt, setCloudAt] = useState<string>('')
+  const [linkCode] = useState(() => new URLSearchParams(location.search).get('link')?.replace(/D/g, '') ?? '')
+  const linked = !!localStorage.getItem('medasist.linked')
+
+  /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
+  const login = (fin: string, role: Role, k: CloudKeys, restored?: unknown) => {
+    if (restored && typeof restored === 'object') { const d = load(JSON.stringify(restored)); save(d); setDb(d) }
+    setKeys(k); setUser({ fin, role })
+    setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
+  }
+  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); localStorage.removeItem('medasist.linked'); setScreen({ name: 'home' }) }
+
+  // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
+  useEffect(() => {
+    const l = localStorage.getItem('medasist.linked')
+    if (!l) return
+    const { fin, raw, role } = JSON.parse(l)
+    keysFromRaw(fin, raw).then((k) => { setKeys(k); setUser({ fin, role }) })
+  }, [])
+
+  // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə
+  useEffect(() => {
+    if (!keys) return
+    const t = setTimeout(() => uploadBackup(keys, db).then((r) => setCloudAt(r.savedAt)).catch(() => setCloudAt('xəta')), 2000)
+    return () => clearTimeout(t)
+  }, [db, keys])
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
 
   useEffect(() => {
@@ -70,12 +99,17 @@ export default function App() {
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>Psixoloq</button>}
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>Həkim / psixoloq tap</button>}
           {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
-          {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
+          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>💻 Web versiya</button>}
+          {user && <span className="cloud" title="Məlumatlar serverdə şifrəli saxlanılır">{cloudAt === 'xəta' ? '☁️ ✕ saxlanmadı' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          {user && <button onClick={logout}>Çıxış</button>}
         </div>
       </header>
 
       <InstallButton />
       <main>
+        {user && keys && screen.name === 'link' && (
+          <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
+        )}
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
 
         {!user && screen.name !== 'support' && (
@@ -90,7 +124,7 @@ export default function App() {
                 <div className="feature"><b>Rəsmi video təlimlər</b>İlk yardım, hamiləlik, yeni ana — yalnız peşəkar qurumlardan.</div>
               </div>
             </section>
-            <div id="login" className="landing-login"><PinLogin onLogin={(fin, role) => setUser({ fin, role })} /></div>
+            <div id="login" className="landing-login"><PinLogin onLogin={login} /></div>
           </div>
         )}
 
@@ -121,6 +155,7 @@ export default function App() {
         {user?.role === 'family' && screen.name === 'psych' && (
           <PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
             onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })} onFamily={() => setScreen({ name: 'family' })}
+            name={db.names[user.fin] || 'Psixoloq'} onRename={(n) => update({ ...db, names: { ...db.names, [user.fin]: n } })}
             onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} />
         )}
 
