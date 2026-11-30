@@ -98,6 +98,7 @@ export interface SessionMsg {
   voice?: boolean // səslə deyilib
   image?: string // şəklin təsviri (şəklin özü saxlanmır)
   nonverbal?: string[] // kamera: görünən davranışın neytral təsviri (kadr saxlanmır)
+  explore?: Explore // koç: sahə üzrə real mənbələr
   evidence?: { question: string; claims: { text: string; refs: number[] }[]; articles: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]; counts: { analyzed: number; withEvidence: number; rejectedQuotes: number } }
   crisis?: 'child' | 'self'
 }
@@ -205,4 +206,18 @@ export interface CarePlan {
   goals: string
   notes: string
   reviewedSessions: string[] // baxılmış seans id-ləri
+}
+
+/** Koç: sahə araşdırması — yalnız real mənbələr (Open Library, Google axtarışı ilə tapılmış səhifələr, axtarış linkləri) */
+export interface Explore {
+  field: string
+  mustKnow: string[]
+  weekPlan: { day: number; task: string }[]
+  books: { title: string; author: string; year: number | null; access: string; url: string }[]
+  opportunities: { title: string; url: string; domain: string }[]
+  opportunitiesNote: string
+  searchFailed?: boolean
+  youtube: { label: string; url: string }[]
+  google: { label: string; url: string }[]
+  reflect: string[]
 }

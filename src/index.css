@@ -368,3 +368,10 @@ select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid v
 .camconsent ul { padding-left: 1.2rem; font-size: .92rem; }
 .nv { font-size: .8rem; color: #54656f; margin-top: .25rem; }
 .nv ul { margin: .2rem 0; padding-left: 1.1rem; }
+
+/* Koç kartı */
+.excard { background: #f7f8fa; border-radius: 12px; padding: .5rem .8rem; margin-top: .4rem; }
+.excard h4 { margin: .7rem 0 .3rem; }
+.excard ul, .excard ol { margin: .2rem 0; padding-left: 1.2rem; }
+.excard a.chipbtn { text-decoration: none; color: #111b21; font-weight: 500; font-size: .9rem; display: inline-flex; align-items: center; }
+.week li { margin: .2rem 0; }

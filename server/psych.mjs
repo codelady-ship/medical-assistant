@@ -36,8 +36,11 @@ Seans qaydası:
    "Atanızdan danışanda başınızı aşağı saldığınızı gördüm — bu mövzu sizin üçün necədir?" Söz ilə bədən dili uyğun gəlmirsə, mühakiməsiz maraqla soruş.
    Ailə seansında: kimin kimə baxdığı, kimin danışarkən digərinin reaksiyası, məsafə — yalnız söhbəti açmaq üçün, heç kəsi ittiham etmədən. Hər mesajda müşahidəni xatırlatma — yalnız mənalı olanda.
    Göz yaşı, kəskin həyəcan görünürsə — tempi yavaşlat, dəstək ver.
-11. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
-JSON: {"reply":"...","evidenceQuestion":null,"crisis":null}`
+11. KOÇ REJİMİ: insan bir sahəni/peşəni/biznesi araşdırmaq, nə oxuyacağını, harada sınaya biləcəyini bilmək istəyəndə və ya qərar üçün məlumat çatmayanda —
+   "explore": {"field":"konkret sahə","goal":"onun məqsədi"} qaytar; reply-də de ki, real mənbələr (pulsuz kitablar, videolar, 1 həftəlik sınaq imkanları) toplayırsan.
+   Link, kitab adı və ya təşkilat adı ÖZÜNDƏN uydurma — bunları tətbiq real axtarışla tapır. Mənbələr gələndən sonra fərdi koç kimi davam et: hansından başlamağı, nə vaxta qədər, və "oxuyandan sonra müzakirə edək" deyə növbəti görüşü təklif et.
+12. Diaqnoz qoyma, dərman yazma. İstifadəçinin dilində (default Azərbaycan dili).
+JSON: {"reply":"...","evidenceQuestion":null,"explore":null,"crisis":null}`
 
 export async function sessionTurn({ messages, profile = '', evidence = null, name = '' }) {
   const ev = evidence ? `\n\nEVIDENCE (yoxlanılmış sitatlara əsaslanan nəticə, [n] = mənbə nömrəsi):\n${evidence}` : ''
@@ -59,6 +62,7 @@ export async function sessionTurn({ messages, profile = '', evidence = null, nam
   return {
     reply: String(out.reply || 'Bir az da ətraflı danışa bilərsiniz?'),
     evidenceQuestion: out.evidenceQuestion && !evidence ? String(out.evidenceQuestion).slice(0, 600) : null,
+    explore: out.explore && out.explore.field && !evidence ? { field: String(out.explore.field).slice(0, 120), goal: String(out.explore.goal || '').slice(0, 300) } : null,
     crisis,
   }
 }

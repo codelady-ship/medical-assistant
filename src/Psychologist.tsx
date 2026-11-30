@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CarePlan, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
+import type { CarePlan, Explore, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
 import { ArticleCard, type Article, type Result } from './Research'
 import { uid } from './store'
 import { gad2, phq2 } from './rules'
@@ -121,10 +121,25 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
   const save = (messages: SessionMsg[], extra: Partial<Session> = {}) => onSave({ ...s, messages, ...extra })
 
   const ask = async (messages: SessionMsg[], evidence?: string) => {
-    const d = await post<{ reply: string; evidenceQuestion: string | null; crisis: 'child' | 'self' | null }>('/api/psych/turn',
+    const d = await post<{ reply: string; evidenceQuestion: string | null; explore: { field: string; goal: string } | null; crisis: 'child' | 'self' | null }>('/api/psych/turn',
       { messages: messages.map((m) => ({ role: m.role, text: m.text + (m.image ? `\n[Şəklin təsviri: ${m.image}]` : '') + (m.nonverbal ? `\n[Kamera müşahidəsi: ${m.nonverbal.join('; ')}]` : '') })), profile: s.profile, evidence, name })
     return d
   }
+
+  /** Koç: sahə üzrə real mənbələri gətirir, sonra psixoloq onları fərdi şəkildə izah edir */
+  const runExplore = async (msgs: SessionMsg[], field: string, goal = '') => {
+    setBusy('Real mənbələr axtarılır: kitablar, videolar, təcrübə imkanları (≈1 dəq)…')
+    const ex = await post<Explore>('/api/psych/explore', { field, goal, profile: s.profile })
+    const summary = `[Tapılan mənbələr — ${ex.field}: kitablar: ${ex.books.map((b) => b.title).join('; ') || 'yoxdur'}; imkanlar: ${ex.opportunities.map((o) => o.domain).join(', ') || 'tapılmadı'}; 7 günlük plan hazırdır]`
+    let next: SessionMsg[] = [...msgs, { role: 'ai', at: now(), text: `📚 "${ex.field}" üzrə topladıqlarım:`, explore: ex }]
+    save(next)
+    setBusy(`${name} mənbələri sizə uyğunlaşdırır…`)
+    const d = await ask([...next, { role: 'user', at: now(), text: summary }])
+    next = [...next, { role: 'ai', at: now(), text: d.reply }]
+    save(next)
+    return next
+  }
+  const [exForm, setExForm] = useState<{ field: string; goal: string } | null>(null)
 
   const send = async (q: string, opts: { voice?: boolean; image?: string } = {}) => {
     q = q.trim()
@@ -139,6 +154,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
       msgs = [...msgs, { role: 'ai', text: d.reply, at: now(), crisis: d.crisis ?? undefined }]
       save(msgs)
       if (voiceReply) speak(d.reply)
+      if (d.explore) msgs = await runExplore(msgs, d.explore.field, d.explore.goal)
       if (d.evidenceQuestion) {
         setBusy('Elmi mənbələr yoxlanılır (30+ məqalə, 1–3 dəqiqə)…')
         const r = await post<Result>('/api/evidence/analyze', { problem: d.evidenceQuestion, context: s.profile })
@@ -217,6 +233,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
       </header>
       <div className="watools">
         <button onClick={onFindPro}>👩‍⚕️ Real psixoloq</button>
+        <button onClick={() => setExForm(exForm ? null : { field: '', goal: '' })}>🧭 Sahəni araşdır</button>
         <label className="check"><input type="checkbox" checked={autoRead} onChange={(e) => { setAutoRead(e.target.checked); localStorage.setItem('medasist.autoread', e.target.checked ? '1' : '0') }} /> Cavabları səslə oxu</label>
       </div>
 
@@ -232,6 +249,17 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
           <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Kadrda olan hər kəs razıdır (uşaqlar üçün valideyn razılığı)</label>
           <div className="row"><button className="primary" disabled={!consent} onClick={startCam}>Kameranı aç</button><button onClick={() => setCam('off')}>İmtina</button></div>
         </div>
+      )}
+      {exForm && (
+        <form className="camconsent" onSubmit={async (e) => {
+          e.preventDefault(); const f = exForm; setExForm(null); setErr('')
+          try { await runExplore(s.messages, f.field.trim(), f.goal.trim()) } catch (er) { setErr((er as Error).message) } finally { setBusy('') }
+        }}>
+          <h3>🧭 Hansı sahəni araşdırmaq istəyirsiniz?</h3>
+          <input aria-label="Sahə" placeholder="məs. qrafik dizayn, tibb, öz biznesim (kafe)" value={exForm.field} onChange={(e) => setExForm({ ...exForm, field: e.target.value })} />
+          <input aria-label="Məqsəd" placeholder="Məqsədiniz (məs. qəbuldan əvvəl mənə uyğundurmu?)" value={exForm.goal} onChange={(e) => setExForm({ ...exForm, goal: e.target.value })} />
+          <div className="row"><button className="primary" disabled={!exForm.field.trim() || !!busy}>Mənbələri tap</button><button type="button" onClick={() => setExForm(null)}>Bağla</button></div>
+        </form>
       )}
       {cam === 'on' && <video ref={videoRef} className="campip" muted playsInline aria-label="Kamera önbaxışı" />}
       <div className="wachat" aria-live="polite">
@@ -251,6 +279,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
               </div>
             )}
             {m.evidence && <EvidenceBlock ev={m.evidence} onMore={() => onResearch(m.evidence!.question)} />}
+            {m.explore && <ExploreCard ex={m.explore} />}
             <span className="watime">{m.role === 'ai' && <button className="waplay" onClick={() => speak(m.text)} aria-label="Səslə oxu">🔊</button>}{hm(m.at)}{m.role === 'user' && ' ✓✓'}</span>
           </div>
         ))}
@@ -493,6 +522,31 @@ function CarePlanPanel({ patientFin, plans, sessions, me, onPlan }: {
           methods: [...methods, ...(other.trim() ? [other.trim()] : [])], frequency: frequency.trim(), goals: goals.trim(), notes: notes.trim(), reviewedSessions: sessions.map((x) => x.id) })
         setMethods([]); setOther(''); setGoals(''); setNotes(''); setSeen(false)
       }}>Planı yadda saxla</button>
+    </div>
+  )
+}
+
+/* ---------- Koç kartı: real mənbələr ---------- */
+function ExploreCard({ ex }: { ex: Explore }) {
+  const [done, setDone] = useState<number[]>([])
+  return (
+    <div className="excard">
+      {ex.mustKnow.length > 0 && <><h4>Bu sahədə bilməli olduqların</h4><ul>{ex.mustKnow.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+      {ex.weekPlan.length > 0 && <><h4>🗓 7 gün: özünü bu peşədə sına</h4>
+        <ol className="week">{ex.weekPlan.map((d) => (
+          <li key={d.day}><label className="check"><input type="checkbox" checked={done.includes(d.day)} onChange={() => setDone(done.includes(d.day) ? done.filter((x) => x !== d.day) : [...done, d.day])} /> <b>{d.day}-ci gün:</b> {d.task}</label></li>
+        ))}</ol></>}
+      <h4>🤝 Real sınaq imkanları (təcrübə, könüllülük, kurslar)</h4>
+      {ex.opportunities.length ? <ul>{ex.opportunities.map((o) => <li key={o.url}><a href={o.url} target="_blank" rel="noreferrer">{o.title || o.domain}</a> <span className="msub">({o.domain})</span></li>)}</ul>
+        : <p className="msub">{ex.searchFailed ? 'Avtomatik axtarış limiti hazırda dolub — aşağıdakı Google linkləri ilə özünüz baxın.' : 'Avtomatik axtarış uyğun səhifə tapmadı — aşağıdakı Google linklərinə baxın.'}</p>}
+      <h4>📖 Pulsuz kitablar (Open Library — qanuni)</h4>
+      {ex.books.length ? <ul>{ex.books.map((b) => <li key={b.url}><a href={b.url} target="_blank" rel="noreferrer">{b.title}</a>{b.author && ` — ${b.author}`}{b.year && ` (${b.year})`} <span className="cat">{b.access}</span></li>)}</ul> : <p className="msub">Pulsuz nüsxəsi olan uyğun kitab tapılmadı.</p>}
+      <h4>▶️ YouTube-da bax</h4>
+      <div className="chips">{ex.youtube.map((y) => <a key={y.url} className="chipbtn" href={y.url} target="_blank" rel="noreferrer">{y.label}</a>)}</div>
+      <h4>🔎 Google-da axtar</h4>
+      <div className="chips">{ex.google.map((g) => <a key={g.url} className="chipbtn" href={g.url} target="_blank" rel="noreferrer">{g.label}</a>)}</div>
+      {ex.reflect.length > 0 && <><h4>Sonra özünə sual ver</h4><ul>{ex.reflect.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+      <p className="msub">Oxuyub-baxandan sonra bura yazın və ya səsli deyin — birlikdə müzakirə edək.</p>
     </div>
   )
 }

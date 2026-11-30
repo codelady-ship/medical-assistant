@@ -55,6 +55,8 @@
 - [x] Səsli mesaja avtomatik səsli cavab (yazmağa ərinən üçün)
 - [x] Kamera (razılıqla): hər mesajda bir kadr → görünən qeyri-verbal davranışın neytral təsviri (emosiya etiketi yox, kimlik yox, kadr saxlanmır) → psixoloq bunu yalnız incə sual üçün istifadə edir
 - [ ] Kamera: klinik psixoloqla yoxlanılmalı; Aİ AI Aktı emosiya tanımanı təhsil/iş yerində qadağan edir — bu modul yalnız şəxsi istifadə üçün
+- [x] Koç rejimi ("🧭 Sahəni araşdır" və ya söhbətdə avtomatik): bilməli olduqların, 7 günlük "özünü peşədə sına" planı, pulsuz qanuni kitablar (Open Library, sahə açar sözləri ilə süzülür), real təcrübə/kurs səhifələri (Gemini + Google Search, link yoxlanılır), YouTube/Google axtarış linkləri, sonra müzakirə
+- [ ] Google Search (grounding) pulsuz limiti çox azdır — ödənişli plan və ya ayrıca axtarış API
 - [ ] 4 rəqəmli PIN zəifdir: real versiyada server tərəfi giriş + SMS OTP, daha uzun PIN/biometrik
 - [ ] Real ödəniş (bank/kart provayderi), video görüş linki, SMS OTP, lisenziyanın rəsmi reyestrdən yoxlanılması, şikayət/moderasiya
 - [ ] App Store / Google Play: PWA-nı Capacitor ilə paketləmək (developer hesabları owner-dən)
