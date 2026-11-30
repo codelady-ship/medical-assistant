@@ -31,3 +31,27 @@ export interface Alert {
   level: Level
   text: string
 }
+
+/** PHQ-4 (PHQ-2 + GAD-2) — son 2 həftə; hər sual 0–3. Pulsuz istifadə olunan beynəlxalq skrininq; diaqnoz deyil. */
+export interface PsychCheck {
+  id: string
+  memberId: string
+  date: string
+  answers: [number, number, number, number] // [maraq itkisi, kədər, narahatlıq, narahatlığı saxlaya bilməmək]
+}
+
+export type Plan = 'monthly' | 'yearly'
+
+export interface Subscription {
+  ownerFin: string // ailə hesabının sahibi
+  plan: Plan
+  start: string
+  end: string
+}
+
+export interface HistoryEvent {
+  date: string
+  kind: 'fiziki' | 'psixoloji'
+  level: Level
+  text: string
+}
