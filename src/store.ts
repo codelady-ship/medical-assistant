@@ -18,8 +18,8 @@ export const normFin = (fin: string) => fin.trim().toUpperCase()
 export const uid = () => Math.random().toString(36).slice(2, 10)
 export const today = () => new Date().toISOString().slice(0, 10)
 
-/** Qiymətlər owner tərəfindən təyin olunacaq (null = "tezliklə") */
-export const PRICES: Record<Plan, number | null> = { monthly: null, yearly: null }
+/** Qiymətlər (AZN) — owner qərarı 2026-11-30 */
+export const PRICES: Record<Plan, number | null> = { monthly: 10, yearly: 100 }
 
 export function addPlan(start: string, plan: Plan): string {
   const d = new Date(start)

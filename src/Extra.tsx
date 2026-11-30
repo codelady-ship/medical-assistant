@@ -112,7 +112,7 @@ export function DoctorSummary({ member, readings, psych }: { member: Member; rea
 
 const PLAN_INFO: Record<Plan, { title: string; period: string; note: string }> = {
   monthly: { title: 'Aylıq ailə abunəsi', period: 'ay', note: 'İstədiyiniz vaxt dayandırın' },
-  yearly: { title: 'İllik ailə abunəsi', period: 'il', note: 'Aylıqdan daha sərfəli' },
+  yearly: { title: 'İllik ailə abunəsi', period: 'il', note: '2 ay pulsuz — aylıqdan sərfəli' },
 }
 
 export function Plans({ sub, onChoose, onBack }: { sub?: Subscription; onChoose: (p: Plan) => void; onBack: () => void }) {
