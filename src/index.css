@@ -125,3 +125,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .subbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; border: 2px solid var(--border); border-radius: 12px; padding: .5rem 1rem; margin: 1rem 0; }
 .plan { text-align: center; }
 .price { font-size: 1.4rem; font-weight: 700; }
+
+/* AI məsləhətçi */
+textarea { font: inherit; width: 100%; padding: .5rem .75rem; margin-top: .25rem; border: 2px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); }
+.chat { display: flex; flex-direction: column; gap: .75rem; margin: 1rem 0; }
+.bubble { border: 2px solid var(--border); border-radius: 14px; padding: .75rem 1rem; max-width: 90%; background: var(--card); }
+.bubble.user { align-self: flex-end; border-color: var(--primary); }
+.bubble p { margin: .25rem 0 0; white-space: pre-wrap; }
+.who { font-weight: 700; font-size: .85rem; color: var(--muted); }
+.callbtn { display: inline-block; font-size: 1.3rem; font-weight: 700; padding: .75rem 1.5rem; border-radius: 12px; background: var(--danger); color: #fff; text-decoration: none; }

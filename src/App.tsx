@@ -4,9 +4,10 @@ import { checkReading, latestAlerts, worst } from './rules'
 import { activeSub, addPlan, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
+import Advisor from './Advisor'
 
 type Role = 'family' | 'doctor'
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -41,6 +42,7 @@ export default function App() {
           ))}
           <button onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
           <button onClick={() => setScreen({ name: 'support' })}>Dəstək və təlimlər</button>
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
           {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
         </div>
       </header>
@@ -62,6 +64,11 @@ export default function App() {
             update({ ...db, members: [...db.members, { ...m, ownerFin: user.fin }] })
             setScreen({ name: 'home' })
           }} existingFins={db.members.map((m) => m.fin)} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'advisor' && (
+          <Advisor hasSub={!!activeSub(db, user.fin)} onPlans={() => setScreen({ name: 'plans' })}
+            onBack={() => setScreen({ name: 'home' })} />
         )}
 
         {user?.role === 'family' && screen.name === 'plans' && (

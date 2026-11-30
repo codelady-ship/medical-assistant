@@ -13,11 +13,11 @@
 
 ## Mərhələ 1b — dəstək, abunə, həkim xülasəsi (2026-11-30, branch stage2-support)
 - [x] Dəstək və təlimlər: hamiləlik, yeni ana, ilk yardım — həkim + psixoloq + ailə + təcili əlamətlər (WHO/NHS/UNICEF)
-- [ ] Rəsmi qurum videoları (yalnız WHO, NHS, Qırmızı Xaç və s.; oEmbed ilə yoxlanılmış) + altyazı dili
+- [x] Rəsmi qurum videoları (yalnız WHO, NHS, Qırmızı Xaç və s.; oEmbed ilə yoxlanılmış) + altyazı dili
 - [x] Aylıq / illik ailə abunəsi (demo, ödəniş yoxdur; qiymətlər owner-dən)
 - [x] Əhval sorğusu PHQ-4 (2 həftədə bir)
 - [x] Həkim xülasəsi: hazırkı fiziki + psixoloji vəziyyət, indiyədək olan problemlər tarixi ilə
-- [ ] AI məsləhətçi (24/7): yalnız yoxlanılmış mənbələrdən cavab, təcili halda 103 — provayder qərarı owner-dən
+- [x] AI məsləhətçi (Gemini, server/index.mjs): yoxlanılmış bilik bazası, təcili halda 103, model məşğul olanda ehtiyat model
 - [ ] Klinik mütəxəssis (həkim + psixoloq) məzmunu təsdiqləməlidir
 
 ## Mərhələ 2 — UI-ni yaşlılarla yoxlamaq

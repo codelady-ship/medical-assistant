@@ -4,4 +4,6 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // AI sorğuları yerli serverə (npm run server) gedir — açar brauzerə düşmür
+  server: { proxy: { '/api': 'http://localhost:5181' } },
 })
