@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DialysisReading, Member, Notice, PsychCheck, Subscription } from './types'
+import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { checkReading, latestAlerts, worst } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
@@ -8,6 +8,7 @@ import Advisor from './Advisor'
 import Hero from './Hero'
 import Research from './Research'
 import { AlertList, Contacts, NoticeBanner } from './Alarm'
+import { History, RxCheck } from './Rx'
 
 type Role = 'family' | 'doctor'
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string }
@@ -139,6 +140,10 @@ export default function App() {
               onAddPsych={(c) => update({ ...db, psych: [...db.psych, c] })}
               onBack={() => setScreen({ name: 'home' })}
               onAddReading={addReading} onResearch={research}
+              events={db.history.filter((e) => e.memberId === m.id)}
+              onAddEvent={(e) => update({ ...db, history: [...db.history, e] })}
+              onRemoveEvent={(id) => update({ ...db, history: db.history.filter((e) => e.id !== id) })}
+              onMeds={(meds) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, meds } : x)) })}
               onContacts={(c) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, contacts: c } : x)) })} />
           )
         })()}
@@ -281,7 +286,8 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
 ]
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts }: {
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds }: {
+  events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
   onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
   onResearch: (q: string) => void; onContacts: (c: NonNullable<Member['contacts']>) => void
@@ -309,6 +315,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       <p className="msub">FİN {member.fin}{member.birthYear ? ` · ${member.birthYear}` : ''} · Dializ</p>
 
       {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} />}
+      {isDoctor && <RxCheck member={member} events={events} readings={readings} />}
+      <History member={member} events={events} canEdit={canEdit} isDoctor={isDoctor} onAdd={onAddEvent} onRemove={onRemoveEvent} onMeds={onMeds} />
 
       {(() => {
         const a = latestAlerts(readings)

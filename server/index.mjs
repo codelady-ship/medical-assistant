@@ -4,6 +4,7 @@ import http from 'node:http'
 import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
+import { checkRx } from './rx.mjs'
 
 const PORT = Number(process.env.PORT || 5181)
 
@@ -45,6 +46,17 @@ const routes = {
   '/api/evidence/analyze': async ({ problem, context, answers }) => {
     if (!problem?.trim()) throw bad('Problemi yazın')
     return analyze({ problem: String(problem).slice(0, 3000), context: String(context || '').slice(0, 6000), answers: Array.isArray(answers) ? answers.slice(0, 10) : [] })
+  },
+  '/api/rx/check': async ({ drugs, patient }) => {
+    const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean).slice(0, 10)
+    if (!list.length) throw bad('Ən azı bir dərman yazın')
+    const p = patient || {}
+    return checkRx({ drugs: list, patient: {
+      age: Number.isFinite(p.age) ? p.age : undefined, sex: p.sex ? String(p.sex) : undefined, pregnant: !!p.pregnant,
+      history: (Array.isArray(p.history) ? p.history : []).slice(0, 40).map((h) => ({ date: String(h.date || ''), text: String(h.text || '').slice(0, 300), organ: h.organ ? String(h.organ) : undefined })),
+      currentMeds: (Array.isArray(p.currentMeds) ? p.currentMeds : []).map(String).slice(0, 20),
+      recent: p.recent ? String(p.recent).slice(0, 500) : undefined,
+    } })
   },
   '/api/evidence/read-file': async ({ data, mime }) => {
     if (!data || !mime) throw bad('Fayl lazımdır')

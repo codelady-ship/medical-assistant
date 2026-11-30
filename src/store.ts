@@ -1,10 +1,10 @@
-import type { DialysisReading, Member, Notice, Plan, PsychCheck, Subscription } from './types'
+import type { DialysisReading, MedEvent, Member, Notice, Plan, PsychCheck, Subscription } from './types'
 
 /**
  * Hələlik məlumat yalnız bu brauzerdə (localStorage) saxlanır, demo məlumatı SİNTETİKDİR.
  * Növbəti mərhələdə backend (Spring Boot + PostgreSQL) və FİN ilə təhlükəsiz giriş gələcək.
  */
-const KEY = 'medasist.v3'
+const KEY = 'medasist.v4'
 
 export interface DB {
   members: Member[]
@@ -12,6 +12,7 @@ export interface DB {
   psych: PsychCheck[]
   subs: Subscription[]
   notices: Notice[]
+  history: MedEvent[]
 }
 
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
@@ -34,7 +35,8 @@ export const activeSub = (db: DB, fin: string) =>
 
 function seed(): DB {
   const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789',
-    contacts: [{ name: 'Qızı (demo)', relation: 'qızı', fin: '3QZD456', phone: '+994 50 000 00 00' }] }
+    contacts: [{ name: 'Qızı (demo)', relation: 'qızı', fin: '3QZD456', phone: '+994 50 000 00 00' }],
+    meds: ['Varfarin'], sex: 'qadın' }
   const rows: [string, number, number, number, number, number, number, number, number, boolean][] = [
     // tarix, çəki əvvəl, sonra, təzyiq əvvəl yuxarı/aşağı, sonra yuxarı/aşağı, nəbz, maye, pis hiss
     ['2026-11-07', 61.5, 59.8, 145, 85, 125, 75, 76, 1.8, false],
@@ -51,7 +53,10 @@ function seed(): DB {
     { id: 'p1', memberId: m.id, date: '2026-11-12', answers: [1, 1, 2, 1] },
     { id: 'p2', memberId: m.id, date: '2026-11-28', answers: [2, 2, 1, 1] },
   ]
-  return { members: [m], readings, psych, subs: [], notices: [] }
+  return { members: [m], readings, psych, subs: [], notices: [], history: [
+    { id: 'h1', memberId: m.id, date: '2025-03', text: 'Mədə xorası, müalicə alıb', organ: 'mədə', by: 'həkim' },
+    { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
+  ] }
 }
 
 export function load(): DB {
@@ -59,7 +64,7 @@ export function load(): DB {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [] }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [] }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

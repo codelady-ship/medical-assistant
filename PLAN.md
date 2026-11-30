@@ -20,6 +20,21 @@
 - [x] AI məsləhətçi (Gemini, server/index.mjs): yoxlanılmış bilik bazası, təcili halda 103, model məşğul olanda ehtiyat model
 - [ ] Klinik mütəxəssis (həkim + psixoloq) məzmunu təsdiqləməlidir
 
+## Mərhələ 1c — sübut əsaslı qərar dəstəyi (CPIP əsas prinsipi, 2026-11-30)
+- [x] Elmi analiz: dəqiqləşdirici suallar → Europe PMC-dən 30–40 məqalə → AI yalnız HƏRFİ sitat seçir → server sitatı abstraktda sözbəsöz yoxlayır (tapılmasa atılır) → istinadsız iddia göstərilmir
+- [x] Sarı marker: həkim mənbəni açanda nəticənin əsaslandığı cümlələr işarələnir; PubMed / tam mətn / DOI linkləri
+- [x] Sübut səviyyəsi: təlimat > meta-analiz > sistematik icmal > RCT > ... ; səbəb qrupları (psixoloji, endokrin, allergik, dermatoloji...)
+- [x] Bütün yaş qrupları: yaş ilk sual, axtarışa yaş filtri (körpə/uşaq/yeniyetmə/yaşlı/hamiləlik)
+- [x] Şəkil (yalnız görünəni təsvir, diaqnoz yox) və PDF (dəyərlər sözbəsöz) — istifadəçi təsdiqləyir
+- [x] Dializ həyəcan siqnalı: "bu səviyyədə qalsa nəyə səbəb ola bilər" + "Elmi əsasını göstər"
+- [x] Yaxınlar (FİN + telefon): qırmızı siqnalda avtomatik bildiriş — onların ekranında
+- [x] Tibbi tarixçə + hazırkı dərmanlar (həkim və ya özü daxil edir)
+- [x] Resept yoxlaması: dərman → təsiredici maddə → rəsmi FDA təlimatı (openFDA/DailyMed) × tarixçə/yaş/dərmanlar → həkimə qeyd + hərfi sitat
+- [ ] SMS/WhatsApp bildiriş — provayder lazımdır (məs. yerli SMS şlüzü); hazırda yalnız tətbiq daxilində
+- [ ] myGov / TRƏS: FİN ilə analizləri avtomatik götürmək — RƏSMİ API və razılaşma olmadan mümkün deyil (docx §6, §16). Adapter yeri saxlanılıb; indilik PDF/şəkil/əl ilə
+- [ ] Azərbaycanda qeydiyyatlı dərman reyestri ilə uyğunlaşdırma (hazırda ticarət adı → maddə AI ilə + FDA-da təsdiq)
+- [ ] Gemini pulsuz limiti: bir elmi analiz ≈ 6 çağırış; çox istifadədə 429 — ödənişli plan və ya keş
+
 ## Mərhələ 2 — UI-ni yaşlılarla yoxlamaq
 - [ ] 1–2 yaşlı insanla sınaq: nə çətin oldu?
 - [ ] Səsli oxuma (ekrandakı xəbərdarlığı səslə oxumaq)

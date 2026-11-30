@@ -213,3 +213,17 @@ input[type=file] { min-height: auto; padding: .75rem; }
 .alarm { animation: pulse 1.6s ease-in-out 3; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(176,0,32,.25); } }
 @media (prefers-reduced-motion: reduce) { .alarm { animation: none; } }
+
+/* Tarixçə və resept */
+.history { list-style: none; padding: 0; }
+.history li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .4rem 0; border-bottom: 1px solid rgba(16,23,34,.1); }
+.alignend { display: flex; align-items: flex-end; }
+.chip { display: inline-flex; align-items: center; gap: .3rem; background: var(--lilac); border-radius: 9999px; padding: .2rem .4rem .2rem .9rem; font-weight: 600; }
+.chip button { min-height: 32px; min-width: 32px; padding: 0; }
+.rx { border-color: var(--iris); border-width: 3px; }
+.rxdrug { border-top: 2px solid rgba(16,23,34,.12); margin-top: 1rem; padding-top: .5rem; }
+.reminder { border-left: 6px solid; border-radius: 12px; padding: .5rem 1rem; margin: .75rem 0; background: var(--bg); }
+.reminder.danger { border-color: var(--danger); } .reminder.warn { border-color: var(--warn); }
+.reminder p { margin: .3rem 0; }
+.reminder blockquote { margin: .5rem 0; padding: .5rem .75rem; background: #fffbe0; border-radius: 10px; color: #101722; }
+.reminder mark { background: #ffeb3b; color: #101722; }

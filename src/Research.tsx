@@ -226,7 +226,7 @@ function Claims({ items, onRef }: { items: Claim[]; onRef: (n: number) => void }
 }
 
 /** Abstraktda sübut cümlələri sarı markerlə */
-function Highlighted({ text, quotes }: { text: string; quotes: string[] }) {
+export function Highlighted({ text, quotes }: { text: string; quotes: string[] }) {
   const parts: { t: string; m: boolean }[] = []
   let rest = text
   while (rest) {

@@ -8,6 +8,18 @@ export interface Member {
   condition: Condition
   ownerFin: string // bu üzvü kim əlavə edib (ailə hesabı)
   contacts?: Contact[] // təhlükədə avtomatik xəbər veriləcək yaxınlar
+  meds?: string[] // hazırda qəbul etdiyi dərmanlar
+  sex?: string
+}
+
+/** Tibbi tarixçə: keçmiş xəstəlik, müalicə, əməliyyat, allergiya — həkim və ya özü daxil edir */
+export interface MedEvent {
+  id: string
+  memberId: string
+  date: string // YYYY-MM və ya YYYY-MM-DD
+  text: string
+  organ?: string
+  by: 'həkim' | 'özü' | 'sənəd'
 }
 
 export interface Contact {
