@@ -93,3 +93,19 @@ th, td { border: 1px solid var(--border); padding: .5rem; text-align: left; }
 th { background: var(--bg); }
 
 .disclaimer { margin-top: 2rem; padding: 1rem; border-top: 3px solid var(--border); color: var(--muted); }
+
+/* Dəstək və təlimlər */
+.topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.topicbtn { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-height: 140px; font-size: 1.2rem; font-weight: 700; }
+.ticon { font-size: 2.5rem; }
+.card ul { margin: .25rem 0; padding-left: 1.25rem; }
+.card li { margin: .35rem 0; }
+.section-danger { border-color: var(--danger); border-width: 4px; background: var(--danger-bg); }
+.section-danger h3 { color: var(--danger); }
+.langrow { align-items: center; margin-bottom: .5rem; }
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+.video { margin: 0; padding: .75rem; }
+.video .frame { position: relative; aspect-ratio: 16 / 9; }
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 8px; }
+.video figcaption { margin-top: .5rem; }
+.sources a { color: var(--primary); }

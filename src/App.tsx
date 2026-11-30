@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import type { DialysisReading, Member } from './types'
 import { checkReading, latestAlerts, worst } from './rules'
 import { isValidFin, load, normFin, save, uid } from './store'
+import Support from './Support'
 
 type Role = 'family' | 'doctor'
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -38,12 +39,15 @@ export default function App() {
               onClick={() => setSize(s)} aria-label={`Yazı ölçüsü ${i + 1}`}>A</button>
           ))}
           <button onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
+          <button onClick={() => setScreen({ name: 'support' })}>Dəstək və təlimlər</button>
           {user && <button onClick={() => { setUser(null); setScreen({ name: 'home' }) }}>Çıxış</button>}
         </div>
       </header>
 
       <main>
-        {!user && <Login onLogin={(fin, role) => setUser({ fin, role })} />}
+        {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
+
+        {!user && screen.name !== 'support' && <Login onLogin={(fin, role) => setUser({ fin, role })} />}
 
         {user?.role === 'family' && screen.name === 'home' && (
           <FamilyHome members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)}
