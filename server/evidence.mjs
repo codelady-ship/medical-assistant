@@ -13,7 +13,7 @@ export async function questions({ problem, context = '' }) {
     json: true,
     system: `Sən klinik anamnez toplayan köməkçisən. Heç bir tibbi fikir, diaqnoz və ya fakt demə.
 Vəzifən: elmi ədəbiyyatda DƏQİQ axtarış aparmaq üçün çatışmayan məlumatı müəyyən etmək və 4–7 qısa sual vermək.
-Yaş qrupu, cins/hamiləlik, müddət, şiddət, əsas xroniki xəstəliklər, dərmanlar, təhlükə əlamətləri kimi axtarışı dəyişən şeyləri soruş.
+Yaş həmişə ilk sual olsun (körpə, uşaq, yeniyetmə, böyük, yaşlı — tövsiyələr yaşa görə fərqlənir; yaş artıq məlumdursa soruşma). Sonra cins/hamiləlik/əmizdirmə, müddət, şiddət, əsas xroniki xəstəliklər, dərmanlar, təhlükə əlamətləri kimi axtarışı dəyişən şeyləri soruş.
 Mümkün olduqda 2–5 hazır cavab variantı ver. Azərbaycan dilində. JSON:
 {"questions":[{"id":"q1","text":"...","options":["...","..."]}]}`,
     messages: [{ role: 'user', text: `Problem/simptomlar: ${problem}\nƏlavə məlumat: ${context || '—'}` }],
@@ -168,6 +168,7 @@ async function synthesize(clinical, evidence) {
     system: `Sən həkimə klinik qərar dəstəyi hesabatı yazırsan. YALNIZ verilən nömrələnmiş sübutlardan (hərfi sitatlardan) istifadə et.
 Qaydalar:
 - Hər cümlənin "refs" massivində ən azı bir sübut nömrəsi olmalıdır. Sübutla dəstəklənməyən cümlə YAZMA.
+- Sübutlar başqa yaş qrupuna (məs. böyüklərə, amma xəstə uşaqdır) aiddirsə, bunu açıq qeyd et.
 - Diaqnoz qoyma, dərman dozası yazma. "nəzərə alına bilər", "tövsiyə olunur (mənbə)" kimi ehtiyatlı dil.
 - Sübutlar ziddiyyətlidirsə, bunu açıq yaz.
 - "gaps": sübutların cavab vermədiyi vacib suallar (istinadsız ola bilər).
@@ -194,6 +195,7 @@ export async function analyze({ problem, context = '', answers = [] }) {
   const plan = await gemini({
     json: true,
     system: `Klinik sualı Europe PMC/PubMed axtarışı üçün İNGİLİSCƏ sorğuya çevir. Sinonimləri OR ilə, əsas anlayışları AND ilə birləşdir, dırnaq işarələrindən istifadə et. Çox dar etmə.
+Yaş qrupunu MÜTLƏQ nəzərə al: körpə/uşaq üçün (infant OR child OR pediatric), yeniyetmə üçün (adolescent), yaşlı üçün ("older adults" OR elderly OR geriatric), hamiləlik üçün (pregnancy OR pregnant) — bunu AND ilə əlavə et.
 Sual SƏBƏB haqqındadırsa (məs. səpki stressdən, hormonal, yoxsa allergikdir?), sorğuya müxtəlif etioloji istiqamətləri OR ilə daxil et (stress/psychological, endocrine/hormonal, allergic/dermatitis və s.).
 JSON: {"query":"(\\"postpartum depression\\" OR \\"postnatal depression\\") AND (screening OR detection)","keyTerms":["postpartum depression","screening"],"questionEn":"..."}`,
     messages: [{ role: 'user', text: clinical }],

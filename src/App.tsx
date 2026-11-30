@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import type { DialysisReading, Member, PsychCheck, Subscription } from './types'
+import type { DialysisReading, Member, Notice, PsychCheck, Subscription } from './types'
 import { checkReading, latestAlerts, worst } from './rules'
-import { activeSub, addPlan, isValidFin, load, normFin, save, today, uid } from './store'
+import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import Advisor from './Advisor'
 import Hero from './Hero'
 import Research from './Research'
+import { AlertList, Contacts, NoticeBanner } from './Alarm'
 
 type Role = 'family' | 'doctor'
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string }
@@ -31,6 +32,23 @@ export default function App() {
   }, [contrast])
 
   const update = (next: typeof db) => { setDb(next); save(next) }
+  const research = (problem: string) => setScreen({ name: 'research', problem })
+
+  /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
+  const addReading = (r: DialysisReading) => {
+    const m = db.members.find((x) => x.id === r.memberId)
+    const prev = db.readings.filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
+    const danger = checkReading(r, prev).filter((a) => a.level === 'danger')
+    let notices = db.notices
+    if (m && danger.length) {
+      const toFins = [...new Set([m.ownerFin, m.fin, ...(m.contacts ?? []).map((c) => c.fin)])]
+      const n: Notice = { id: uid(), memberId: m.id, date: r.date, level: 'danger', text: danger.map((a) => a.text).join('; '),
+        toFins, phones: (m.contacts ?? []).map((c) => c.phone), sms: 'qoşulmayıb', readBy: user ? [user.fin] : [] }
+      notices = [...notices, n]
+    }
+    update({ ...db, readings: [...db.readings, r], notices })
+    return danger.length ? (m?.contacts ?? []) : null
+  }
 
   return (
     <div className="app">
@@ -70,7 +88,13 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'home' && (
-          <FamilyHome members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)}
+          <NoticeBanner members={db.members}
+            notices={db.notices.filter((n) => n.toFins.includes(user.fin) && !n.readBy.includes(user.fin))}
+            onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
+            onOpen={(id) => setScreen({ name: 'member', id })} />
+        )}
+        {user?.role === 'family' && screen.name === 'home' && (
+          <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
             readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
             onPlans={() => setScreen({ name: 'plans' })} />
@@ -114,7 +138,8 @@ export default function App() {
               psych={db.psych.filter((c) => c.memberId === m.id)} isDoctor={user.role === 'doctor'}
               onAddPsych={(c) => update({ ...db, psych: [...db.psych, c] })}
               onBack={() => setScreen({ name: 'home' })}
-              onAddReading={(r) => update({ ...db, readings: [...db.readings, r] })} />
+              onAddReading={addReading} onResearch={research}
+              onContacts={(c) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, contacts: c } : x)) })} />
           )
         })()}
       </main>
@@ -157,9 +182,9 @@ function StatusBadge({ readings }: { readings: DialysisReading[] }) {
   return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
 }
 
-function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans }: {
+function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch }: {
   members: Member[]; readings: DialysisReading[]; onOpen: (id: string) => void; onAdd: () => void
-  sub?: Subscription; onPlans: () => void
+  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void
 }) {
   const problems = members
     .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id)) }))
@@ -169,7 +194,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans }: {
       {problems.map(({ m, alerts }) => (
         <div key={m.id} className={'alertbox ' + worst(alerts)} role="alert">
           <h2>⚠ {m.name}</h2>
-          <ul>{alerts.map((a, i) => <li key={i}>{a.text}</li>)}</ul>
+          <AlertList alerts={alerts} onResearch={onResearch} />
           <button className="big" onClick={() => onOpen(m.id)}>Ətraflı bax</button>
         </div>
       ))}
@@ -256,10 +281,12 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
 ]
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych }: {
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts }: {
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
-  onBack: () => void; onAddReading: (r: DialysisReading) => void; onAddPsych: (c: PsychCheck) => void
+  onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
+  onResearch: (q: string) => void; onContacts: (c: NonNullable<Member['contacts']>) => void
 }) {
+  const [sent, setSent] = useState<string | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
   const [form, setForm] = useState(EMPTY)
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
@@ -270,7 +297,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const submit = () => {
     const nums = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(String(v).replace(',', '.'))]))
     if (Object.values(nums).some((n) => !n || n < 0)) return setErr('Bütün xanaları rəqəmlə doldurun')
-    onAddReading({ id: uid(), memberId: member.id, date, feelsBad, note, ...(nums as Record<keyof typeof EMPTY, number>) })
+    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad, note, ...(nums as Record<keyof typeof EMPTY, number>) })
+    setSent(notified ? (notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib') : null)
     setForm(EMPTY); setFeelsBad(false); setNote(''); setErr('')
   }
 
@@ -288,7 +316,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
         return (
           <div className={'alertbox ' + worst(a)}>
             <h3>Son vəziyyət: {LEVEL_TEXT[worst(a)]}</h3>
-            {a.length > 0 && <ul>{a.map((x, i) => <li key={i}>{x.text}</li>)}</ul>}
+            {a.length > 0 && <AlertList alerts={a} onResearch={onResearch} />}
+            <p className="hint">İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.</p>
           </div>
         )
       })()}
@@ -317,6 +346,16 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           <button className="primary big" onClick={submit}>Yadda saxla</button>
         </div>
       )}
+
+      {sent && (
+        <div className="alertbox danger" role="alert">
+          <h3>🚨 Təhlükəli nəticə — xəbərdarlıq göndərildi</h3>
+          <p>Kimə: {sent}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər.</p>
+          <a className="callbtn" href="tel:103">📞 103</a>
+        </div>
+      )}
+
+      {canEdit && <Contacts member={member} onSave={onContacts} />}
 
       {canEdit && <PsychForm memberId={member.id} onSave={onAddPsych} />}
 

@@ -7,6 +7,26 @@ export interface Member {
   birthYear?: number
   condition: Condition
   ownerFin: string // bu üzvü kim əlavə edib (ailə hesabı)
+  contacts?: Contact[] // təhlükədə avtomatik xəbər veriləcək yaxınlar
+}
+
+export interface Contact {
+  name: string
+  relation: string // qızı, oğlu, həyat yoldaşı...
+  fin: string
+  phone: string
+}
+
+export interface Notice {
+  id: string
+  memberId: string
+  date: string
+  level: Level
+  text: string
+  toFins: string[]
+  phones: string[]
+  sms: 'gözləyir' | 'göndərildi' | 'qoşulmayıb'
+  readBy: string[]
 }
 
 export interface DialysisReading {
@@ -30,6 +50,8 @@ export type Level = 'ok' | 'warn' | 'danger'
 export interface Alert {
   level: Level
   text: string
+  explain?: string // bu səviyyədə qalsa nəyə səbəb ola bilər (həkim təsdiqləməlidir)
+  research?: string // Elmi analiz üçün hazır sual
 }
 
 /** PHQ-4 (PHQ-2 + GAD-2) — son 2 həftə; hər sual 0–3. Pulsuz istifadə olunan beynəlxalq skrininq; diaqnoz deyil. */

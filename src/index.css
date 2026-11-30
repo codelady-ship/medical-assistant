@@ -203,3 +203,13 @@ textarea { font: inherit; width: 100%; padding: .5rem .75rem; margin-top: .25rem
 .loading ol li { margin: .4rem 0; }
 input[type=file] { min-height: auto; padding: .75rem; }
 :root.contrast .abstract mark { background: #ffd600; color: #000; }
+
+/* Həyəcan siqnalı */
+.alertlist { list-style: none; padding: 0; }
+.alertlist li { margin: .6rem 0; }
+.explain { margin-top: .35rem; font-weight: 400; }
+.explain-h { font-weight: 700; }
+.ref-btn { margin-top: .5rem; background: var(--iris); color: #fff; border-color: var(--iris); }
+.alarm { animation: pulse 1.6s ease-in-out 3; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(176,0,32,.25); } }
+@media (prefers-reduced-motion: reduce) { .alarm { animation: none; } }
