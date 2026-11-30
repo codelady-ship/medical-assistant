@@ -1,6 +1,7 @@
 // Server — Gemini açarı YALNIZ burada (server tərəfdə) saxlanır, brauzerə getmir.
 // İşə salmaq: npm run server   (mühitdə və ya .env faylında GEMINI_API_KEY olmalıdır)
 import http from 'node:http'
+import { pathToFileURL } from 'node:url'
 import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
@@ -91,9 +92,11 @@ const routes = {
   },
 }
 
-http.createServer(async (req, res) => {
+/** Bütün API sorğuları: kompüterdə http server, Vercel-də api/index.mjs bu funksiyanı çağırır */
+export async function handle(req, res) {
+  const url = String(req.url || '').split('?')[0]
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'POST' && req.url === '/api/tts') {
+  if (req.method === 'POST' && url === '/api/tts') {
     if (!hasKey()) return send(503, { error: 'AI qoşulmayıb' })
     let b = ''; for await (const c of req) { b += c; if (b.length > 20_000) return send(413, { error: 'çox uzun' }) }
     try {
@@ -101,8 +104,8 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); return res.end(audio)
     } catch (e) { console.error('tts', e.message); return send(502, { error: 'Səsli oxuma alınmadı' }) }
   }
-  const cloud = req.method === 'POST' && cloudRoutes[req.url]
-  const handler = cloud || (req.method === 'POST' && routes[req.url])
+  const cloud = req.method === 'POST' && cloudRoutes[url]
+  const handler = cloud || (req.method === 'POST' && routes[url])
   if (!handler) return send(404, { error: 'not found' })
   if (!cloud && !hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })
   let body = ''
@@ -110,8 +113,10 @@ http.createServer(async (req, res) => {
   try {
     send(200, await handler(JSON.parse(body || '{}')))
   } catch (e) {
-    console.error(req.url, e.message)
+    console.error(url, e.message)
     const ok = Number.isInteger(e.code) && e.code >= 400 && e.code < 600
     send(ok ? e.code : 502, { error: ok ? e.message : (/429|əlçatan deyil|timeout/i.test(e.message) ? 'AI limiti dolub və ya məşğuldur. Bir az sonra yenidən cəhd edin.' : 'Xidmət cavab vermədi. Bir az sonra yenidən cəhd edin.') })
   }
-}).listen(PORT, () => console.log(`Server: http://localhost:${PORT}  model=${modelName()}  key=${hasKey() ? 'var' : 'YOXDUR'}`))
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) http.createServer(handle).listen(PORT, () => console.log(`Server: http://localhost:${PORT}  model=${modelName()}  key=${hasKey() ? 'var' : 'YOXDUR'}`))
