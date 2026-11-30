@@ -130,8 +130,9 @@ export default function App() {
             <section id="kime" className="band-iris">
               <div className="wrap">
                 <h2>Kimə kömək edirik</h2>
-                <p className="sub">Çətin vəziyyətdə olan hər kəsə — özünə, ailəsinə və həkiminə.</p>
+                <p className="sub">Xərçəngli xəstəyə, hamiləyə, xroniki xəstəyə və psixoloji dəstəyə ehtiyacı olan hər kəsə — özünə, ailəsinə və həkiminə.</p>
                 <div className="who">
+                  <article><span className="wico" aria-hidden>🎗️</span><h3>Xərçənglə mübarizə aparanlar</h3><p>Müalicə dövründə gündəlik izləmə, yan təsirlər barədə rəsmi mənbələr (NCI, NICE), ailə ağacı üzrə irsi risk siqnalı — və sizin, ailənizin psixoloji dəstəyi.</p></article>
                   <article><span className="wico" aria-hidden>🤰</span><h3>Hamilə və yeni analar</h3><p>Təhlükə əlamətləri, doğuşdan sonrakı əhval, körpə baxımı — ÜST və NHS tövsiyələri ilə, psixoloq dəstəyi ilə.</p></article>
                   <article><span className="wico" aria-hidden>🩺</span><h3>Xəstələr və yaşlılar</h3><p>Dializ, təzyiq, gündəlik ölçmələr. Təhlükə olanda xəbərdarlıq həm sizə, həm qızınıza, həyat yoldaşınıza gedir.</p></article>
                   <article><span className="wico" aria-hidden>🧠</span><h3>Psixoloji dəstək</h3><p>Stress, narahatlıq, valideynlik, həyat qərarları. Səsli danışın — rəqəmsal psixoloq dinləyir, sual verir, lazım olsa real psixoloqa yönləndirir.</p></article>

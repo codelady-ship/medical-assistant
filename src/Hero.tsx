@@ -55,7 +55,7 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
         <div className="hero-shade" aria-hidden="true" />
 
         <div className="hero-copy" style={{ opacity: hasVideo ? intro : 1, transform: `translateY(${hasVideo ? -40 * (1 - intro) : 0}px)` }}>
-          <p className="eyebrow">Hamiləlik · Xəstəlik · Psixoloji dəstək</p>
+          <p className="eyebrow">Xərçəng · Hamiləlik · Xroniki xəstəlik · Psixoloji dəstək</p>
           <h1 className="display">Çətin anda<br />tək deyilsiniz.</h1>
           <p className="lead">Həkim, psixoloq və elmi sübuta əsaslanan köməkçi — sizin və ailəniz üçün, gecə-gündüz.</p>
           <div className="hero-ctas">
