@@ -4,24 +4,92 @@
   "timezone": "Asia/Baku",
   "plan": "docs/WEEK-PLAN.md",
   "days": {
-    "1": { "date": "2026-12-04", "issues": [1, 2], "branch": "sprint/d01-implementation", "pr": 16 },
-    "2": { "date": "2026-12-05", "issues": [3, 4], "branch": "sprint/d02-implementation", "pr": null },
-    "3": { "date": "2026-12-06", "issues": [5, 6, 7], "branch": "sprint/d03-implementation", "pr": null },
-    "4": { "date": "2026-12-07", "issues": [8, 9], "branch": "sprint/d04-implementation", "pr": null },
-    "5": { "date": "2026-12-08", "issues": [10, 11, 17], "branch": "sprint/d05-implementation", "pr": null },
-    "6": { "date": "2026-12-09", "issues": [12, 13, 18], "branch": "sprint/d06-implementation", "pr": null },
-    "7": { "date": "2026-12-10", "issues": [14, 15, 19], "branch": "sprint/d07-implementation", "pr": null }
+    "1": {
+      "date": "2026-12-04",
+      "issues": [
+        1,
+        2
+      ],
+      "branch": "sprint/d01-implementation",
+      "pr": 16
+    },
+    "2": {
+      "date": "2026-12-05",
+      "issues": [
+        3,
+        4
+      ],
+      "branch": "sprint/d02-implementation",
+      "pr": null
+    },
+    "3": {
+      "date": "2026-12-06",
+      "issues": [
+        5,
+        6,
+        7
+      ],
+      "branch": "sprint/d03-implementation",
+      "pr": null
+    },
+    "4": {
+      "date": "2026-12-07",
+      "issues": [
+        8,
+        9,
+        24
+      ],
+      "branch": "sprint/d04-implementation",
+      "pr": null
+    },
+    "5": {
+      "date": "2026-12-08",
+      "issues": [
+        10,
+        11,
+        17,
+        21
+      ],
+      "branch": "sprint/d05-implementation",
+      "pr": null
+    },
+    "6": {
+      "date": "2026-12-09",
+      "issues": [
+        12,
+        13,
+        18,
+        22
+      ],
+      "branch": "sprint/d06-implementation",
+      "pr": null
+    },
+    "7": {
+      "date": "2026-12-10",
+      "issues": [
+        14,
+        15,
+        19,
+        23
+      ],
+      "branch": "sprint/d07-implementation",
+      "pr": null
+    }
   },
   "lastSession": "2026-12-04T22:10:00+04:00",
   "currentDay": 1,
   "currentIssue": 1,
   "completedIssues": [],
-  "openPRs": [16, 20],
+  "openPRs": [
+    16,
+    20
+  ],
   "blockers": [
     "Docker bu kompüterdə quraşdırılmayıb — PostgreSQL testləri embedded PostgreSQL ilə, docker-compose yalnız CI üçün",
     "image(3).webp (hero ssenari 2) faylı tapılmayıb",
     "Merge sahibin icazəsini tələb edir; müstəqil insan reviewer yoxdur"
   ],
   "nextAction": "Gün 1: #1 — ADR, OpenAPI müqaviləsi, təhlükə modeli, GitHub Actions CI, Spring Boot skeleti; sonra #2 — OTP sandbox, sessiya, RBAC, razılıq, neqativ testlər",
-  "evidence": []
+  "evidence": [],
+  "featureMap": "docs/FEATURES.md (631 requirements)"
 }
