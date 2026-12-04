@@ -20,7 +20,7 @@
         4
       ],
       "branch": "sprint/d02-implementation",
-      "pr": null
+      "pr": 25
     },
     "3": {
       "date": "2026-12-06",
@@ -30,7 +30,7 @@
         7
       ],
       "branch": "sprint/d03-implementation",
-      "pr": null
+      "pr": 26
     },
     "4": {
       "date": "2026-12-07",
@@ -40,7 +40,7 @@
         24
       ],
       "branch": "sprint/d04-implementation",
-      "pr": null
+      "pr": 27
     },
     "5": {
       "date": "2026-12-08",
@@ -51,7 +51,7 @@
         21
       ],
       "branch": "sprint/d05-implementation",
-      "pr": null
+      "pr": 28
     },
     "6": {
       "date": "2026-12-09",
@@ -62,7 +62,7 @@
         22
       ],
       "branch": "sprint/d06-implementation",
-      "pr": null
+      "pr": 29
     },
     "7": {
       "date": "2026-12-10",
@@ -73,7 +73,7 @@
         23
       ],
       "branch": "sprint/d07-implementation",
-      "pr": null
+      "pr": 30
     }
   },
   "lastSession": "2026-12-04T22:10:00+04:00",
@@ -82,14 +82,20 @@
   "completedIssues": [],
   "openPRs": [
     16,
-    20
+    20,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
   ],
   "blockers": [
     "Docker bu kompüterdə quraşdırılmayıb — PostgreSQL testləri embedded PostgreSQL ilə, docker-compose yalnız CI üçün",
     "image(3).webp (hero ssenari 2) faylı tapılmayıb",
     "Merge sahibin icazəsini tələb edir; müstəqil insan reviewer yoxdur"
   ],
-  "nextAction": "Gün 1: #1 — ADR, OpenAPI müqaviləsi, təhlükə modeli, GitHub Actions CI, Spring Boot skeleti; sonra #2 — OTP sandbox, sessiya, RBAC, razılıq, neqativ testlər",
+  "nextAction": "Gün 1: #1 — ADR, OpenAPI, təhlükə modeli, GitHub Actions CI, Spring Boot skeleti; sonra #2. Gün N-ə keçəndə əvvəl sprint/d0(N-1) branch-ını sprint/d0N-ə merge et (stacked PR).",
   "evidence": [],
   "featureMap": "docs/FEATURES.md (631 requirements)"
 }
