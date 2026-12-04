@@ -15,20 +15,35 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
   const [hasVideo, setHasVideo] = useState(false)
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  /* Scroll mövqeyi → videonun vaxtı. Video oynamır: kadr yalnız scroll ilə dəyişir,
+     sürəti də scroll sürətinə bərabərdir (sürətli sürüşdür → sürətli, dayan → dayanır, yuxarı → geri).
+     Hər kadr açar kadrdır (public/hero/README.txt), ona görə axtarış ani olur; kiçik yumşaltma sıçrayışı aradan qaldırır. */
   useEffect(() => {
     let raf = 0
+    let target = 0
+    let shown = -1
+    const progress = () => {
+      const el = ref.current
+      if (!el) return 0
+      const r = el.getBoundingClientRect()
+      const frameHeight = el.firstElementChild?.clientHeight ?? window.innerHeight
+      return clamp(-r.top / Math.max(1, r.height - frameHeight))
+    }
+    const tick = () => {
+      raf = 0
+      const v = video.current
+      if (!v || !hasVideo || reduced || !v.duration) return
+      const goal = target * (v.duration - 0.05)
+      if (shown < 0) shown = goal
+      const diff = goal - shown
+      shown = Math.abs(diff) < 1 / 48 ? goal : shown + diff * 0.35
+      if (!v.seeking && Math.abs(v.currentTime - shown) > 1 / 48) v.currentTime = shown
+      if (shown !== goal || v.seeking) raf = requestAnimationFrame(tick)
+    }
     const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        const el = ref.current
-        if (!el) return
-        const r = el.getBoundingClientRect()
-        const frameHeight = el.firstElementChild?.clientHeight ?? window.innerHeight
-        const np = clamp(-r.top / Math.max(1, r.height - frameHeight))
-        setP(np)
-        const v = video.current
-        if (v && hasVideo && !reduced && v.duration) v.currentTime = np * (v.duration - 0.05)
-      })
+      target = progress()
+      setP(target)
+      if (!raf) raf = requestAnimationFrame(tick)
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
