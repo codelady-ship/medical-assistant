@@ -1,10 +1,10 @@
 # Medical Assistant — agent execution contract
 
 ## Continue / davam
-On each invocation, inspect open issues and PRs in this repository, including review threads and CI. Select the lowest numbered unfinished D01–D15 issue with accepted dependencies. Resume its existing branch/PR rather than duplicate. If blocked, document why and pick only independent work. Never claim background execution.
+On each invocation, inspect open issues and PRs in this repository, including review threads and CI. Read docs/WEEK-PLAN.md and docs/SPRINT-STATE.json first. Select the earliest sprint day that still has unfinished issues (by completion, not calendar), then its lowest numbered unfinished issue. Resume its existing branch/PR rather than duplicate. If blocked, document why and pick only independent work. Never claim background execution.
  
 ## Sprint
-December 4–18, 2026 inclusive. Issues #1–#15 correspond to D01–D15. Target: synthetic-data demonstrable MVP, not clinical production approval.
+December 4–10, 2026 inclusive (7 days, owner decision 2026-12-04; was 15 days). Issue→day map and milestones "Gün 1–7": docs/WEEK-PLAN.md. Issues #1–#15 plus #17–#19. Target: synthetic-data demonstrable MVP, not clinical production approval.
  
 ## Roles
 Orchestrator coordinates backend, frontend, clinical-safety, security and QA tasks. Use separate agents only if actual agent runtime is available; otherwise perform these roles sequentially. Independent reviewer checks diff, tests, authorization and clinical safety; no self-approval or invented CI results. Human clinician approval is mandatory for clinical rules. No merge if checks fail or review is missing.
@@ -19,4 +19,4 @@ AZ/EN, responsive, elderly-friendly text/contrast controls. Landing hero starts 
 Dialysis first; manual session entry, trends, clinician-configured thresholds, alert acknowledgment. Never control a dialysis machine. No diagnosis, prescribing or unvalidated risk scoring. No live government, device, payment or pharmacy integration until authorization and validation. Clinical release requires legal/security/clinical review.
  
 ## Definition of done
-Each day: branch sprint/dNN-implementation, code and tests, PR with issue link, actual lint/build/test evidence, independent review, merge only if approved, then issue closure. AZ and EN summary of changes, risks, blockers, next issue. Keep main stable. Never put patient identifiers in issues or PRs.
+Each day: branch sprint/dNN-implementation (NN = week day 01–07), code and tests, PR with issue link, actual lint/build/test evidence, independent review, merge only if approved, then issue closure. AZ and EN summary of changes, risks, blockers, next issue. Keep main stable. Never put patient identifiers in issues or PRs.
