@@ -1,3 +1,5 @@
+import type { LabMeasurement } from './evidenceFiles'
+
 export type Condition = 'dializ'
 
 export interface Member {
@@ -7,6 +9,46 @@ export interface Member {
   birthYear?: number
   condition: Condition
   ownerFin: string // bu üzvü kim əlavə edib (ailə hesabı)
+  contacts?: Contact[] // təhlükədə avtomatik xəbər veriləcək yaxınlar
+  meds?: string[] // hazırda qəbul etdiyi dərmanlar
+  sex?: string
+  labReports?: LabReport[]
+}
+
+export interface LabReport {
+  id: string
+  date: string
+  source: string
+  items: LabMeasurement[]
+}
+
+/** Tibbi tarixçə: keçmiş xəstəlik, müalicə, əməliyyat, allergiya — həkim və ya özü daxil edir */
+export interface MedEvent {
+  id: string
+  memberId: string
+  date: string // YYYY-MM və ya YYYY-MM-DD
+  text: string
+  organ?: string
+  by: 'həkim' | 'özü' | 'sənəd'
+}
+
+export interface Contact {
+  name: string
+  relation: string // qızı, oğlu, həyat yoldaşı...
+  fin: string
+  phone: string
+}
+
+export interface Notice {
+  id: string
+  memberId: string
+  date: string
+  level: Level
+  text: string
+  toFins: string[]
+  phones: string[]
+  sms: 'gözləyir' | 'göndərildi' | 'qoşulmayıb'
+  readBy: string[]
 }
 
 export interface DialysisReading {
@@ -30,4 +72,162 @@ export type Level = 'ok' | 'warn' | 'danger'
 export interface Alert {
   level: Level
   text: string
+  explain?: string // bu səviyyədə qalsa nəyə səbəb ola bilər (həkim təsdiqləməlidir)
+  research?: string // Elmi analiz üçün hazır sual
+}
+
+/** PHQ-4 (PHQ-2 + GAD-2) — son 2 həftə; hər sual 0–3. Pulsuz istifadə olunan beynəlxalq skrininq; diaqnoz deyil. */
+export interface PsychCheck {
+  id: string
+  memberId: string
+  date: string
+  answers: [number, number, number, number] // [maraq itkisi, kədər, narahatlıq, narahatlığı saxlaya bilməmək]
+}
+
+export type Plan = 'monthly' | 'yearly'
+
+export interface Subscription {
+  ownerFin: string // ailə hesabının sahibi
+  plan: Plan
+  start: string
+  end: string
+}
+
+export interface HistoryEvent {
+  date: string
+  kind: 'fiziki' | 'psixoloji'
+  level: Level
+  text: string
+}
+
+/** Rəqəmsal psixoloq seansı — transkript saxlanılır; "shared" = pasiyent psixoloqla paylaşmağa razıdır */
+export interface SessionMsg {
+  role: 'user' | 'ai'
+  text: string
+  at: string
+  voice?: boolean // səslə deyilib
+  image?: string // şəklin təsviri (şəklin özü saxlanmır)
+  nonverbal?: string[] // kamera: görünən davranışın neytral təsviri (kadr saxlanmır)
+  explore?: Explore // koç: sahə üzrə real mənbələr
+  evidence?: { question: string; claims: { text: string; refs: number[] }[]; articles: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]; counts: { analyzed: number; withEvidence: number; rejectedQuotes: number } }
+  crisis?: 'child' | 'self'
+}
+
+export interface SessionSummary {
+  reason: string; familyContext?: string[]; history?: string[]; themes: string[]; strengths: string[]; concerns: string[]
+  stepsAgreed: string[]; riskFlags: string[]; questionsForPsychologist: string[]
+}
+
+export interface Session {
+  id: string
+  ownerFin: string
+  startedAt: string
+  profile: string // məs. "Yeni valideyn, uşaq 8 aylıq"
+  messages: SessionMsg[]
+  summary?: SessionSummary
+  shared: boolean
+}
+
+/** Həkim / psixoloq profili. Sıralamada pullu üstünlük YOXDUR (torpilsiz): yalnız ən yaxın boş vaxt və təsadüfi bərabər sıra. */
+export interface WorkDay { day: number; from: string; to: string } // day: 1=B.e ... 7=Bazar
+export interface Pro {
+  id: string
+  fin: string // peşəkarın öz FİN-i (öz profilini redaktə etmək üçün)
+  kind: 'həkim' | 'psixoloq'
+  name: string
+  specialty: string // məs. LOR (qulaq-burun-boğaz), ailə psixoloqu
+  license: string // lisenziya / diplom nömrəsi
+  verified: boolean // lisenziya yoxlanılıb (hazırda demo: əl ilə)
+  hospital: string
+  sector: 'dövlət' | 'özəl' // xəstəxana növü
+  address: string
+  hours: WorkDay[]
+  modes: ('onlayn' | 'oflayn')[]
+  price: number // AZN, bir görüş
+  slotMin: number
+  bio: string
+  education: string
+  works: Work[]
+  avatar?: string // peşəkarın öz yüklədiyi şəkil (kiçildilmiş)
+  languages: string[]
+  demo?: boolean
+}
+
+export interface Appointment {
+  id: string
+  proId: string
+  patientFin: string
+  date: string // YYYY-MM-DD
+  time: string // HH:MM
+  mode: 'onlayn' | 'oflayn'
+  price: number
+  status: 'ödənilib' | 'ləğv edilib'
+  reason: string
+  createdAt: string
+}
+
+export interface FamilyReport {
+  id: string
+  ownerFin: string
+  createdAt: string
+  members: string[] // kimlərin seansı daxil edildi
+  overview: string
+  dynamics: { text: string; refs: number[] }[]
+  perMember: { label: string; note: string }[]
+  strengths: string[]
+  steps: string[]
+  evidenceCounts?: { analyzed: number; withEvidence: number; rejectedQuotes: number }
+  articles?: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]
+}
+
+/** Peşəkarın işi (Instagram postu kimi). AI ilə yaradılmış şəkil QƏBUL EDİLMİR. */
+export interface Work {
+  title: string
+  year: number
+  link?: string
+  image?: string // kiçildilmiş JPEG (data URL)
+  caption?: string
+  declaredReal?: boolean // "real işimdir, AI ilə yaradılmayıb, pasiyent razılığı var"
+  postedAt?: string
+}
+
+/** Rəy: yalnız həmin mütəxəssisdə ödənilmiş və vaxtı keçmiş görüşü olan pasiyent yaza bilər, hər görüşə bir rəy */
+export interface Review {
+  id: string
+  proId: string
+  appointmentId: string
+  patientFin: string
+  stars: 1 | 2 | 3 | 4 | 5
+  text: string
+  date: string
+  demo?: boolean
+}
+
+/** Real psixoloq/həkimin qərarı: assistentin qeydlərinə baxdıqdan sonra müalicə planı */
+export interface CarePlan {
+  id: string
+  patientFin: string
+  authorFin: string
+  authorRole: 'psixoloq' | 'həkim'
+  authorName?: string
+  date: string
+  methods: string[]
+  frequency: string
+  goals: string
+  notes: string
+  reviewedSessions: string[] // baxılmış seans id-ləri
+}
+
+/** Koç: sahə araşdırması — yalnız real mənbələr (Open Library, Google axtarışı ilə tapılmış səhifələr, axtarış linkləri) */
+export interface Explore {
+  field: string
+  mustKnow: string[]
+  weekPlan: { day: number; task: string }[]
+  books: { title: string; author: string; year: number | null; access: string; url: string }[]
+  opportunities: { title: string; url: string; domain: string }[]
+  opportunitiesNote: string
+  searchFailed?: boolean
+  youtube: { label: string; url: string }[]
+  google: { label: string; url: string }[]
+  reflect: string[]
 }
