@@ -6,3 +6,5 @@
 - PR #20: stage2-support → main (mövcud prototip + hero video). Bu branch-a merge edildi.
 - Hero: GIF → hero.mp4, scroll sürətinə bağlı (cc97fe8, d4463c3). Build keçdi; brauzerdə yoxlanmayıb.
 - Bitmiş günlər: 0/7 · Qəbul edilmiş issue: 0/18.
+- Sənəd xəritəsi: 631 tələb → docs/FEATURES.md; yeni issue-lar #21–#24; hər gün üçün draft PR (#16, #25–#30).
+- Günsonu hesabatı: docs/reports/2026-12-04.md. Gün 1-in kod hissəsi (#1, #2) növbəti sessiyaya keçir.
