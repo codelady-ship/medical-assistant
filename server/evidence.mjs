@@ -30,13 +30,15 @@ export async function extractDocument({ data }) {
     json: true,
     system: `Tibbi sənəddən (laborator analiz, epikriz) məlumatı SÖZBƏSÖZ köçür. Heç nə təxmin etmə, şərh etmə, diaqnoz qoyma.
 Hər göstərici üçün: ad, nəticə, vahid, referens intervalı (sənəddə necə yazılıbsa), tarix. Oxunmayan yeri "oxunmur" yaz.
+Sənəddə açıq göstərilən laboratoriya və ya klinikanın adını "source" sahəsində olduğu kimi köçür. Ad görünmürsə, bu sahəni boş saxla.
 Ad, soyad, FİN, ünvan kimi şəxsi məlumatları ÇIXARMA.
-JSON: {"date":"...","items":[{"name":"Hemoqlobin","value":"112","unit":"g/L","ref":"120-150"}],"notes":["sənəddəki həkim qeydi, sözbəsöz"]}`,
+JSON: {"date":"...","source":"...","items":[{"name":"Hemoqlobin","value":"112","unit":"g/L","ref":"120-150"}],"notes":["sənəddəki həkim qeydi, sözbəsöz"]}`,
     messages: [{ role: 'user', text: 'Bu sənəddəki göstəriciləri çıxar.', image: { mime: 'application/pdf', data } }],
   })
   return {
     date: String(out.date || ''),
-    items: (Array.isArray(out.items) ? out.items : []).slice(0, 80).map((x) => ({ name: String(x.name || ''), value: String(x.value || ''), unit: String(x.unit || ''), ref: String(x.ref || '') })),
+    source: typeof out.source === 'string' ? out.source.trim() : '',
+    items: (Array.isArray(out.items) ? out.items : []).slice(0, 80).map((x) => ({ name: String(x?.name ?? ''), value: String(x?.value ?? ''), unit: String(x?.unit ?? ''), ref: String(x?.ref ?? '') })),
     notes: (Array.isArray(out.notes) ? out.notes : []).map(String).slice(0, 10),
   }
 }

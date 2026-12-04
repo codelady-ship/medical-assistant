@@ -1,3 +1,5 @@
+import type { LabMeasurement } from './evidenceFiles'
+
 export type Condition = 'dializ'
 
 export interface Member {
@@ -10,6 +12,14 @@ export interface Member {
   contacts?: Contact[] // təhlükədə avtomatik xəbər veriləcək yaxınlar
   meds?: string[] // hazırda qəbul etdiyi dərmanlar
   sex?: string
+  labReports?: LabReport[]
+}
+
+export interface LabReport {
+  id: string
+  date: string
+  source: string
+  items: LabMeasurement[]
 }
 
 /** Tibbi tarixçə: keçmiş xəstəlik, müalicə, əməliyyat, allergiya — həkim və ya özü daxil edir */

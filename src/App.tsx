@@ -9,6 +9,7 @@ import Hero from './Hero'
 import Research from './Research'
 import { AlertList, Contacts, NoticeBanner } from './Alarm'
 import { History, RxCheck } from './Rx'
+import LabReports from './LabReports'
 import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
 import { PinLogin, type Role } from './PinLogin'
@@ -179,7 +180,14 @@ export default function App() {
         )}
 
         {user && screen.name === 'research' && (
-          <Research initialProblem={screen.problem} initialContext={screen.context} onBack={() => setScreen({ name: 'home' })} />
+          <Research initialProblem={screen.problem} initialContext={screen.context} onBack={() => setScreen({ name: 'home' })}
+            clinician={user.role === 'doctor' ? {
+              decisions: db.evidenceDecisions.filter((item) => item.reviewerFin === user.fin),
+              onDecide: (item) => update({
+                ...db,
+                evidenceDecisions: [...db.evidenceDecisions, { ...item, id: crypto.randomUUID(), reviewerFin: user.fin, decidedAt: new Date().toISOString() }],
+              }),
+            } : undefined} />
         )}
 
         {user?.role === 'family' && screen.name === 'psych' && (
@@ -240,6 +248,10 @@ export default function App() {
           if (!m) return null
           return (
             <MemberPage member={m} canEdit={user.role === 'family'}
+              labReports={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) ? (
+                <LabReports key={m.id} reports={m.labReports ?? []}
+                  onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
+              ) : null}
               readings={db.readings.filter((r) => r.memberId === m.id)}
               psych={db.psych.filter((c) => c.memberId === m.id)} isDoctor={user.role === 'doctor'}
               onAddPsych={(c) => update({ ...db, psych: [...db.psych, c] })}
@@ -367,11 +379,12 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
 ]
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds }: {
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports }: {
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
   onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
   onResearch: (q: string) => void; onContacts: (c: NonNullable<Member['contacts']>) => void
+  labReports: React.ReactNode
 }) {
   const [sent, setSent] = useState<string | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
@@ -398,6 +411,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} />}
       {isDoctor && <RxCheck member={member} events={events} readings={readings} />}
       <History member={member} events={events} canEdit={canEdit} isDoctor={isDoctor} onAdd={onAddEvent} onRemove={onRemoveEvent} onMeds={onMeds} />
+      {labReports}
 
       {(() => {
         const a = latestAlerts(readings)

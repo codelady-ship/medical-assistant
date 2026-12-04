@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 /**
  * Hero (DESIGN.md: midnight canvas + pink→iris ribbon + nəhəng Inter başlıq + ağ pill CTA).
- * Video: public/hero/hero.mp4 (Google Flow) — scroll ilə idarə olunur (həkim və robotun əlləri yaxınlaşır → toxunur → işıq → zoom).
+ * Video: public/hero/hero.mp4 (Medical_Assistant_Hero_Slow.gif-dən) — scroll ilə idarə olunur (həkim və robotun əlləri yaxınlaşır → toxunur → işıq → zoom).
  * Video yoxdursa yalnız ribbon görünür (müvəqqəti boz əllər YOXDUR).
  */
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -23,7 +23,8 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
         const el = ref.current
         if (!el) return
         const r = el.getBoundingClientRect()
-        const np = clamp(-r.top / Math.max(1, r.height - window.innerHeight))
+        const frameHeight = el.firstElementChild?.clientHeight ?? window.innerHeight
+        const np = clamp(-r.top / Math.max(1, r.height - frameHeight))
         setP(np)
         const v = video.current
         if (v && hasVideo && !reduced && v.duration) v.currentTime = np * (v.duration - 0.05)
@@ -35,14 +36,15 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
     return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(raf) }
   }, [hasVideo, reduced])
 
-  const intro = 1 - seg(p, 0.12, 0.32)
+  const animated = hasVideo && !reduced
+  const intro = animated ? 1 - seg(p, 0.12, 0.32) : 1
   const outro = seg(p, 0.72, 0.9)
 
   return (
-    <section ref={ref} className="hero" style={{ height: hasVideo && !reduced ? '300vh' : '100vh' }}>
+    <section ref={ref} className={animated ? 'hero hero--animated' : 'hero'}>
       <div className="hero-sticky">
         <video ref={video} className={'hero-video' + (hasVideo ? ' on' : '')} src="/hero/hero.mp4" muted playsInline preload="auto"
-          aria-hidden="true" onLoadedData={() => setHasVideo(true)} onError={() => setHasVideo(false)} {...(reduced ? { autoPlay: false } : {})} />
+          aria-hidden="true" onLoadedData={() => setHasVideo(true)} onError={() => setHasVideo(false)} />
         <svg className="hero-ribbon-svg" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true" style={{ opacity: hasVideo ? 0.35 : 1 }}>
           <defs>
             <linearGradient id="rib" x1="1" y1="0" x2="0" y2="0">
@@ -54,10 +56,10 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
         </svg>
         <div className="hero-shade" aria-hidden="true" />
 
-        <div className="hero-copy" style={{ opacity: hasVideo ? intro : 1, transform: `translateY(${hasVideo ? -40 * (1 - intro) : 0}px)` }}>
+        <div className="hero-copy" inert={intro === 0} style={{ opacity: intro, transform: `translateY(${-40 * (1 - intro)}px)` }}>
           <p className="eyebrow">Xərçəng · Hamiləlik · Xroniki xəstəlik · Psixoloji dəstək</p>
           <h1 className="display">Çətin anda<br />tək deyilsiniz.</h1>
-          <p className="lead">Həkim, psixoloq və elmi sübuta əsaslanan köməkçi — sizin və ailəniz üçün, gecə-gündüz.</p>
+          <p className="lead">Siz və ailəniz üçün elmi mənbələrə əsaslanan sağlamlıq izahları. Klinik qərarı həkim verir.</p>
           <div className="hero-ctas">
             <button className="pill light" onClick={onStart}>Kömək al</button>
             <button className="pill ghost" onClick={onHow}>Necə işləyir</button>
@@ -65,9 +67,9 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
           <p className="hero-urgent">Təcili hal: <a href="tel:103">103</a> · Uşaq Qaynar Xətti: <a href="tel:116111">116 111</a></p>
         </div>
 
-        {hasVideo && (
-          <div className="hero-final" style={{ opacity: outro, pointerEvents: outro > 0.5 ? 'auto' : 'none' }}>
-            <h2 className="display">İnsan qayğısı.<br />Maşın dəqiqliyi.</h2>
+        {animated && (
+          <div className="hero-final" inert={outro <= 0.5} style={{ opacity: outro }}>
+            <h2 className="display">Elmi sübuta əsaslanan<br />qərar dəstəyi.</h2>
             <button className="pill light" onClick={onStart}>Kömək al</button>
           </div>
         )}

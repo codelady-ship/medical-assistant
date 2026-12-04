@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { EvidenceDecisionHistory, EvidenceReview, type EvidenceDecision } from './EvidenceReview'
+import { readEvidenceFile, type EvidenceFile } from './evidenceFiles'
 
 /* Server cavabının tipləri (server/evidence.mjs) */
 export interface Article {
@@ -15,10 +17,6 @@ export interface Result {
   synthesis: { summary: Claim[]; causes: Cause[]; considerations: Claim[]; redFlags: Claim[]; gaps: string[] }
 }
 interface Question { id: string; text: string; options: string[] }
-type FileInfo =
-  | { kind: 'image'; observations: string[]; location: string; qualityOk: boolean; note: string }
-  | { kind: 'pdf'; date: string; items: { name: string; value: string; unit: string; ref: string }[]; notes: string[] }
-
 async function post<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const d = await r.json().catch(() => ({ error: 'Server cavab vermədi' }))
@@ -26,29 +24,31 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return d as T
 }
 
-const toBase64 = (f: File) => new Promise<string>((res, rej) => {
-  const rd = new FileReader()
-  rd.onload = () => res(String(rd.result).split(',')[1])
-  rd.onerror = rej
-  rd.readAsDataURL(f)
-})
-
-function fileToText(f: FileInfo): string {
+function fileToText(f: EvidenceFile): string {
   if (f.kind === 'image') return `Şəkildə görünən (təsvir, diaqnoz deyil): ${f.observations.join('; ')}${f.location ? `. Yer: ${f.location}` : ''}`
   return `Sənəd (${f.date || 'tarix yoxdur'}): ` + f.items.map((i) => `${i.name} ${i.value} ${i.unit}${i.ref ? ` (norma ${i.ref})` : ''}`).join('; ')
 }
 
-export default function Research({ onBack, initialProblem = '', initialContext = '' }: { onBack: () => void; initialProblem?: string; initialContext?: string }) {
+export default function Research({ onBack, initialProblem = '', initialContext = '', clinician }: {
+  onBack: () => void
+  initialProblem?: string
+  initialContext?: string
+  clinician?: {
+    decisions: EvidenceDecision[]
+    onDecide: (decision: Omit<EvidenceDecision, 'id' | 'reviewerFin' | 'decidedAt'>) => void
+  }
+}) {
   const [step, setStep] = useState<'input' | 'questions' | 'loading' | 'result'>('input')
   const [problem, setProblem] = useState(initialProblem)
   const [context, setContext] = useState(initialContext)
-  const [file, setFile] = useState<FileInfo | null>(null)
+  const [file, setFile] = useState<EvidenceFile | null>(null)
   const [fileOk, setFileOk] = useState(false)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [qs, setQs] = useState<Question[]>([])
   const [ans, setAns] = useState<Record<string, string>>({})
   const [res, setRes] = useState<Result | null>(null)
+  const [reportId, setReportId] = useState('')
   const [open, setOpen] = useState<number | null>(null)
 
   const fullContext = [context, file && fileOk ? fileToText(file) : ''].filter(Boolean).join('\n')
@@ -57,7 +57,7 @@ export default function Research({ onBack, initialProblem = '', initialContext =
     if (!f) return
     if (f.size > 8_000_000) return setErr('Fayl 8 MB-dan böyük olmamalıdır')
     setErr(''); setBusy('Fayl oxunur…'); setFile(null); setFileOk(false)
-    try { setFile(await post<FileInfo>('/api/evidence/read-file', { data: await toBase64(f), mime: f.type })) }
+    try { setFile(await readEvidenceFile(f)) }
     catch (e) { setErr((e as Error).message) } finally { setBusy('') }
   }
 
@@ -75,6 +75,8 @@ export default function Research({ onBack, initialProblem = '', initialContext =
     try {
       const answers = qs.map((q) => ({ question: q.text, answer: ans[q.id] || '' }))
       setRes(await post<Result>('/api/evidence/analyze', { problem, context: fullContext, answers }))
+      setReportId(crypto.randomUUID())
+      setOpen(null)
       setStep('result')
     } catch (e) { setErr((e as Error).message); setStep('questions') }
   }
@@ -84,6 +86,7 @@ export default function Research({ onBack, initialProblem = '', initialContext =
       <button className="big" onClick={onBack}>← Geri</button>
       <h2>Elmi analiz</h2>
       <p className="hint">Hər nəticə PubMed/Europe PMC məqalələrindəki <b>hərfi sitatlara</b> əsaslanır. Sitat məqalədə sözbəsöz tapılmasa, sistem onu atır.</p>
+      {clinician && <EvidenceDecisionHistory decisions={clinician.decisions} />}
 
       {step === 'input' && (
         <div className="card">
@@ -177,6 +180,11 @@ export default function Research({ onBack, initialProblem = '', initialContext =
             <div className="card"><h3>Sübut olmayan / çatışmayan məlumat</h3><ul>{res.synthesis.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul></div>
           )}
 
+          {clinician && (
+            <EvidenceReview key={reportId} result={res} reportId={reportId} decisions={clinician.decisions}
+              onDecide={(item) => clinician.onDecide({ ...item, reportId })} onRef={(ref) => openReference(ref, setOpen)} />
+          )}
+
           <h3>Mənbələr ({res.articles.length}) — sübut səviyyəsinə görə</h3>
           <div className="list">
             {res.articles.map((a) => <ArticleCard key={a.n} a={a} open={open === a.n} onToggle={() => setOpen(open === a.n ? null : a.n)} />)}
@@ -190,7 +198,7 @@ export default function Research({ onBack, initialProblem = '', initialContext =
   )
 }
 
-function FileReview({ f, ok, onOk, onDrop }: { f: FileInfo; ok: boolean; onOk: () => void; onDrop: () => void }) {
+function FileReview({ f, ok, onOk, onDrop }: { f: EvidenceFile; ok: boolean; onOk: () => void; onDrop: () => void }) {
   return (
     <div className="filereview">
       <b>{f.kind === 'image' ? 'Şəkildə görünənlər (diaqnoz deyil)' : 'Sənəddən oxunan göstəricilər'}</b>
@@ -213,9 +221,14 @@ function FileReview({ f, ok, onOk, onDrop }: { f: FileInfo; ok: boolean; onOk: (
   )
 }
 
+function openReference(n: number, onRef: (n: number) => void) {
+  onRef(n)
+  setTimeout(() => document.getElementById('art-' + n)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+}
+
 function Refs({ refs, onRef }: { refs: number[]; onRef: (n: number) => void }) {
   return <>{refs.map((n) => (
-    <button key={n} className="ref" onClick={() => { onRef(n); setTimeout(() => document.getElementById('art-' + n)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }}
+    <button key={n} className="ref" onClick={() => openReference(n, onRef)}
       aria-label={`Mənbə ${n}`}>[{n}]</button>
   ))}</>
 }

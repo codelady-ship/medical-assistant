@@ -404,6 +404,8 @@ button.primary { background: #4541fe; border-color: #4541fe; color: #fff; }
 
 /* ===== Hero ===== */
 .hero { background: #101722; }
+.hero-sticky { height: 100svh; min-height: 25rem; }
+.hero--animated { min-height: calc(max(100svh, 25rem) + 180svh); }
 .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
 .hero-video.on { opacity: 1; }
 .hero-ribbon-svg { position: absolute; left: 0; right: 0; top: 18%; width: 100%; height: 70%; pointer-events: none; }
@@ -411,7 +413,7 @@ button.primary { background: #4541fe; border-color: #4541fe; color: #fff; }
 .hero-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(16,23,34,.15), rgba(16,23,34,.75)); pointer-events: none; }
 .hero-copy, .hero-final { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; z-index: 2; }
 .hero .eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #d9c6ff; margin: 0 0 20px; }
-.hero .display { font-size: clamp(48px, 8vw, 92px); line-height: .92; letter-spacing: -0.05em; font-weight: 700; color: #fff; margin: 0; }
+.hero .display { font-size: clamp(36px, 8vw, 92px); line-height: .92; letter-spacing: -0.05em; font-weight: 700; color: #fff; margin: 0; }
 .hero .lead { font-size: clamp(17px, 1.6vw, 22px); line-height: 1.4; color: rgba(255,255,255,.82); max-width: 640px; margin: 24px 0 32px; letter-spacing: -0.02em; }
 .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 .pill { border-radius: 9999px; padding: 14px 28px; font-weight: 600; font-size: 16px; border: 0; min-height: 52px; cursor: pointer; }
@@ -419,6 +421,16 @@ button.primary { background: #4541fe; border-color: #4541fe; color: #fff; }
 .pill.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }
 .hero-urgent { margin-top: 28px; font-size: 14px; color: rgba(255,255,255,.7); }
 .hero-urgent a { color: #fff; font-weight: 700; }
+@media (orientation: portrait) {
+  .hero-video { object-fit: contain; object-position: center 64%; }
+  .hero-copy, .hero-final { padding-inline: 16px; }
+}
+@media (max-height: 520px) {
+  .hero .display { font-size: clamp(32px, 7vw, 60px); }
+  .hero .eyebrow { margin-bottom: 12px; }
+  .hero .lead { margin: 12px 0 16px; }
+  .hero-urgent { margin-top: 12px; }
+}
 .figure, .spark, .hint-scroll, .hero-stage { display: none !important; }
 
 /* ===== Bölmələr ===== */
