@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { parseLinkCode } from './linkCode'
+import { useI18n } from './i18n/I18n'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { checkReading, latestAlerts, worst } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
@@ -24,6 +25,7 @@ const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
 export default function App() {
+  const { t, lang, setLang } = useI18n()
   const [db, setDb] = useState(load)
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
@@ -89,32 +91,34 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label="Ana səhifə">Ailə Sağlıq Köməkçisi</button>
-        <nav className="navlinks" aria-label="Menyu">
-          {!user && <><a href="#kime">Kimə kömək edirik</a><a href="#nece">Necə işləyir</a></>}
-          <button onClick={() => setScreen({ name: 'support' })}>Təlimlər</button>
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>Psixoloq</button>}
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>Həkim tap</button>}
-          {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
-          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>💻 Web</button>}
+        <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
+        <nav className="navlinks" aria-label={t('nav.menu')}>
+          {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
+          <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>{t('nav.ai')}</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>{t('nav.findPro')}</button>}
+          {user && <button onClick={() => setScreen({ name: 'research' })}>{t('nav.research')}</button>}
+          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>{t('nav.web')}</button>}
         </nav>
         <div className="navright">
-          {user && <span className="cloud" title="Məlumatlar serverdə şifrəli saxlanılır">{cloudAt === 'xəta' ? '☁️ ✕' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          {user && <span className="cloud" title={t('nav.cloud')}>{cloudAt === 'xəta' ? '☁️ ✕' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          {/* Visible text is the target language's own name (lang attribute set), so screen readers pronounce it correctly. */}
+          <button className="langbtn" lang={lang === 'az' ? 'en' : 'az'} aria-label={t('lang.switch')} title={t('lang.switch')} onClick={() => setLang(lang === 'az' ? 'en' : 'az')}>{t('lang.code')}</button>
           <div className="aa">
-            <button onClick={() => setAa(!aa)} aria-expanded={aa} aria-label="Yazı ölçüsü və kontrast">Aa</button>
+            <button onClick={() => setAa(!aa)} aria-expanded={aa} aria-label={t('view.button')}>Aa</button>
             {aa && (
-              <div className="aapop" role="dialog" aria-label="Görünüş">
-                <p>Yazı ölçüsü</p>
+              <div className="aapop" role="dialog" aria-label={t('view.dialog')}>
+                <p>{t('view.textSize')}</p>
                 <div className="row">{SIZES.map((s, i) => (
-                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-label={`Yazı ölçüsü ${i + 1}`}>A</button>
+                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-label={t('view.sizeN', { n: i + 1 })}>A</button>
                 ))}</div>
-                <button className="wide" onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
+                <button className="wide" onClick={() => setContrast(!contrast)}>{contrast ? t('view.contrastOff') : t('view.contrastOn')}</button>
               </div>
             )}
           </div>
-          {user ? <button onClick={logout}>Çıxış</button>
-            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>Daxil ol</button>}
+          {user ? <button onClick={logout}>{t('nav.logout')}</button>
+            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>{t('nav.login')}</button>}
         </div>
       </header>
 
@@ -131,28 +135,28 @@ export default function App() {
               onHow={() => document.getElementById('nece')?.scrollIntoView({ behavior: 'smooth' })} />
             <section id="kime" className="band-iris">
               <div className="wrap">
-                <h2>Kimə kömək edirik</h2>
-                <p className="sub">Xərçəngli xəstəyə, hamiləyə, xroniki xəstəyə və psixoloji dəstəyə ehtiyacı olan hər kəsə — özünə, ailəsinə və həkiminə.</p>
+                <h2>{t('who.title')}</h2>
+                <p className="sub">{t('who.sub')}</p>
                 <div className="who">
-                  <article><span className="wico" aria-hidden>🎗️</span><h3>Xərçənglə mübarizə aparanlar</h3><p>Müalicə dövründə gündəlik izləmə, yan təsirlər barədə rəsmi mənbələr (NCI, NICE), ailə ağacı üzrə irsi risk siqnalı — və sizin, ailənizin psixoloji dəstəyi.</p></article>
-                  <article><span className="wico" aria-hidden>🤰</span><h3>Hamilə və yeni analar</h3><p>Təhlükə əlamətləri, doğuşdan sonrakı əhval, körpə baxımı — ÜST və NHS tövsiyələri ilə, psixoloq dəstəyi ilə.</p></article>
-                  <article><span className="wico" aria-hidden>🩺</span><h3>Xəstələr və yaşlılar</h3><p>Dializ, təzyiq, gündəlik ölçmələr. Təhlükə olanda xəbərdarlıq həm sizə, həm qızınıza, həyat yoldaşınıza gedir.</p></article>
-                  <article><span className="wico" aria-hidden>🧠</span><h3>Psixoloji dəstək</h3><p>Stress, narahatlıq, valideynlik, həyat qərarları. Səsli danışın — rəqəmsal psixoloq dinləyir, sual verir, lazım olsa real psixoloqa yönləndirir.</p></article>
-                  <article><span className="wico" aria-hidden>👨‍👩‍👧</span><h3>Bütün ailə</h3><p>Uşaqdan yaşlıya hər yaş üçün. Ailə psixoloqu hər üzvlə ayrıca danışır, sonra ailəyə birlikdə yol göstərir.</p></article>
+                  <article><span className="wico" aria-hidden>🎗️</span><h3>{t('who.cancer.t')}</h3><p>{t('who.cancer.p')}</p></article>
+                  <article><span className="wico" aria-hidden>🤰</span><h3>{t('who.preg.t')}</h3><p>{t('who.preg.p')}</p></article>
+                  <article><span className="wico" aria-hidden>🩺</span><h3>{t('who.chronic.t')}</h3><p>{t('who.chronic.p')}</p></article>
+                  <article><span className="wico" aria-hidden>🧠</span><h3>{t('who.psych.t')}</h3><p>{t('who.psych.p')}</p></article>
+                  <article><span className="wico" aria-hidden>👨‍👩‍👧</span><h3>{t('who.family.t')}</h3><p>{t('who.family.p')}</p></article>
                 </div>
               </div>
             </section>
             <section id="nece" className="band-lav">
               <div className="wrap">
-                <h2>Necə işləyir</h2>
+                <h2>{t('how.title')}</h2>
                 <div className="steps">
-                  <article className="step"><b>1</b><h3>FİN kodla daxil olun</h3><p>Bank tətbiqi kimi: FİN + 4 rəqəmli PIN. Məlumatlarınız şifrəli saxlanılır — telefonu dəyişsəniz də geri gəlir.</p></article>
-                  <article className="step"><b>2</b><h3>Danışın və ya yazın</h3><p>Nə narahat edir? Köməkçi əvvəlcə dəqiqləşdirici suallar verir — tələsik nəticə çıxarmır.</p></article>
-                  <article className="step"><b>3</b><h3>Sübutla cavab</h3><p>Hər fikir 30+ elmi məqalədən yoxlanılmış sitatla. Həkiminiz mənbəni açır, əsas cümlələr sarı işarəlidir.</p></article>
-                  <article className="step"><b>4</b><h3>Real mütəxəssis</h3><p>Lazım olanda həkim və ya psixoloqla onlayn/oflayn görüş. Reytinq yalnız real pasiyent rəylərindən.</p></article>
+                  <article className="step"><b>1</b><h3>{t('how.1.t')}</h3><p>{t('how.1.p')}</p></article>
+                  <article className="step"><b>2</b><h3>{t('how.2.t')}</h3><p>{t('how.2.p')}</p></article>
+                  <article className="step"><b>3</b><h3>{t('how.3.t')}</h3><p>{t('how.3.p')}</p></article>
+                  <article className="step"><b>4</b><h3>{t('how.4.t')}</h3><p>{t('how.4.p')}</p></article>
                 </div>
                 <div className="trust">
-                  <span>📚 Europe PMC · ÜST · NHS · FDA</span><span>🔒 Şifrəli, yalnız sizin razılığınızla paylaşılır</span><span>⚖️ Pulla reklam yoxdur</span>
+                  <span>{t('trust.sources')}</span><span>{t('trust.private')}</span><span>{t('trust.ads')}</span>
                 </div>
               </div>
             </section>
@@ -268,8 +272,8 @@ export default function App() {
       </main>
 
       <footer className="disclaimer">
-        Bu proqram həkimi əvəz etmir və diaqnoz qoymur. Təcili halda <b>103</b>-ə zəng edin.
-        Hazırda yalnız <b>demo (uydurma) məlumat</b> istifadə olunur.
+        {t('footer.1')} <b>103</b>{t('footer.2')}{' '}
+        {t('footer.3')} <b>{t('footer.demo')}</b> {t('footer.4')}
       </footer>
     </div>
   )

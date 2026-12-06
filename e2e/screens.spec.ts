@@ -84,3 +84,16 @@ test('psychologist role lands on its desk', async ({ page }) => {
   await expect(page.locator('main').getByRole('heading').first()).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('logged-in header fits the viewport: every header control is on screen', async ({ page }) => {
+  await login(page, OWNER)
+  const vw = page.viewportSize()!.width
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+  for (const name of [/English/, 'Çıxış']) {
+    const box = await page.getByRole('button', { name }).boundingBox()
+    expect(box, String(name)).not.toBeNull()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(vw + 1)
+  }
+})

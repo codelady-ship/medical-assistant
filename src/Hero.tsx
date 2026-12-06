@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from './i18n/I18n'
 
 /**
- * Hero (DESIGN.md: midnight canvas + pink→iris ribbon + nəhəng Inter başlıq + ağ pill CTA).
+ * Hero (master prompt §04: tünd göy səhnə + mavi/cyan işıq, ağ və konturlu ağ CTA; bənövşəyi/çəhrayı yoxdur — B098).
  * Video: public/hero/hero.mp4 (Medical_Assistant_Hero_Slow.gif-dən) — scroll ilə idarə olunur (həkim və robotun əlləri yaxınlaşır → toxunur → işıq → zoom).
  * Video yoxdursa yalnız ribbon görünür (müvəqqəti boz əllər YOXDUR).
  */
@@ -9,6 +10,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const seg = (p: number, from: number, to: number) => clamp((p - from) / (to - from))
 
 export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: () => void }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [p, setP] = useState(0)
@@ -63,7 +65,7 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
         <svg className="hero-ribbon-svg" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true" style={{ opacity: hasVideo ? 0.35 : 1 }}>
           <defs>
             <linearGradient id="rib" x1="1" y1="0" x2="0" y2="0">
-              <stop offset="40%" stopColor="#4541fe" /><stop offset="100%" stopColor="#fe0f83" />
+              <stop offset="40%" stopColor="#006bff" /><stop offset="100%" stopColor="#0099ff" />
             </linearGradient>
             <filter id="ribblur"><feGaussianBlur stdDeviation="18" /></filter>
           </defs>
@@ -72,20 +74,20 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
         <div className="hero-shade" aria-hidden="true" />
 
         <div className="hero-copy" inert={intro === 0} style={{ opacity: intro, transform: `translateY(${-40 * (1 - intro)}px)` }}>
-          <p className="eyebrow">Xərçəng · Hamiləlik · Xroniki xəstəlik · Psixoloji dəstək</p>
-          <h1 className="display">Çətin anda<br />tək deyilsiniz.</h1>
-          <p className="lead">Siz və ailəniz üçün elmi mənbələrə əsaslanan sağlamlıq izahları. Klinik qərarı həkim verir.</p>
+          <p className="eyebrow">{t('hero.eyebrow')}</p>
+          <h1 className="display">{t('hero.title1')}<br />{t('hero.title2')}</h1>
+          <p className="lead">{t('hero.lead')}</p>
           <div className="hero-ctas">
-            <button className="pill light" onClick={onStart}>Kömək al</button>
-            <button className="pill ghost" onClick={onHow}>Necə işləyir</button>
+            <button className="pill light" onClick={onStart}>{t('hero.start')}</button>
+            <button className="pill ghost" onClick={onHow}>{t('hero.how')}</button>
           </div>
-          <p className="hero-urgent">Təcili hal: <a href="tel:103">103</a> · Uşaq Qaynar Xətti: <a href="tel:116111">116 111</a></p>
+          <p className="hero-urgent">{t('hero.urgent')} <a href="tel:103">103</a> · {t('hero.childLine')} <a href="tel:116111">116 111</a></p>
         </div>
 
         {animated && (
           <div className="hero-final" inert={outro <= 0.5} style={{ opacity: outro }}>
-            <h2 className="display">Elmi sübuta əsaslanan<br />qərar dəstəyi.</h2>
-            <button className="pill light" onClick={onStart}>Kömək al</button>
+            <h2 className="display">{t('hero.final1')}<br />{t('hero.final2')}</h2>
+            <button className="pill light" onClick={onStart}>{t('hero.start')}</button>
           </div>
         )}
       </div>
