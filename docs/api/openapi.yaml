@@ -106,12 +106,44 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/me:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: The caller's own patient profile (patient role)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PatientSummary' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/timeline:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: Chronological timeline with provenance (consent scope "timeline"; excludes mental-health and genetics)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: Newest first, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TimelineEvent' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/observations:
+    post:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: Add an observation. Source and verification are set by the server (patient → PATIENT/UNVERIFIED).
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ObservationInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Observation' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/patients/{patientId}:
     get:
       tags: [patients]
-      x-status: planned
+      x-status: implemented
       x-issue: 3
-      summary: Patient record (object-level authorization)
+      summary: Patient summary (object-level authorization; 404 when absent or not permitted)
       parameters: [ { $ref: '#/components/parameters/PatientId' } ]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PatientSummary' } } } }
@@ -221,8 +253,41 @@ components:
         id: { type: string, format: uuid }
         displayName: { type: string }
         birthYear: { type: integer }
+        sex: { type: string, enum: [F, M, X] }
         finMasked: { type: string }
-        programs: { type: array, items: { type: string } }
+        emergencyContactName: { type: [string, 'null'], description: Only when the patient consented }
+    Source: { type: string, enum: [GOVERNMENT, CLINIC, PATIENT, DEVICE, MEDICAL_AI] }
+    Verification: { type: string, enum: [UNVERIFIED, CLINICIAN_CONFIRMED, SOURCE_VERIFIED] }
+    TimelineEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [condition, procedure, allergy, contraindication, side-effect, medication, observation, note, dialysis, document] }
+        title: { type: string }
+        occurredAt: { type: string, format: date-time }
+        source: { $ref: '#/components/schemas/Source' }
+        verification: { $ref: '#/components/schemas/Verification' }
+        enteredBy: { type: string, format: uuid }
+    ObservationInput:
+      type: object
+      required: [category, code, effectiveAt]
+      properties:
+        category: { type: string, enum: [vital, lab, lifestyle, symptom, wellbeing, reproductive] }
+        code: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 48 }
+        valueNum: { type: number }
+        valueText: { type: string, maxLength: 500 }
+        unit: { type: string, maxLength: 16 }
+        effectiveAt: { type: string, format: date-time }
+    Observation:
+      allOf:
+        - $ref: '#/components/schemas/ObservationInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            source: { $ref: '#/components/schemas/Source' }
+            verification: { $ref: '#/components/schemas/Verification' }
+            needsReview: { type: boolean }
+            reviewReason: { type: [string, 'null'] }
     DialysisSessionInput:
       type: object
       required: [date, preWeightKg, postWeightKg]
