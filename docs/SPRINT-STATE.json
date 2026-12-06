@@ -108,15 +108,16 @@
     {
       "issue": 3,
       "commit": "c4d8878",
-      "result": "local: backend mvn verify 28/28 (embedded PostgreSQL 18), lint 0 errors, node 5/5, build ok",
-      "date": "2026-12-06"
+      "result": "local: backend mvn verify 28/28 (embedded PostgreSQL 18), lint 0 errors, node 5/5, build ok · CI ✓ frontend, backend",
+      "date": "2026-12-06",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47636564406"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
   "issueStatus": {
     "1": "implemented, CI green, awaiting independent review",
     "2": "not started (deferred by owner, 2026-12-06)",
-    "3": "core implemented (28/28 tests); remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
+    "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
     "4": "not started"
   },
   "ownerDecisions": [
