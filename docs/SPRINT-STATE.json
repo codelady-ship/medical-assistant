@@ -1,0 +1,114 @@
+{
+  "sprintStart": "2026-12-04",
+  "targetEnd": "2026-12-10",
+  "timezone": "Asia/Baku",
+  "plan": "docs/WEEK-PLAN.md",
+  "days": {
+    "1": {
+      "date": "2026-12-04",
+      "issues": [
+        1,
+        2
+      ],
+      "branch": "sprint/d01-implementation",
+      "pr": 16
+    },
+    "2": {
+      "date": "2026-12-05",
+      "issues": [
+        3,
+        4
+      ],
+      "branch": "sprint/d02-implementation",
+      "pr": 25
+    },
+    "3": {
+      "date": "2026-12-06",
+      "issues": [
+        5,
+        6,
+        7
+      ],
+      "branch": "sprint/d03-implementation",
+      "pr": 26
+    },
+    "4": {
+      "date": "2026-12-07",
+      "issues": [
+        8,
+        9,
+        24
+      ],
+      "branch": "sprint/d04-implementation",
+      "pr": 27
+    },
+    "5": {
+      "date": "2026-12-08",
+      "issues": [
+        10,
+        11,
+        17,
+        21
+      ],
+      "branch": "sprint/d05-implementation",
+      "pr": 28
+    },
+    "6": {
+      "date": "2026-12-09",
+      "issues": [
+        12,
+        13,
+        18,
+        22
+      ],
+      "branch": "sprint/d06-implementation",
+      "pr": 29
+    },
+    "7": {
+      "date": "2026-12-10",
+      "issues": [
+        14,
+        15,
+        19,
+        23
+      ],
+      "branch": "sprint/d07-implementation",
+      "pr": 30
+    }
+  },
+  "lastSession": "2026-12-06T13:40:00+04:00",
+  "currentDay": 1,
+  "currentIssue": 1,
+  "completedIssues": [],
+  "openPRs": [
+    16,
+    20,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+  ],
+  "blockers": [
+    "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
+    "image(3).webp (hero ssenari 2) tapılmayıb",
+    "Müstəqil insan reviewer yoxdur; merge sahibin icazəsi ilə",
+    "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)"
+  ],
+  "nextAction": "#1 review gözləyir. Növbəti: #2 — OTP sandbox, JWT, RBAC, razılıq (scope/expiry/revoke), audit, FİN şifrələmə + HMAC lookup, rate limit, mənfi testlər (eyni branch sprint/d01-implementation).",
+  "evidence": [
+    {
+      "issue": 1,
+      "commit": "75e03b2",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47633607310",
+      "result": "frontend ✓ (lint 0 errors/6 warnings, synthetic guard, 5 node tests, build) · backend ✓ (mvn verify, 11/11 tests)",
+      "date": "2026-12-06"
+    }
+  ],
+  "featureMap": "docs/FEATURES.md (631 requirements)",
+  "issueStatus": {
+    "1": "implemented, CI green, awaiting independent review (not closed)",
+    "2": "not started"
+  }
+}
