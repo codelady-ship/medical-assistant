@@ -76,9 +76,9 @@
       "pr": 30
     }
   },
-  "lastSession": "2026-12-06T13:40:00+04:00",
-  "currentDay": 1,
-  "currentIssue": 1,
+  "lastSession": "2026-12-06T14:10:00+04:00",
+  "currentDay": 2,
+  "currentIssue": 3,
   "completedIssues": [],
   "openPRs": [
     16,
@@ -96,7 +96,7 @@
     "Müstəqil insan reviewer yoxdur; merge sahibin icazəsi ilə",
     "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)"
   ],
-  "nextAction": "#1 review gözləyir. Növbəti: #2 — OTP sandbox, JWT, RBAC, razılıq (scope/expiry/revoke), audit, FİN şifrələmə + HMAC lookup, rate limit, mənfi testlər (eyni branch sprint/d01-implementation).",
+  "nextAction": "#4 — landing, dizayn tokenləri, AZ/EN i18n, messenger qabığı, admin təməli (sprint/d02-implementation). Sonra #2-yə qayıt.",
   "evidence": [
     {
       "issue": 1,
@@ -104,11 +104,25 @@
       "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47633607310",
       "result": "frontend ✓ (lint 0 errors/6 warnings, synthetic guard, 5 node tests, build) · backend ✓ (mvn verify, 11/11 tests)",
       "date": "2026-12-06"
+    },
+    {
+      "issue": 3,
+      "commit": "c4d8878",
+      "result": "local: backend mvn verify 28/28 (embedded PostgreSQL 18), lint 0 errors, node 5/5, build ok",
+      "date": "2026-12-06"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
   "issueStatus": {
-    "1": "implemented, CI green, awaiting independent review (not closed)",
-    "2": "not started"
-  }
+    "1": "implemented, CI green, awaiting independent review",
+    "2": "not started (deferred by owner, 2026-12-06)",
+    "3": "core implemented (28/28 tests); remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
+    "4": "not started"
+  },
+  "ownerDecisions": [
+    {
+      "date": "2026-12-06",
+      "decision": "Sahib Gün 2-yə keçməyi tapşırdı; #2 (kimlik/OTP) Gün 1-də açıq qalır və sonra tamamlanacaq. #3 hələlik müvəqqəti autentifikasiya modeli (principal = app_user id + rol) ilə işləyir; #2 JWT ilə eyni claim-ləri verəcək."
+    }
+  ]
 }
