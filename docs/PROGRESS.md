@@ -8,3 +8,8 @@
 - Bitmiş günlər: 0/7 · Qəbul edilmiş issue: 0/18.
 - Sənəd xəritəsi: 631 tələb → docs/FEATURES.md; yeni issue-lar #21–#24; hər gün üçün draft PR (#16, #25–#30).
 - Günsonu hesabatı: docs/reports/2026-12-04.md. Gün 1-in kod hissəsi (#1, #2) növbəti sessiyaya keçir.
+
+## 2026-12-06 — Gün 1 davamı (#1)
+- #1 tətbiq edildi (75e03b2): ADR-0001…0005, OpenAPI v1 sözləşməsi, STRIDE təhlükə modeli, Spring Boot 3.5.16 / Java 21 skeleti (deny-by-default, feature flag-lar, sintetik rejim qoruyucusu), sintetik fikstürlər + CI qoruyucusu, GitHub Actions CI.
+- CI: run 47633607310 — frontend ✓, backend ✓ (11/11 test). Müstəqil review yoxdur → #1 açıq qalır.
+- d01.md: 17/98 tələb işarələndi. Növbəti: #2.

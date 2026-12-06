@@ -76,7 +76,7 @@
       "pr": 30
     }
   },
-  "lastSession": "2026-12-04T22:10:00+04:00",
+  "lastSession": "2026-12-06T13:40:00+04:00",
   "currentDay": 1,
   "currentIssue": 1,
   "completedIssues": [],
@@ -91,11 +91,24 @@
     30
   ],
   "blockers": [
-    "Docker bu kompüterdə quraşdırılmayıb — PostgreSQL testləri embedded PostgreSQL ilə, docker-compose yalnız CI üçün",
-    "image(3).webp (hero ssenari 2) faylı tapılmayıb",
-    "Merge sahibin icazəsini tələb edir; müstəqil insan reviewer yoxdur"
+    "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
+    "image(3).webp (hero ssenari 2) tapılmayıb",
+    "Müstəqil insan reviewer yoxdur; merge sahibin icazəsi ilə",
+    "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)"
   ],
-  "nextAction": "Gün 1: #1 — ADR, OpenAPI, təhlükə modeli, GitHub Actions CI, Spring Boot skeleti; sonra #2. Gün N-ə keçəndə əvvəl sprint/d0(N-1) branch-ını sprint/d0N-ə merge et (stacked PR).",
-  "evidence": [],
-  "featureMap": "docs/FEATURES.md (631 requirements)"
+  "nextAction": "#1 review gözləyir. Növbəti: #2 — OTP sandbox, JWT, RBAC, razılıq (scope/expiry/revoke), audit, FİN şifrələmə + HMAC lookup, rate limit, mənfi testlər (eyni branch sprint/d01-implementation).",
+  "evidence": [
+    {
+      "issue": 1,
+      "commit": "75e03b2",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47633607310",
+      "result": "frontend ✓ (lint 0 errors/6 warnings, synthetic guard, 5 node tests, build) · backend ✓ (mvn verify, 11/11 tests)",
+      "date": "2026-12-06"
+    }
+  ],
+  "featureMap": "docs/FEATURES.md (631 requirements)",
+  "issueStatus": {
+    "1": "implemented, CI green, awaiting independent review (not closed)",
+    "2": "not started"
+  }
 }
