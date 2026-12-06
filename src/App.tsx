@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { parseLinkCode } from './linkCode'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { checkReading, latestAlerts, worst } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
@@ -30,7 +31,7 @@ export default function App() {
   const [aa, setAa] = useState(false)
   const [keys, setKeys] = useState<CloudKeys | null>(null)
   const [cloudAt, setCloudAt] = useState<string>('')
-  const [linkCode] = useState(() => new URLSearchParams(location.search).get('link')?.replace(/D/g, '') ?? '')
+  const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */

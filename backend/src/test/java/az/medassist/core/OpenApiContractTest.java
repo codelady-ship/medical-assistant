@@ -22,6 +22,18 @@ class OpenApiContractTest {
     }
 
     @Test
+    void specIsValidOpenApi31WithResolvableRefs() {
+        var options = new io.swagger.v3.parser.core.models.ParseOptions();
+        options.setResolve(true);
+        options.setValidateInternalRefs(true);
+        var result = new io.swagger.v3.parser.OpenAPIV3Parser()
+            .readLocation(Path.of("..", "docs", "api", "openapi.yaml").toUri().toString(), null, options);
+        assertThat(result.getMessages()).as("OpenAPI validation messages").isEmpty();
+        assertThat(result.getOpenAPI()).isNotNull();
+        assertThat(result.getOpenAPI().getOpenapi()).startsWith("3.1");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void everyPathIsVersionedAndHasNoFinInPathOrQuery() throws Exception {
         Map<String, Object> paths = (Map<String, Object>) spec().get("paths");

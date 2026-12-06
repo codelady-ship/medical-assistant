@@ -76,7 +76,7 @@
       "pr": null
     }
   },
-  "lastSession": "2026-12-06T14:45:00+04:00",
+  "lastSession": "2026-12-06T15:45:00+04:00",
   "currentDay": 2,
   "currentIssue": 3,
   "completedIssues": [],
@@ -87,7 +87,7 @@
     "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)",
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox"
   ],
-  "nextAction": "Codespace scope verildikdən sonra main-də scripts/test-all.sh. Sonra #4 (yeni branch sprint/d02-implementation main-dən yenilənir, yeni PR) və #2.",
+  "nextAction": "1) Codespace scope (sahib) → main-də scripts/test-all.sh. 2) #4 + docs/TEST-GAPS.md-dəki UI boşluqları. 3) #2.",
   "evidence": [
     {
       "issue": 1,
@@ -102,6 +102,13 @@
       "result": "local: backend mvn verify 28/28 (embedded PostgreSQL 18), lint 0 errors, node 5/5, build ok · CI ✓ frontend, backend",
       "date": "2026-12-06",
       "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47636564406"
+    },
+    {
+      "pr": 31,
+      "commit": "863e470",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47644632838",
+      "result": "CI: frontend ✓ (vitest 41/41, node 5/5), e2e ✓ 27 passed/3 skipped-by-design (49s), backend ✓ 29/29; codespace: not run (no scope)",
+      "date": "2026-12-06"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -119,6 +126,10 @@
     {
       "date": "2026-12-06",
       "decision": "Testlər həmişə GitHub Codespace-də işlədilir (.devcontainer, scripts/test-all.sh). Gün sonu açıq PR qalmır: günün PR-ı CI yaşıl olanda main-ə merge olunur (müstəqil review olmadan — sahibin icazəsi). Boş yer tutucu PR-lar (#26–#30) bağlandı; hər gün öz PR-ını iş başlayanda açır."
+    },
+    {
+      "date": "2026-12-06",
+      "decision": "Test edilməmiş heç nə qalmır (bütün günlər). Boşluqlar docs/TEST-GAPS.md-də izlənir; sətir yalnız Codespace + CI-da işləyən avtomatik testlə bağlanır."
     }
   ],
   "mergedPRs": [
@@ -141,5 +152,15 @@
     28,
     29,
     30
+  ],
+  "bugsFixed": [
+    {
+      "pr": 31,
+      "bug": "mobile menu hidden below 860px — screens unreachable on phones"
+    },
+    {
+      "pr": 31,
+      "bug": "?link= code parsed with /D/g instead of /D/g"
+    }
   ]
 }
