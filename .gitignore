@@ -35,3 +35,6 @@ server/data/
 .vercel
 
 .vercel
+
+# Java backend
+backend/target/

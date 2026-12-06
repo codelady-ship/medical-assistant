@@ -1,0 +1,8 @@
+{
+  "synthetic": true,
+  "users": [
+    { "id": "u-doc-1", "role": "doctor", "displayName": "Demo Həkim", "fin": "SYN10001", "email": "doctor@example.org", "treats": ["p-001", "p-002"] },
+    { "id": "u-fam-1", "role": "caregiver", "displayName": "Demo Ailə Üzvü", "fin": "SYN20001", "email": "family@example.org", "consentedPatients": ["p-001"] },
+    { "id": "u-adm-1", "role": "admin", "displayName": "Demo Admin", "fin": "SYN90001", "email": "admin@example.org" }
+  ]
+}
