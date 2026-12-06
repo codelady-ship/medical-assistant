@@ -13,3 +13,8 @@
 - #1 tətbiq edildi (75e03b2): ADR-0001…0005, OpenAPI v1 sözləşməsi, STRIDE təhlükə modeli, Spring Boot 3.5.16 / Java 21 skeleti (deny-by-default, feature flag-lar, sintetik rejim qoruyucusu), sintetik fikstürlər + CI qoruyucusu, GitHub Actions CI.
 - CI: run 47633607310 — frontend ✓, backend ✓ (11/11 test). Müstəqil review yoxdur → #1 açıq qalır.
 - d01.md: 17/98 tələb işarələndi. Növbəti: #2.
+
+## 2026-12-06 — Gün 2 (#3), sahibin tapşırığı ilə
+- Sahib Gün 2-yə keçməyi tapşırdı; #2 Gün 1-də açıq qalır.
+- #3 (c4d8878): Flyway sxemi (provenans, versiya, tarixçə, append-only audit, psixologiya/genetika ayrıca sxemlərdə), sintetik seed, obyekt səviyyəli giriş (özü / müalicə əlaqəsi / scope + müddət + ləğv yoxlanan razılıq; admin-ə qeyd girişi yoxdur), timeline, müşahidə yazma (provenansı server təyin edir), məlumat lüğəti.
+- Testlər: embedded PostgreSQL 18 üzərində 28/28. d02.md: 28/107 tələb.

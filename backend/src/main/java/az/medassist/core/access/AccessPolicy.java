@@ -1,0 +1,60 @@
+package az.medassist.core.access;
+
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+/**
+ * Object-level authorization for patient records (A022, A036, B030, B031, B034).
+ * Evaluated on every request against the database; grants are never cached, so a revoked or
+ * expired consent stops access immediately (B034). Admins have no record access (B040).
+ */
+@Service
+public class AccessPolicy {
+
+    public enum Basis { SELF, TREATMENT_RELATIONSHIP, CONSENT }
+
+    private final JdbcClient jdbc;
+
+    public AccessPolicy(JdbcClient jdbc) { this.jdbc = jdbc; }
+
+    /** Returns the legal basis that permits {@code user} to read {@code scope} of the patient, if any. */
+    public Optional<Basis> canRead(CurrentUser user, UUID patientId, String scope) {
+        switch (user.role()) {
+            case "patient":
+                return isOwnRecord(user, patientId) ? Optional.of(Basis.SELF) : Optional.empty();
+            case "doctor":
+                return hasCareRelationship(user, patientId) ? Optional.of(Basis.TREATMENT_RELATIONSHIP) : Optional.empty();
+            case "caregiver":
+                return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
+            default:
+                return Optional.empty();
+        }
+    }
+
+    /** Writing clinical entries: the patient (self-reported) or a treating clinician. */
+    public Optional<Basis> canWrite(CurrentUser user, UUID patientId) {
+        if (user.is("patient") && isOwnRecord(user, patientId)) return Optional.of(Basis.SELF);
+        if (user.is("doctor") && hasCareRelationship(user, patientId)) return Optional.of(Basis.TREATMENT_RELATIONSHIP);
+        return Optional.empty();
+    }
+
+    private boolean isOwnRecord(CurrentUser user, UUID patientId) {
+        return jdbc.sql("select count(*) from patient where id = ? and user_id = ?")
+            .params(patientId, user.id()).query(Integer.class).single() > 0;
+    }
+
+    private boolean hasCareRelationship(CurrentUser user, UUID patientId) {
+        return jdbc.sql("select count(*) from care_relationship where practitioner_id = ? and patient_id = ? and active")
+            .params(user.id(), patientId).query(Integer.class).single() > 0;
+    }
+
+    private boolean hasActiveConsent(CurrentUser user, UUID patientId, String scope) {
+        return jdbc.sql("""
+                select count(*) from consent
+                where grantee_id = ? and patient_id = ? and revoked_at is null
+                  and expires_at > now() and ? = any(scopes)""")
+            .params(user.id(), patientId, scope).query(Integer.class).single() > 0;
+    }
+}
