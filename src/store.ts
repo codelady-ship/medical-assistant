@@ -1,39 +1,103 @@
-import type { DialysisReading, Member } from './types'
+import type { Appointment, CarePlan, DialysisReading, FamilyReport, MedEvent, Member, Notice, Pro, Review, Session, Plan, PsychCheck, Subscription } from './types'
+import type { EvidenceDecision } from './EvidenceReview'
 
 /**
- * Mərhələ 1: məlumat yalnız bu brauzerdə (localStorage) saxlanır, demo məlumatı SİNTETİKDİR.
- * Mərhələ 2-də backend (Spring Boot + PostgreSQL) və FİN ilə təhlükəsiz giriş gələcək.
+ * Hələlik məlumat yalnız bu brauzerdə (localStorage) saxlanır, demo məlumatı SİNTETİKDİR.
+ * Növbəti mərhələdə backend (Spring Boot + PostgreSQL) və FİN ilə təhlükəsiz giriş gələcək.
  */
-const KEY = 'medasist.v1'
+const KEY = 'medasist.v5'
 
-interface DB {
+export interface DB {
   members: Member[]
   readings: DialysisReading[]
+  psych: PsychCheck[]
+  subs: Subscription[]
+  notices: Notice[]
+  history: MedEvent[]
+  sessions: Session[]
+  pros: Pro[]
+  appointments: Appointment[]
+  familyReports: FamilyReport[]
+  reviews: Review[]
+  carePlans: CarePlan[]
+  evidenceDecisions: EvidenceDecision[]
+  names: Record<string, string> // FİN → istifadəçinin assistentə verdiyi ad
 }
 
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
 export const normFin = (fin: string) => fin.trim().toUpperCase()
 export const uid = () => Math.random().toString(36).slice(2, 10)
+export const today = () => new Date().toISOString().slice(0, 10)
 
-function seed(): DB {
-  const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789' }
-  const days = ['2026-11-24', '2026-11-26', '2026-11-28']
-  const vals = [
-    [62.1, 60.0, 150, 85, 130, 75, 78, 2.0],
-    [62.6, 60.2, 160, 90, 135, 80, 82, 2.4],
-    [64.0, 61.0, 185, 95, 140, 80, 96, 3.0],
-  ]
-  const readings = days.map((date, i) => {
-    const [wb, wa, sb, db, sa, da, p, uf] = vals[i]
-    return { id: 'r' + i, memberId: m.id, date, weightBefore: wb, weightAfter: wa, sysBefore: sb, diaBefore: db, sysAfter: sa, diaAfter: da, pulse: p, ufLiters: uf, feelsBad: i === 2, note: '' }
-  })
-  return { members: [m], readings }
+/** Qiymətlər (AZN) — owner qərarı 2026-11-30 */
+export const PRICES: Record<Plan, number | null> = { monthly: 10, yearly: 100 }
+
+export function addPlan(start: string, plan: Plan): string {
+  const d = new Date(start)
+  if (plan === 'monthly') d.setMonth(d.getMonth() + 1)
+  else d.setFullYear(d.getFullYear() + 1)
+  return d.toISOString().slice(0, 10)
 }
 
-export function load(): DB {
+export const activeSub = (db: DB, fin: string) =>
+  db.subs.find((s) => s.ownerFin === fin && s.end >= today())
+
+/** DEMO profillər — uydurma şəxslərdir, real həkim deyil */
+const WEEK = [1, 2, 3, 4, 5]
+export const DEMO_PROS: Pro[] = [
+  { id: 'p1', fin: '1DOC001', kind: 'həkim', name: 'Dr. Aysel Məmmədova (demo)', specialty: 'LOR — qulaq, burun, boğaz', license: 'DEMO-LOR-0001', verified: true,
+    hospital: 'Demo Klinika №1', sector: 'özəl', address: 'Bakı (demo ünvan)', hours: WEEK.map((day) => ({ day, from: '09:00', to: '13:00' })), modes: ['oflayn', 'onlayn'], price: 40, slotMin: 30,
+    bio: 'Uşaq və böyüklərdə xroniki sinusit, adenoid, eşitmə problemləri.', education: 'Tibb Universiteti (demo), LOR rezidenturası',
+    works: [{ title: 'Uşaqlarda adenoid hipertrofiyası: 5 illik müşahidə (demo)', year: 2024 }, { title: 'Endoskopik sinus cərrahiyyəsi təcrübəsi (demo)', year: 2022 }], languages: ['az', 'ru', 'en'], demo: true },
+  { id: 'p2', fin: '1PSY002', kind: 'psixoloq', name: 'Leyla Həsənova (demo)', specialty: 'Ailə və uşaq psixoloqu', license: 'DEMO-PSY-0002', verified: true,
+    hospital: 'Demo Psixoloji Mərkəz', sector: 'özəl', address: 'Bakı (demo ünvan)', hours: [2, 4, 6].map((day) => ({ day, from: '10:00', to: '18:00' })), modes: ['onlayn', 'oflayn'], price: 50, slotMin: 50,
+    bio: 'Valideyn–uşaq münasibətləri, doğuşdan sonrakı depressiya, ailə seansları. KDT və sübut əsaslı valideynlik proqramları.', education: 'Psixologiya magistri (demo), KDT sertifikatı',
+    works: [{ title: 'Yeni valideynlərdə stress: qrup proqramı nəticələri (demo)', year: 2025 }], languages: ['az', 'tr'], demo: true },
+  { id: 'p3', fin: '1DOC003', kind: 'həkim', name: 'Dr. Rauf Quliyev (demo)', specialty: 'Nefroloq — böyrək, dializ', license: 'DEMO-NEF-0003', verified: false,
+    hospital: 'Demo Dializ Mərkəzi', sector: 'dövlət', address: 'Sumqayıt (demo ünvan)', hours: WEEK.map((day) => ({ day, from: '14:00', to: '18:00' })), modes: ['oflayn'], price: 35, slotMin: 30,
+    bio: 'Hemodializ xəstələrinin izlənməsi, maye və təzyiq nəzarəti.', education: 'Tibb Universiteti (demo), nefrologiya', works: [], languages: ['az', 'ru'], demo: true },
+]
+
+/** Demo rəylər (uydurma) — real sistemdə yalnız görüşdən sonra pasiyent yazır */
+export const DEMO_REVIEWS: Review[] = [
+  { id: 'r1', proId: 'p1', appointmentId: 'demo-a1', patientFin: '9AAA001', stars: 5, text: 'Diqqətli idi, hər şeyi izah etdi (demo rəy).', date: '2026-10-12', demo: true },
+  { id: 'r2', proId: 'p1', appointmentId: 'demo-a2', patientFin: '9AAA002', stars: 4, text: 'Növbə bir az gecikdi, amma müalicə kömək etdi (demo rəy).', date: '2026-11-02', demo: true },
+  { id: 'r3', proId: 'p2', appointmentId: 'demo-a3', patientFin: '9AAA003', stars: 5, text: 'Valideyn kimi özümü günahkar hiss etmədim, konkret addımlar verdi (demo rəy).', date: '2026-11-15', demo: true },
+]
+
+function seed(): DB {
+  const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789',
+    contacts: [{ name: 'Qızı (demo)', relation: 'qızı', fin: '3QZD456', phone: '+994 50 000 00 00' }],
+    meds: ['Varfarin'], sex: 'qadın' }
+  const rows: [string, number, number, number, number, number, number, number, number, boolean][] = [
+    // tarix, çəki əvvəl, sonra, təzyiq əvvəl yuxarı/aşağı, sonra yuxarı/aşağı, nəbz, maye, pis hiss
+    ['2026-11-07', 61.5, 59.8, 145, 85, 125, 75, 76, 1.8, false],
+    ['2026-11-10', 63.6, 60.1, 170, 95, 85, 55, 104, 3.4, true],
+    ['2026-11-24', 62.1, 60.0, 150, 85, 130, 75, 78, 2.0, false],
+    ['2026-11-26', 62.6, 60.2, 160, 90, 135, 80, 82, 2.4, false],
+    ['2026-11-28', 64.0, 61.0, 185, 95, 140, 80, 96, 3.0, true],
+  ]
+  const readings = rows.map(([date, wb, wa, sb, db, sa, da, p, uf, bad], i) => ({
+    id: 'r' + i, memberId: m.id, date, weightBefore: wb, weightAfter: wa, sysBefore: sb, diaBefore: db,
+    sysAfter: sa, diaAfter: da, pulse: p, ufLiters: uf, feelsBad: bad, note: '',
+  }))
+  const psych: PsychCheck[] = [
+    { id: 'p1', memberId: m.id, date: '2026-11-12', answers: [1, 1, 2, 1] },
+    { id: 'p2', memberId: m.id, date: '2026-11-28', answers: [2, 2, 1, 1] },
+  ]
+  return { members: [m], readings, psych, subs: [], notices: [], history: [
+    { id: 'h1', memberId: m.id, date: '2025-03', text: 'Mədə xorası, müalicə alıb', organ: 'mədə', by: 'həkim' },
+    { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
+  ], sessions: [], pros: DEMO_PROS, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [], evidenceDecisions: [], names: {} }
+}
+
+export function load(rawOverride?: string): DB {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw)
+    const raw = rawOverride ?? localStorage.getItem(KEY)
+    if (raw) {
+      const d = JSON.parse(raw)
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {} }
+    }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()
   save(db)
@@ -43,3 +107,6 @@ export function load(): DB {
 export function save(db: DB) {
   localStorage.setItem(KEY, JSON.stringify(db))
 }
+
+/** Kimlər bu üzvü görür: hesab sahibi, üzvün özü, yaxınları */
+export const canSee = (m: Member, fin: string) => m.ownerFin === fin || m.fin === fin || !!m.contacts?.some((c) => c.fin === fin)

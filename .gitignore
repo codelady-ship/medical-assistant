@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# gizli açarlar
+.env
+.env.*
+!.env.example
+
+# server məlumatı (şifrəli ehtiyat nüsxələr) — repoya getmir
+server/data/
+
+# Vercel
+.vercel
+
+.vercel
