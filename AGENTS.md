@@ -20,3 +20,9 @@ Dialysis first; manual session entry, trends, clinician-configured thresholds, a
  
 ## Definition of done
 Each day: branch sprint/dNN-implementation (NN = week day 01–07), code and tests, PR with issue link, actual lint/build/test evidence, independent review, merge only if approved, then issue closure. AZ and EN summary of changes, risks, blockers, next issue. Keep main stable. Never put patient identifiers in issues or PRs.
+
+## Live demo (owner decision 2026-12-06, permanent)
+The project was submitted to an external program; reviewers may open https://medical-assistant-khaki.vercel.app at any time. Production must always work.
+- `main` deploys to production (Vercel). Merge to `main` only after the full suite passes: lint, unit, build, E2E desktop+mobile, backend, CI green.
+- After every merge: wait for the Vercel production deploy, then the `prod-smoke` workflow (`playwright.prod.config.ts`, read-only, also every 6 h) must pass. Report the live link.
+- If production breaks: revert `main` first, before any other work. Work in progress stays on branches/PR previews.

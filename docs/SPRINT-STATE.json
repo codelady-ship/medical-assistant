@@ -76,7 +76,7 @@
       "pr": null
     }
   },
-  "lastSession": "2026-12-06T15:45:00+04:00",
+  "lastSession": "2026-12-06T18:30:00+04:00",
   "currentDay": 2,
   "currentIssue": 3,
   "completedIssues": [],
@@ -87,7 +87,7 @@
     "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)",
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox"
   ],
-  "nextAction": "1) Codespace scope (sahib) → main-də scripts/test-all.sh. 2) #4 + docs/TEST-GAPS.md-dəki UI boşluqları. 3) #2.",
+  "nextAction": "1) #4 PR merge → Vercel deploy → prod-smoke. 2) Codespace scope (sahib) → scripts/test-all.sh. 3) #4 qalanlar + TEST-GAPS UI boşluqları. 4) #2.",
   "evidence": [
     {
       "issue": 1,
@@ -116,7 +116,7 @@
     "1": "implemented, CI green, awaiting independent review",
     "2": "not started (deferred by owner, 2026-12-06)",
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
-    "4": "not started"
+    "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain"
   },
   "ownerDecisions": [
     {
@@ -130,6 +130,10 @@
     {
       "date": "2026-12-06",
       "decision": "Test edilməmiş heç nə qalmır (bütün günlər). Boşluqlar docs/TEST-GAPS.md-də izlənir; sətir yalnız Codespace + CI-da işləyən avtomatik testlə bağlanır."
+    },
+    {
+      "date": "2026-12-06",
+      "decision": "Layihə xarici proqrama göndərildi — canlı sayt (https://medical-assistant-khaki.vercel.app) həmişə işlək qalmalıdır (daimi qayda). main → Vercel production; merge yalnız tam testlərdən sonra; merge-dən sonra prod-smoke (read-only) keçməlidir; sınarsa main dərhal revert. AGENTS.md 'Live demo' bölməsi."
     }
   ],
   "mergedPRs": [

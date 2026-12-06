@@ -20,6 +20,10 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | Landing/hero: no console errors, scroll-scrubbed video, reduced motion, keyboard, text size/contrast persistence, no horizontal overflow | `e2e/landing.spec.ts` (desktop + mobile) | E2E |
 | Prototype login: bad FIN, PIN mismatch, login → encrypted backup → logout | `e2e/login.spec.ts` | E2E |
 | Family: add member, dialysis entry, danger signal + 103; every menu screen renders; plans; doctor search not-found; psychologist desk; mobile bottom menu | `e2e/screens.spec.ts` | E2E |
+| Visual system tokens (§04): colours, 8px controls, blue shadows, no violet/pink/WhatsApp green, no #000 text, mobile bottom menu | `src/design.test.ts` | unit |
+| Accessibility: no serious/critical WCAG 2.1 A/AA issues (incl. contrast) on landing, high-contrast mode, family home, add member, menu screens, doctor desk | `e2e/a11y.spec.ts` (axe-core, desktop + mobile) | E2E |
+| AZ/EN: dictionary parity, placeholders, safety wording; language switch, `<html lang>`, persistence, no AZ letters left in the EN shell | `src/i18n/strings.test.ts`, `e2e/i18n.spec.ts` | unit + E2E |
+| Logged-in header fits the viewport (language + log-out buttons on screen, no horizontal overflow) | `e2e/screens.spec.ts` (desktop + mobile) | E2E |
 
 ## Not yet tested — must be closed (owner rule)
 | Gap | Plan | Target |
@@ -30,6 +34,7 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | Rx check UI, lab report upload, evidence-file reader | E2E with mocked API + fixture PDF/image | #13 / #11 |
 | Specialist directory booking, reviews, appointments cancel | E2E | #17 |
 | Web-version linking UI (QR), PWA install, service worker offline shell | E2E (two browser contexts), offline mode | #4 |
+| EN translation of inner screens (member page, psychologist, research, Rx, pros, support content) — only the shell, landing and login are bilingual so far | extend `src/i18n/strings.ts`; the EN-shell E2E check is widened screen by screen | #4 follow-up |
 | `server/psych.mjs`, `server/explore.mjs`, `server/gemini.mjs` model fallback, `server/kv.mjs` Redis path | unit tests with mocked fetch/Gemini | #14 |
 
 ## Risks found while testing (prototype behaviour, not fixed by tests)

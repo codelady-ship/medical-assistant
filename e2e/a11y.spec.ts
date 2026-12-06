@@ -1,0 +1,47 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { login } from './helpers'
+
+// Elderly-friendly requirement: no serious/critical WCAG 2 A/AA violations (incl. colour contrast).
+async function audit(page: Page, label: string) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  const report = bad.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)
+  expect(report, label).toEqual([])
+}
+
+test('landing (reduced motion) has no serious a11y violations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await audit(page, 'landing')
+})
+
+test('landing in high-contrast mode', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('medasist.contrast', '1'))
+  await page.reload()
+  await audit(page, 'landing contrast')
+})
+
+test('family home and member page', async ({ page }) => {
+  await login(page, 'SYNA11Y')
+  await audit(page, 'family home')
+  await page.getByRole('button', { name: '+ Ailə üzvü əlavə et' }).click()
+  await audit(page, 'add member')
+})
+
+test('menu screens', async ({ page, isMobile }) => {
+  await login(page, 'SYNA11Y')
+  const nav = page.getByRole('navigation', { name: 'Menyu' })
+  for (const name of ['Təlimlər', 'Psixoloq', 'Həkim tap', 'Elmi analiz', 'AI məsləhət']) {
+    if (await nav.getByRole('button', { name }).isHidden()) await page.getByRole('button', { name: 'Ana səhifə' }).click()
+    await nav.getByRole('button', { name }).click()
+    await audit(page, `${name}${isMobile ? ' (mobile)' : ''}`)
+  }
+})
+
+test('doctor desk', async ({ page }) => {
+  await login(page, 'SYNA11D', 'Həkim')
+  await audit(page, 'doctor home')
+})
