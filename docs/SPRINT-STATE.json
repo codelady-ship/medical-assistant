@@ -30,7 +30,7 @@
         7
       ],
       "branch": "sprint/d03-implementation",
-      "pr": 26
+      "pr": null
     },
     "4": {
       "date": "2026-12-07",
@@ -40,7 +40,7 @@
         24
       ],
       "branch": "sprint/d04-implementation",
-      "pr": 27
+      "pr": null
     },
     "5": {
       "date": "2026-12-08",
@@ -51,7 +51,7 @@
         21
       ],
       "branch": "sprint/d05-implementation",
-      "pr": 28
+      "pr": null
     },
     "6": {
       "date": "2026-12-09",
@@ -62,7 +62,7 @@
         22
       ],
       "branch": "sprint/d06-implementation",
-      "pr": 29
+      "pr": null
     },
     "7": {
       "date": "2026-12-10",
@@ -73,30 +73,21 @@
         23
       ],
       "branch": "sprint/d07-implementation",
-      "pr": 30
+      "pr": null
     }
   },
-  "lastSession": "2026-12-06T14:10:00+04:00",
+  "lastSession": "2026-12-06T14:45:00+04:00",
   "currentDay": 2,
   "currentIssue": 3,
   "completedIssues": [],
-  "openPRs": [
-    16,
-    20,
-    25,
-    26,
-    27,
-    28,
-    29,
-    30
-  ],
+  "openPRs": [],
   "blockers": [
     "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
     "image(3).webp (hero ssenari 2) tapılmayıb",
-    "Müstəqil insan reviewer yoxdur; merge sahibin icazəsi ilə",
-    "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)"
+    "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)",
+    "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox"
   ],
-  "nextAction": "#4 — landing, dizayn tokenləri, AZ/EN i18n, messenger qabığı, admin təməli (sprint/d02-implementation). Sonra #2-yə qayıt.",
+  "nextAction": "Codespace scope verildikdən sonra main-də scripts/test-all.sh. Sonra #4 (yeni branch sprint/d02-implementation main-dən yenilənir, yeni PR) və #2.",
   "evidence": [
     {
       "issue": 1,
@@ -124,6 +115,31 @@
     {
       "date": "2026-12-06",
       "decision": "Sahib Gün 2-yə keçməyi tapşırdı; #2 (kimlik/OTP) Gün 1-də açıq qalır və sonra tamamlanacaq. #3 hələlik müvəqqəti autentifikasiya modeli (principal = app_user id + rol) ilə işləyir; #2 JWT ilə eyni claim-ləri verəcək."
+    },
+    {
+      "date": "2026-12-06",
+      "decision": "Testlər həmişə GitHub Codespace-də işlədilir (.devcontainer, scripts/test-all.sh). Gün sonu açıq PR qalmır: günün PR-ı CI yaşıl olanda main-ə merge olunur (müstəqil review olmadan — sahibin icazəsi). Boş yer tutucu PR-lar (#26–#30) bağlandı; hər gün öz PR-ını iş başlayanda açır."
     }
+  ],
+  "mergedPRs": [
+    {
+      "pr": 20,
+      "merge": "8ce7c98"
+    },
+    {
+      "pr": 16,
+      "merge": "33d1110"
+    },
+    {
+      "pr": 25,
+      "merge": "(this merge)"
+    }
+  ],
+  "closedPlaceholderPRs": [
+    26,
+    27,
+    28,
+    29,
+    30
   ]
 }
