@@ -5,7 +5,7 @@
     "ghcr.io/devcontainers/features/node:1": { "version": "24" }
   },
   "hostRequirements": { "cpus": 2, "memory": "8gb" },
-  "postCreateCommand": "npm ci && cd backend && ./mvnw -B -q -ntp dependency:go-offline",
+  "postCreateCommand": "npm ci && npx playwright install --with-deps chromium && cd backend && ./mvnw -B -q -ntp dependency:go-offline",
   "forwardPorts": [5173, 8080],
   "customizations": {
     "vscode": {

@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, type DB } from './store'
+import type { Member } from './types'
+
+beforeEach(() => localStorage.clear())
+
+describe('FIN helpers (prototype only — FIN is an identifier, never authentication)', () => {
+  it('accepts 7 upper-case letters/digits only', () => {
+    expect(isValidFin('7XYZ789')).toBe(true)
+    expect(isValidFin('7xyz789')).toBe(false)
+    expect(isValidFin('7XYZ78')).toBe(false)
+    expect(isValidFin('7XYZ7890')).toBe(false)
+    expect(isValidFin('7XY Z78')).toBe(false)
+  })
+  it('normalises input', () => {
+    expect(normFin('  7xyz789 ')).toBe('7XYZ789')
+  })
+})
+
+describe('subscriptions', () => {
+  it('adds one month or one year', () => {
+    expect(addPlan('2026-01-15', 'monthly')).toBe('2026-02-15')
+    expect(addPlan('2026-12-06', 'yearly')).toBe('2027-12-06')
+  })
+  it('activeSub only returns an unexpired subscription of that owner', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00Z') })
+    const db = { subs: [
+      { ownerFin: 'AAAAAA1', plan: 'monthly', start: '2026-10-01', end: '2026-11-01' },
+      { ownerFin: 'BBBBBB2', plan: 'yearly', start: '2026-01-01', end: '2027-01-01' },
+    ] } as unknown as DB
+    expect(activeSub(db, 'AAAAAA1')).toBeUndefined()
+    expect(activeSub(db, 'BBBBBB2')?.plan).toBe('yearly')
+    expect(activeSub(db, 'CCCCCC3')).toBeUndefined()
+    vi.useRealTimers()
+  })
+})
+
+describe('canSee (prototype visibility rule)', () => {
+  const m = { id: 'm', fin: 'MEMBER1', ownerFin: 'OWNER01', contacts: [{ fin: 'FRIEND1' }] } as unknown as Member
+  it('owner, the member and listed contacts only', () => {
+    expect(canSee(m, 'OWNER01')).toBe(true)
+    expect(canSee(m, 'MEMBER1')).toBe(true)
+    expect(canSee(m, 'FRIEND1')).toBe(true)
+    expect(canSee(m, 'STRANGE')).toBe(false)
+    expect(canSee({ ...m, contacts: undefined }, 'FRIEND1')).toBe(false)
+  })
+})
+
+describe('load / save', () => {
+  it('seeds synthetic demo data on first run and persists it', () => {
+    const db = load()
+    expect(db.members.length).toBeGreaterThan(0)
+    expect(localStorage.getItem('medasist.v5')).not.toBeNull()
+  })
+  it('recovers from corrupt storage', () => {
+    const db = load('{not json')
+    expect(Array.isArray(db.members)).toBe(true)
+  })
+  it('fills missing collections from older saves', () => {
+    const db = load(JSON.stringify({ members: [] }))
+    expect(db.readings).toEqual([])
+    expect(db.names).toEqual({})
+    expect(db.pros.length).toBeGreaterThan(0)
+  })
+  it('round-trips through save', () => {
+    const db = load()
+    db.names = { X: 'Y' }
+    save(db)
+    expect(load().names).toEqual({ X: 'Y' })
+  })
+})

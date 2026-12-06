@@ -80,6 +80,13 @@
       <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Validates docs/api/openapi.yaml against the OpenAPI 3.1 spec. -->
+    <dependency>
+      <groupId>io.swagger.parser.v3</groupId>
+      <artifactId>swagger-parser</artifactId>
+      <version>2.1.49</version>
+      <scope>test</scope>
+    </dependency>
     <!-- Embedded PostgreSQL for tests: no Docker on the dev machine (sprint blocker). -->
     <dependency>
       <groupId>io.zonky.test</groupId>

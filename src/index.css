@@ -400,7 +400,13 @@ button.primary { background: #4541fe; border-color: #4541fe; color: #fff; }
 .aapop button { color: #101722 !important; border-color: rgba(16,23,34,.2) !important; }
 .aapop button.active { background: #4541fe !important; color: #fff !important; }
 .aapop .wide { width: 100%; margin-top: 10px; }
-@media (max-width: 860px) { .navlinks { display: none; } .topbar { flex-direction: row !important; } }
+/* Mobile: the menu becomes a fixed bottom bar (was display:none — screens were unreachable on phones). */
+@media (max-width: 860px) {
+  .navlinks { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; justify-content: flex-start; gap: 2px;
+    background: #0b3558; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(11, 53, 88, .25); }
+  .app { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .topbar { flex-direction: row !important; }
+}
 
 /* ===== Hero ===== */
 .hero { background: #101722; }
