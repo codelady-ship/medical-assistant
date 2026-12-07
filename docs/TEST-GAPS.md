@@ -1,0 +1,44 @@
+# Test coverage and gaps / Test əhatəsi və boşluqlar
+
+Owner rule (2026-12-06): nothing may stay untested. This file lists what IS tested and what is NOT yet.
+A row leaves "Not yet tested" only when an automated test for it has run in a Codespace and in CI.
+
+## Tested (automated)
+| Area | Test | Kind |
+|---|---|---|
+| Backend security baseline, FIN ≠ auth | `backend/.../ApiBaselineTest` | integration |
+| Data-mode guard, feature flags | `ConfigGuardsTest` | unit |
+| OpenAPI 3.1 validity, refs, no FIN in URLs, public endpoints | `OpenApiContractTest` (swagger-parser) | contract |
+| Patient records: access rules, consent revoke/expiry, admin denied, audit, provenance, history, append-only audit, sensitive schemas | `PatientRecordsTest` (embedded PostgreSQL 18) | integration |
+| Synthetic-fixture guard | `scripts/check-synthetic.test.mjs` | unit |
+| Prototype dialysis / PHQ-2 / GAD-2 signal rules | `src/rules.test.ts` | unit |
+| Prototype store: FIN format, subscriptions, visibility, load/save | `src/store.test.ts` | unit |
+| Link-code parsing (bug fixed: `/D/g` → `/\D/g`) | `src/linkCode.test.ts` | unit |
+| Client-side encryption ↔ prototype server: backup round trip, server never sees plaintext/FIN, PIN lockout, overwrite protection, one-time ECDH link | `src/cloud.test.ts` | integration |
+| Prototype server routing, AI-unavailable 503, input validation, verbatim-quote check, test isolation from real keys | `server/index.test.mjs` | integration |
+| Rx reminders keep only verbatim label quotes; unmapped/unlabelled drugs never "verified"; evidence synthesis drops uncited claims | `server/ai-safety.test.mjs` (Gemini + APIs mocked) | unit |
+| Landing/hero: no console errors, scroll-scrubbed video, reduced motion, keyboard, text size/contrast persistence, no horizontal overflow | `e2e/landing.spec.ts` (desktop + mobile) | E2E |
+| Prototype login: bad FIN, PIN mismatch, login → encrypted backup → logout | `e2e/login.spec.ts` | E2E |
+| Family: add member, dialysis entry, danger signal + 103; every menu screen renders; plans; doctor search not-found; psychologist desk; mobile bottom menu | `e2e/screens.spec.ts` | E2E |
+| Visual system tokens (§04): colours, 8px controls, blue shadows, no violet/pink/WhatsApp green, no #000 text, mobile bottom menu | `src/design.test.ts` | unit |
+| Accessibility: no serious/critical WCAG 2.1 A/AA issues (incl. contrast) on landing, high-contrast mode, family home, add member, menu screens, doctor desk | `e2e/a11y.spec.ts` (axe-core, desktop + mobile) | E2E |
+| AZ/EN: dictionary parity, placeholders, safety wording; language switch, `<html lang>`, persistence, no AZ letters left in the EN shell | `src/i18n/strings.test.ts`, `e2e/i18n.spec.ts` | unit + E2E |
+| Logged-in header fits the viewport (language + log-out buttons on screen, no horizontal overflow) | `e2e/screens.spec.ts` (desktop + mobile) | E2E |
+
+## Not yet tested — must be closed (owner rule)
+| Gap | Plan | Target |
+|---|---|---|
+| Codespace run of `scripts/test-all.sh` | needs the `codespace` scope on the gh token (owner action) | as soon as granted |
+| Psychologist session UI (voice, camera, AI turns, summary, family report) | E2E with `page.route('/api/psych/**')` mocks | #12 (day 6) |
+| Research / evidence UI with results, clinician decisions | E2E with mocked `/api/evidence/*` | #14 |
+| Rx check UI, lab report upload, evidence-file reader | E2E with mocked API + fixture PDF/image | #13 / #11 |
+| Specialist directory booking, reviews, appointments cancel | E2E | #17 |
+| Web-version linking UI (QR), PWA install, service worker offline shell | E2E (two browser contexts), offline mode | #4 |
+| EN translation of inner screens (member page, psychologist, research, Rx, pros, support content) — only the shell, landing and login are bilingual so far | extend `src/i18n/strings.ts`; the EN-shell E2E check is widened screen by screen | #4 follow-up |
+| `server/psych.mjs`, `server/explore.mjs`, `server/gemini.mjs` model fallback, `server/kv.mjs` Redis path | unit tests with mocked fetch/Gemini | #14 |
+
+## Risks found while testing (prototype behaviour, not fixed by tests)
+- Prototype login is FIN + PIN in the browser; FIN is stored in localStorage. Conflicts with ADR-0002 / B035; replaced by server auth in **#2**.
+- Prototype doctor search opens any locally stored patient by FIN with no relationship check; the server rule is implemented and tested (backend), UI moves to it in **#9**.
+- Prototype dialysis/BP/pulse limits (`DEMO_LIMITS`) are hard-coded and **not clinician-approved**; AGENTS.md requires clinician-configured thresholds (**#8**). The UI states that the doctor sets limits.
+- Windows only: Playwright takes minutes to stop the prototype API server after the run; tests themselves take seconds. Linux CI/Codespaces are unaffected.

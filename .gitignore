@@ -35,3 +35,10 @@ server/data/
 .vercel
 
 .vercel
+
+# Java backend
+backend/target/
+
+# Test output
+playwright-report/
+test-results/

@@ -1,0 +1,8 @@
+{
+  "synthetic": true,
+  "patients": [
+    { "id": "p-001", "fin": "SYN00001", "displayName": "Demo Pasiyent Bir", "birthYear": 1958, "sex": "F", "phone": "+994000000001", "email": "patient1@example.org", "programs": ["dialysis"] },
+    { "id": "p-002", "fin": "SYN00002", "displayName": "Demo Pasiyent İki", "birthYear": 1964, "sex": "M", "phone": "+994000000002", "email": "patient2@example.org", "programs": ["dialysis", "hypertension"] },
+    { "id": "p-003", "fin": "SYN00003", "displayName": "Demo Pasiyent Üç", "birthYear": 1990, "sex": "F", "phone": "+994000000003", "email": "patient3@example.org", "programs": [] }
+  ]
+}
