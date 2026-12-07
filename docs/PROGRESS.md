@@ -23,3 +23,9 @@
 - #5 backend: razılıq API (yalnız pasiyent verir; ailə-monitorinqi yalnız ailə üzvünə; scope + ≤1 il; pasiyent və ya alan ləğv edir), ailə qrupu, birdəfəlik dəvət (yalnız SHA-256 saxlanır), ailə paneli API, planlar (qiymət sahib təyin edənə qədər null), sınaq → sandbox yeniləmə → ləğv → bərpa, ödəniş tarixçəsi (append-only, provider=sandbox), admin plan API.
 - Qayda B127 testlə: abunə və ailə üzvlüyü heç vaxt qeydə giriş vermir; ailədən çıxanda razılıqlar hər iki istiqamətdə ləğv olunur.
 - Testlər: backend 45/45 (FamilySubscriptionTest 15). d03.md: #5 üçün 9/15.
+
+## 2026-12-07 — Gün 3 (#6)
+- Dializ seansı API: yaratmaq, siyahı (tarix filtri), redaktə (versiya kilidi + tarixçə), tarixçə, mock cihaz importu (DEVICE, `mock:` etiketi). Baxıcı yalnız `dialysis-entry` razılığı ilə daxil edir. Çəki fərqi heç vaxt maye çəkilməsi kimi göstərilmir. Cihaz idarəsi endpoint-i yoxdur.
+- Gündəlik ölçmələr: `GET /observations` (kod/tarix filtri, `vitals` scope); qlükoza və ağrı üçün yoxlama aralıqları.
+- Funksiya flag-ları artıq sorğu gövdəsi oxunmazdan əvvəl 404 qaytarır.
+- Testlər: backend 58/58 (DialysisTest 12). d03.md: #6 üçün 18/18.

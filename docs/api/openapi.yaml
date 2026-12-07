@@ -131,6 +131,20 @@ paths:
         '200': { description: Newest first, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TimelineEvent' } } } } }
         '404': { $ref: '#/components/responses/Problem' }
   /api/v1/patients/{patientId}/observations:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 6
+      summary: Daily readings by date, newest first; several per day (consent scope "vitals")
+      parameters:
+        - { $ref: '#/components/parameters/PatientId' }
+        - { name: code, in: query, schema: { type: string, pattern: '^[a-z0-9-]{1,48}$' } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Observation' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
     post:
       tags: [patients]
       x-status: implemented
@@ -156,24 +170,86 @@ paths:
   /api/v1/patients/{patientId}/dialysis-sessions:
     get:
       tags: [dialysis]
-      x-status: planned
+      x-status: implemented
       x-issue: 6
-      summary: Manually entered dialysis sessions
-      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      x-feature-flag: dialysis
+      summary: Dialysis sessions, newest first (consent scope "dialysis")
+      parameters:
+        - { $ref: '#/components/parameters/PatientId' }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DialysisSession' } } } } }
-        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
     post:
       tags: [dialysis]
-      x-status: planned
+      x-status: implemented
       x-issue: 6
-      summary: Record a session manually (no device control)
+      x-feature-flag: dialysis
+      summary: Record a session manually — patient, treating clinician, or family member with consent scope "dialysis-entry". No device control.
       parameters: [ { $ref: '#/components/parameters/PatientId' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSessionInput' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSession' } } } }
         '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions/{sessionId}:
+    put:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: Correct a session (optimistic locking by version; previous row kept in history). Patients/family edit only their own unverified entries.
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { $ref: '#/components/parameters/SessionId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, session]
+              properties:
+                version: { type: integer }
+                session: { $ref: '#/components/schemas/DialysisSessionInput' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSession' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions/{sessionId}/history:
+    get:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: Edit history (previous versions), newest first
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { $ref: '#/components/parameters/SessionId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { operation: { type: string }, changedAt: { type: string, format: date-time }, version: { type: integer }, previous: { type: object } } } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions/mock-import:
+    post:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: MOCK device import of synthetic readings (source DEVICE, unverified, deviceRef "mock:<batch>"). No real device connection.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch, sessions]
+              properties:
+                batch: { type: string, pattern: '^[a-z0-9-]{1,40}$' }
+                sessions: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/DialysisSessionInput' } }
+      responses:
+        '201': { description: Imported, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DialysisSession' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/family:
     get:
       tags: [family]
@@ -367,6 +443,7 @@ components:
   parameters:
     PatientId: { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
     ConsentId: { name: consentId, in: path, required: true, schema: { type: string, format: uuid } }
+    SessionId: { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
     GroupId: { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Problem:
@@ -407,7 +484,7 @@ components:
     ConsentScope:
       type: string
       description: Implemented scopes. Mental-health and genetics need their own consent flow and are never covered here.
-      enum: [summary, dialysis, timeline, alerts]
+      enum: [summary, dialysis, dialysis-entry, vitals, timeline, alerts]
     FamilyRelation:
       type: string
       enum: [parent, child, spouse, sibling, grandparent, grandchild, relative, carer]
@@ -570,14 +647,19 @@ components:
       type: object
       required: [date, preWeightKg, postWeightKg]
       properties:
-        date: { type: string, format: date }
+        date: { type: string, format: date, description: Not in the future }
+        startedAt: { type: string, format: date-time, description: Must fall on the session date (Asia/Baku) }
         preWeightKg: { type: number, minimum: 20, maximum: 300 }
         postWeightKg: { type: number, minimum: 20, maximum: 300 }
-        preSystolic: { type: integer }
-        preDiastolic: { type: integer }
-        postSystolic: { type: integer }
-        postDiastolic: { type: integer }
+        preSystolic: { type: integer, minimum: 40, maximum: 300 }
+        preDiastolic: { type: integer, minimum: 20, maximum: 200 }
+        postSystolic: { type: integer, minimum: 40, maximum: 300 }
+        postDiastolic: { type: integer, minimum: 20, maximum: 200 }
+        prePulse: { type: integer, minimum: 20, maximum: 250 }
+        postPulse: { type: integer, minimum: 20, maximum: 250 }
+        measuredFluidRemovalMl: { type: integer, minimum: 0, maximum: 10000, description: Only a measured value; never estimated from weight }
         durationMin: { type: integer, minimum: 0, maximum: 720 }
+        symptoms: { type: array, maxItems: 12, items: { type: string, maxLength: 80 } }
         notes: { type: string, maxLength: 1000 }
     DialysisSession:
       allOf:
@@ -585,8 +667,16 @@ components:
         - type: object
           properties:
             id: { type: string, format: uuid }
+            patientId: { type: string, format: uuid }
+            weightChangeKg: { type: [number, 'null'], description: 'pre − post weight. NOT fluid removal.' }
+            source: { type: string, enum: [CLINIC, PATIENT, DEVICE] }
+            verification: { type: string, enum: [UNVERIFIED, CLINICIAN_CONFIRMED, SOURCE_VERIFIED] }
+            deviceRef: { type: [string, 'null'], description: '"mock:<batch>" for mock imports' }
             enteredBy: { type: string, format: uuid }
             enteredAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            version: { type: integer }
+            units: { type: object, additionalProperties: { type: string } }
     AuditEvent:
       type: object
       properties:

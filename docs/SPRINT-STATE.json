@@ -78,7 +78,7 @@
   },
   "lastSession": "2026-12-07T18:30:00+04:00",
   "currentDay": 3,
-  "currentIssue": 5,
+  "currentIssue": 6,
   "completedIssues": [
     1,
     2,
@@ -92,7 +92,7 @@
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
     "Gecikmə: təqvimə görə Gün 4-dür (7 dek), iş Gün 3-dədir (1 gün geri)"
   ],
-  "nextAction": "1) #6 Dializ API (A082–A092, B130–B136) on sprint/d03-implementation, new PR. 2) #7 Dializ UI. 3) #5 UI wiring. 4) Owner: confirm #2 status; grant codespace scope.",
+  "nextAction": "1) #6 PR CI yaşıl → merge → prod-smoke. 2) #7 Dializ UI (A093, A094, B137–B141, P003). 3) #5 UI wiring.",
   "evidence": [
     {
       "issue": 1,
@@ -122,6 +122,11 @@
       "pr": 33,
       "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47837180223",
       "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/47837834052"
+    },
+    {
+      "issue": 6,
+      "result": "local: backend mvn verify 58/58 (DialysisTest 12/12)",
+      "date": "2026-12-07"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -130,7 +135,8 @@
     "2": "issue closed on GitHub 2026-12-06, but OTP/JWT login is not implemented — principal is still the interim app_user id + role (owner decision 2026-12-06); verify with owner",
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
     "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain",
-    "5": "backend implemented (consents API, family groups/invitations/dashboard, plans, trial/sandbox renew/cancel/resume, billing history, admin plan API); 15 integration tests. Remaining: B118 profile switching, B119 family alerts (needs #8), B120 calendar, B121 documents, B129/P007 UI, frontend wiring"
+    "5": "backend implemented (consents API, family groups/invitations/dashboard, plans, trial/sandbox renew/cancel/resume, billing history, admin plan API); 15 integration tests. Remaining: B118 profile switching, B119 family alerts (needs #8), B120 calendar, B121 documents, B129/P007 UI, frontend wiring",
+    "6": "implemented: dialysis session API (create/list/update with history/mock import), daily readings GET, consent scopes dialysis-entry + vitals; 12 integration tests. Awaiting PR/CI"
   },
   "ownerDecisions": [
     {

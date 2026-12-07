@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -54,6 +56,14 @@ public class PatientController {
     @GetMapping("/{patientId}/timeline")
     public List<PatientService.TimelineEvent> timeline(Authentication auth, @PathVariable UUID patientId) {
         return service.timeline(CurrentUser.from(auth), patientId);
+    }
+
+    @GetMapping("/{patientId}/observations")
+    public List<PatientService.Reading> observations(Authentication auth, @PathVariable UUID patientId,
+            @RequestParam(required = false) @Pattern(regexp = "[a-z0-9-]{1,48}") String code,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to) {
+        return service.observations(CurrentUser.from(auth), patientId, code, from, to);
     }
 
     @PostMapping("/{patientId}/observations")

@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/consents")
 public class ConsentController {
 
-    public record GrantRequest(@NotNull UUID granteeId, @NotEmpty @Size(max = 4) List<String> scopes,
+    public record GrantRequest(@NotNull UUID granteeId, @NotEmpty @Size(max = 6) List<String> scopes,
                                @NotNull String purpose, @NotNull OffsetDateTime expiresAt) {}
 
     private final ConsentService service;

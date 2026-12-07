@@ -43,6 +43,20 @@ public class AccessPolicy {
         return Optional.empty();
     }
 
+    /**
+     * Writing with a consent: a family member/caregiver may enter data on the patient's behalf only
+     * when the patient granted a write scope such as "dialysis-entry" (B130). Clinicians and the
+     * patient use {@link #canWrite}.
+     */
+    public Optional<Basis> canWriteFor(CurrentUser user, UUID patientId, String writeScope) {
+        Optional<Basis> direct = canWrite(user, patientId);
+        if (direct.isPresent()) return direct;
+        if ((user.is("caregiver") || user.is("patient")) && hasActiveConsent(user, patientId, writeScope)) {
+            return Optional.of(Basis.CONSENT);
+        }
+        return Optional.empty();
+    }
+
     private boolean isOwnRecord(CurrentUser user, UUID patientId) {
         return jdbc.sql("select count(*) from patient where id = ? and user_id = ?")
             .params(patientId, user.id()).query(Integer.class).single() > 0;
