@@ -76,18 +76,23 @@
       "pr": null
     }
   },
-  "lastSession": "2026-12-06T18:30:00+04:00",
-  "currentDay": 2,
-  "currentIssue": 3,
-  "completedIssues": [],
+  "lastSession": "2026-12-07T18:30:00+04:00",
+  "currentDay": 3,
+  "currentIssue": 5,
+  "completedIssues": [
+    1,
+    2,
+    3,
+    4
+  ],
   "openPRs": [],
   "blockers": [
     "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
     "image(3).webp (hero ssenari 2) tapılmayıb",
-    "Gecikmə: təqvimə görə Gün 3-dür, iş Gün 1-dədir (2 gün geri)",
-    "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox"
+    "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
+    "Gecikmə: təqvimə görə Gün 4-dür (7 dek), iş Gün 3-dədir (1 gün geri)"
   ],
-  "nextAction": "1) #4 PR merge → Vercel deploy → prod-smoke. 2) Codespace scope (sahib) → scripts/test-all.sh. 3) #4 qalanlar + TEST-GAPS UI boşluqları. 4) #2.",
+  "nextAction": "1) Gün 3 PR CI yaşıl → merge → Vercel deploy → prod-smoke. 2) #6 Dializ API (A082–A092, B130–B136). 3) #7 Dializ UI. 4) #5 UI wiring.",
   "evidence": [
     {
       "issue": 1,
@@ -109,14 +114,20 @@
       "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47644632838",
       "result": "CI: frontend ✓ (vitest 41/41, node 5/5), e2e ✓ 27 passed/3 skipped-by-design (49s), backend ✓ 29/29; codespace: not run (no scope)",
       "date": "2026-12-06"
+    },
+    {
+      "issue": 5,
+      "result": "local: backend mvn verify 45/45 (embedded PostgreSQL 18; FamilySubscriptionTest 15/15), lint 0 errors, vitest 59/59, node 5/5, synthetic OK, build ok",
+      "date": "2026-12-07"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
   "issueStatus": {
     "1": "implemented, CI green, awaiting independent review",
-    "2": "not started (deferred by owner, 2026-12-06)",
+    "2": "issue closed on GitHub 2026-12-06, but OTP/JWT login is not implemented — principal is still the interim app_user id + role (owner decision 2026-12-06); verify with owner",
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
-    "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain"
+    "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain",
+    "5": "backend implemented (consents API, family groups/invitations/dashboard, plans, trial/sandbox renew/cancel/resume, billing history, admin plan API); 15 integration tests. Remaining: B118 profile switching, B119 family alerts (needs #8), B120 calendar, B121 documents, B129/P007 UI, frontend wiring"
   },
   "ownerDecisions": [
     {

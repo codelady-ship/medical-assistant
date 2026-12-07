@@ -48,6 +48,18 @@ class ApiBaselineTest {
     }
 
     @Test
+    void familyAndSubscriptionEndpointsAreHiddenWhileFlagIsOff() throws Exception {
+        var patient = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+            .user("00000000-0000-4000-8000-00000000a001").roles("PATIENT");
+        var admin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+            .user("00000000-0000-4000-8000-00000000e001").roles("ADMIN");
+        mvc.perform(get("/api/v1/family").with(patient)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/plans").with(patient)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/subscription").with(patient)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/admin/plans").with(admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void finInQueryStringDoesNotBypassAuth() throws Exception {
         // FIN is an identifier, never authentication (ADR-0002).
         mvc.perform(get("/api/v1/patients").param("fin", "SYN00001")).andExpect(status().isUnauthorized());
