@@ -510,3 +510,4 @@ table.changes td.changed { font-weight: 700; }
   .segmented button { flex: 1 1 45%; }
   .trend-axis, .trend-gap text { font-size: 14px; }
 }
+.tablewrap:focus-visible { outline: 4px solid var(--primary); outline-offset: 2px; }

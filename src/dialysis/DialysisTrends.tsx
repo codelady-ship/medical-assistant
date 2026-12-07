@@ -34,7 +34,7 @@ export function DialysisTrends({ readings }: { readings: DialysisReading[] }) {
       <TrendChart readings={readings} metric={metric} />
 
       <h4>{t.changes}</h4>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label={t.changes}>
         <table className="changes">
           <thead><tr><th>{t.metric}</th><th>{t.last}</th><th>{t.prev}</th><th>{t.delta}</th><th>{t.avg}</th><th>{t.vsAvg}</th></tr></thead>
           <tbody>

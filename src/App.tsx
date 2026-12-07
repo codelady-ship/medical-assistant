@@ -505,7 +505,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {canEdit && <PsychForm memberId={member.id} onSave={onAddPsych} />}
 
       <h3>Tarixçə</h3>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Dializ tarixçəsi">
         <table>
           <thead>
             <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Çəki fərqi</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Ölçülmüş maye</th><th>Yoxlanıb</th><th>Vəziyyət</th></tr>

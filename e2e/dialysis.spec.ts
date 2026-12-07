@@ -23,7 +23,7 @@ test('trend chart shows missing data, review status and a table fallback', async
   // review status: seeded clinic-confirmed sessions are filled, patient entries hollow
   await expect(chart.locator('circle[data-reviewed="true"]')).toHaveCount(6)   // 3 sessions × 2 series
   await expect(chart.locator('circle[data-reviewed="false"]')).toHaveCount(4)
-  await expect(trends.getByText('hələ yoxlanmayıb').first()).toBeVisible()
+  await expect(trends.locator('.trend-legend')).toContainText('hələ yoxlanmayıb')
   // switch metric (keyboard reachable buttons with aria-pressed)
   const bp = trends.getByRole('button', { name: 'Təzyiq dializdən əvvəl' })
   await bp.focus()

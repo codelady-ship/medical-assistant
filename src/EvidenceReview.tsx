@@ -38,7 +38,7 @@ export function EvidenceReview({ result, reportId, decisions, onDecide, onRef }:
     <section className="card">
       <h3>Həkimin sübut yoxlaması</h3>
       <p className="hint">Hər nəticənin mənbəsini açın və qərarınızı qeyd edin. Qərarlar bu brauzerdəki demo tarixçəsində görünür.</p>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Cədvəl">
         <table>
           <thead><tr><th scope="col">AI nəticəsi</th><th scope="col">Mənbə və sübut səviyyəsi</th><th scope="col">Həkimin qərarı</th></tr></thead>
           <tbody>

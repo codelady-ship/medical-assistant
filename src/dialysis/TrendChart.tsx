@@ -77,7 +77,7 @@ export function TrendChart({ readings, metric }: { readings: DialysisReading[]; 
       {missing.length > 0 && <p className="hint">{t.missing}: {missing.join(', ')}</p>}
       <details>
         <summary>{t.table}</summary>
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0} role="region" aria-label={title}>
           <table>
             <thead><tr><th>{t.date}</th>{all.map((s) => <th key={s.def.key}>{s.def.label[lang]} ({m.unit})</th>)}<th>{t.status}</th></tr></thead>
             <tbody>
