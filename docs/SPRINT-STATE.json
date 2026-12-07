@@ -140,7 +140,8 @@
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
     "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain",
     "5": "backend implemented (consents API, family groups/invitations/dashboard, plans, trial/sandbox renew/cancel/resume, billing history, admin plan API); 15 integration tests. Remaining: B118 profile switching, B119 family alerts (needs #8), B120 calendar, B121 documents, B129/P007 UI, frontend wiring",
-    "6": "done: merged PR #34 (73facbd), CI green, prod-smoke green; 12 integration tests"
+    "6": "done: merged PR #34 (73facbd), CI green, prod-smoke green; 12 integration tests",
+    "7": "implemented: SVG trend charts (gaps, review status, table fallback), comparison table, chat-text entry with preview/confirm (rule-based, not AI), optional measured fluid + weight-change note, server-mirrored validation, core API client (not wired live: needs #2 + deployed backend); unit + E2E. Awaiting PR/CI"
   },
   "ownerDecisions": [
     {

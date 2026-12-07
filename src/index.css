@@ -484,3 +484,29 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
 
 /* Language switch (AZ/EN) */
 .langbtn { font-weight: 700; }
+
+/* Dialysis trends (#7) — semantic tokens only; works in high-contrast mode. */
+.trend { margin: .75rem 0; }
+.trend-svg { width: 100%; height: auto; display: block; }
+.trend-grid { stroke: var(--hairline); stroke-width: 1; }
+.trend-axis { fill: var(--muted); font-size: 12px; }
+.trend-gap rect { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+.trend-gap text { fill: var(--muted); font-size: 12px; }
+.trend-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: .5rem 0; }
+.trend-legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--primary); background: var(--card); vertical-align: middle; }
+.trend-legend .dot.filled { background: var(--primary); }
+.trend-legend .gapkey { display: inline-block; width: 22px; height: 12px; border: 1.5px dashed var(--muted); vertical-align: middle; }
+.segmented { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.segmented button { min-height: 44px; }
+.segmented button.on { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+table.changes td.changed { font-weight: 700; }
+.chatentry textarea { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--input-bg); color: var(--text); box-sizing: border-box; }
+.previewlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .4rem 1rem; margin: .5rem 0; }
+.previewlist dt { color: var(--muted); font-size: .9em; }
+.previewlist dd { margin: 0; font-weight: 700; font-size: 1.15em; }
+.chatentry .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.weightnote { margin: .25rem 0 .75rem; }
+@media (max-width: 600px) {
+  .segmented button { flex: 1 1 45%; }
+  .trend-axis, .trend-gap text { font-size: 14px; }
+}

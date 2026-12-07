@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { useI18n } from './i18n/I18n'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
+import { ChatEntry } from './dialysis/ChatEntry'
+import { DialysisTrends } from './dialysis/DialysisTrends'
+import { num, validate, type Draft, type Problem } from './dialysis/entry'
+import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
@@ -381,8 +385,14 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['weightBefore', 'Çəki dializdən ƏVVƏL (kq)'], ['weightAfter', 'Çəki dializdən SONRA (kq)'],
   ['sysBefore', 'Təzyiq əvvəl — yuxarı'], ['diaBefore', 'Təzyiq əvvəl — aşağı'],
   ['sysAfter', 'Təzyiq sonra — yuxarı'], ['diaAfter', 'Təzyiq sonra — aşağı'],
-  ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
+  ['pulse', 'Nəbz'], ['ufLiters', 'Ölçülmüş maye çəkilməsi (L) — aparat/heyət göstərirsə, istəyə bağlı'],
 ]
+const PROBLEM_TEXT: Record<Problem['code'], string> = {
+  required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
+  range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
+  bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
+  future: 'Tarix gələcəkdə ola bilməz',
+}
 
 function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports }: {
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
@@ -399,13 +409,25 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
 
-  const submit = () => {
-    const nums = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(String(v).replace(',', '.'))]))
-    if (Object.values(nums).some((n) => !n || n < 0)) return setErr('Bütün xanaları rəqəmlə doldurun')
-    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad, note, ...(nums as Record<keyof typeof EMPTY, number>) })
+  const save = (d: Draft, bad: boolean, text: string): string | null => {
+    const problems = validate(d, date)
+    if (problems.length) return PROBLEM_TEXT[problems[0].code]
+    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
+      ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     setSent(notified ? (notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib') : null)
+    return null
+  }
+  const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
+  const submit = () => {
+    const problem = save(draftFromForm(), feelsBad, note)
+    if (problem) return setErr(problem)
     setForm(EMPTY); setFeelsBad(false); setNote(''); setErr('')
   }
+  const [chatErr, setChatErr] = useState('')
+  const formDraft = draftFromForm()
+  const formWeightChange = formDraft.weightBefore !== undefined && formDraft.weightAfter !== undefined
+    && !Number.isNaN(formDraft.weightBefore) && !Number.isNaN(formDraft.weightAfter)
+    ? weightChange({ weightBefore: formDraft.weightBefore, weightAfter: formDraft.weightAfter }) : null
 
   return (
     <section>
@@ -430,6 +452,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
         )
       })()}
 
+      <DialysisTrends readings={readings} />
+
       {canEdit && (
         <div className="card">
           <h3>Bugünkü dializ nəticəsini yaz</h3>
@@ -444,6 +468,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               </div>
             ))}
           </div>
+          {formWeightChange !== null && (
+            <p className="hint weightnote" aria-live="polite">Çəki fərqi: {formWeightChange} kq — bu, ölçülmüş maye çəkilməsi deyil.</p>
+          )}
           <label className="check">
             <input type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
             Özünü pis hiss edir
@@ -453,6 +480,16 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           {err && <p className="error" role="alert">{err}</p>}
           <button className="primary big" onClick={submit}>Yadda saxla</button>
         </div>
+      )}
+
+      {canEdit && (
+        <ChatEntry problems={chatErr}
+          onConfirm={(d) => setChatErr(save(d, !!d.feelsBad, '') ?? '')}
+          onEdit={(d) => {
+            setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
+            setFeelsBad(!!d.feelsBad)
+            document.getElementById('weightBefore')?.focus()
+          }} />
       )}
 
       {sent && (
@@ -471,7 +508,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       <div className="tablewrap">
         <table>
           <thead>
-            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Maye</th><th>Vəziyyət</th></tr>
+            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Çəki fərqi</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Ölçülmüş maye</th><th>Yoxlanıb</th><th>Vəziyyət</th></tr>
           </thead>
           <tbody>
             {sorted.map((r) => {
@@ -480,9 +517,10 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               const lvl = worst(checkReading(r, prev))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td>
+                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} kq</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
-                  <td>{r.pulse}</td><td>{r.ufLiters} L</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
+                  <td>{isReviewed(r) ? 'həkim' : 'yox'}</td>
                   <td><span className={'badge ' + lvl}>{LEVEL_TEXT[lvl]}</span></td>
                 </tr>
               )

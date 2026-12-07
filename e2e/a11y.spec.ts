@@ -45,3 +45,13 @@ test('doctor desk', async ({ page }) => {
   await login(page, 'SYNA11D', 'Həkim')
   await audit(page, 'doctor home')
 })
+
+test('dialysis member page with trends, chat entry and preview', async ({ page }) => {
+  await login(page, '7XYZ789')
+  await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
+  await expect(page.getByRole('heading', { name: 'Trendlər' })).toBeVisible()
+  await page.locator('.chatentry #chatmsg').fill('çəki əvvəl 64 sonra 62, təzyiq 140/85 sonra 125/78, nəbz 74')
+  await page.locator('.chatentry').getByRole('button', { name: 'Oxu' }).click()
+  await page.locator('.card.trends').getByText('Cədvəl kimi göstər').click()
+  await audit(page, 'dialysis member page')
+})

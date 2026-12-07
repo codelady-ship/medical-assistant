@@ -73,7 +73,7 @@ export function DoctorSummary({ member, readings, psych }: { member: Member; rea
               <li>Təzyiq: {last.sysBefore}/{last.diaBefore} → {last.sysAfter}/{last.diaAfter}</li>
               <li>Çəki: {last.weightBefore} → {last.weightAfter} kq
                 {prev && ` (iki dializ arası +${(last.weightBefore - prev.weightAfter).toFixed(1)} kq)`}</li>
-              <li>Nəbz: {last.pulse} · Çəkilən maye: {last.ufLiters} L</li>
+              <li>Nəbz: {last.pulse} · Ölçülmüş maye çəkilməsi: {last.ufLiters === undefined ? 'qeyd olunmayıb' : `${last.ufLiters} L`}</li>
               <li>Özünü hiss etmə: {last.feelsBad ? 'pis' : 'normal'}</li>
             </ul>
           ) : <p>Ölçmə yoxdur</p>}

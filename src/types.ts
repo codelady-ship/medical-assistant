@@ -62,7 +62,11 @@ export interface DialysisReading {
   sysAfter: number
   diaAfter: number
   pulse: number
-  ufLiters: number // çəkilən maye (litr)
+  /** ÖLÇÜLMÜŞ maye çəkilməsi (aparat/heyət), litr. Bilinmirsə boşdur — çəki fərqindən hesablanmır (B136). */
+  ufLiters?: number
+  /** Kim daxil edib: pasiyent/ailə, klinika, cihaz (mock). Yoxdursa pasiyent sayılır. */
+  source?: 'PATIENT' | 'CLINIC' | 'DEVICE'
+  verification?: 'UNVERIFIED' | 'CLINICIAN_CONFIRMED' | 'SOURCE_VERIFIED'
   feelsBad: boolean
   note: string
 }

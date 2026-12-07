@@ -80,6 +80,8 @@ function seed(): DB {
   const readings = rows.map(([date, wb, wa, sb, db, sa, da, p, uf, bad], i) => ({
     id: 'r' + i, memberId: m.id, date, weightBefore: wb, weightAfter: wa, sysBefore: sb, diaBefore: db,
     sysAfter: sa, diaAfter: da, pulse: p, ufLiters: uf, feelsBad: bad, note: '',
+    // demo: first sessions were confirmed by the dialysis team, the latest ones are not reviewed yet
+    ...(i < 3 ? { source: 'CLINIC' as const, verification: 'CLINICIAN_CONFIRMED' as const } : { source: 'PATIENT' as const, verification: 'UNVERIFIED' as const }),
   }))
   const psych: PsychCheck[] = [
     { id: 'p1', memberId: m.id, date: '2026-11-12', answers: [1, 1, 2, 1] },
