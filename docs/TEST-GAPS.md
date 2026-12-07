@@ -23,6 +23,7 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | Visual system tokens (§04): colours, 8px controls, blue shadows, no violet/pink/WhatsApp green, no #000 text, mobile bottom menu | `src/design.test.ts` | unit |
 | Accessibility: no serious/critical WCAG 2.1 A/AA issues (incl. contrast) on landing, high-contrast mode, family home, add member, menu screens, doctor desk | `e2e/a11y.spec.ts` (axe-core, desktop + mobile) | E2E |
 | AZ/EN: dictionary parity, placeholders, safety wording; language switch, `<html lang>`, persistence, no AZ letters left in the EN shell | `src/i18n/strings.test.ts`, `e2e/i18n.spec.ts` | unit + E2E |
+| Family & subscription (#5): invitations one-time/expiry/decline/revoke, plan member limit incl. pending, owner-only actions, **membership and subscription never grant record access** (B127), consent only by patient / only to family members / scope-limited, grantee relinquish, leave/remove revokes consents both ways, no invented prices, trial→sandbox renew→cancel→resume, append-only sandbox billing, admin-only plan page, unknown entitlement keys rejected (API + DB constraint), flag off → 404, audit | `FamilySubscriptionTest`, `ApiBaselineTest` (embedded PostgreSQL 18) | integration |
 | Logged-in header fits the viewport (language + log-out buttons on screen, no horizontal overflow) | `e2e/screens.spec.ts` (desktop + mobile) | E2E |
 
 ## Not yet tested — must be closed (owner rule)
@@ -35,6 +36,7 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | Specialist directory booking, reviews, appointments cancel | E2E | #17 |
 | Web-version linking UI (QR), PWA install, service worker offline shell | E2E (two browser contexts), offline mode | #4 |
 | EN translation of inner screens (member page, psychologist, research, Rx, pros, support content) — only the shell, landing and login are bilingual so far | extend `src/i18n/strings.ts`; the EN-shell E2E check is widened screen by screen | #4 follow-up |
+| Family dashboard, invitation accept, plan/billing and admin plan screens (UI for #5) — the prototype UI still uses its local family list | wire UI to `/api/v1/family`, `/api/v1/plans`, `/api/v1/subscription`, `/api/v1/admin/plans` + E2E with mocked API | #5 follow-up |
 | `server/psych.mjs`, `server/explore.mjs`, `server/gemini.mjs` model fallback, `server/kv.mjs` Redis path | unit tests with mocked fetch/Gemini | #14 |
 
 ## Risks found while testing (prototype behaviour, not fixed by tests)

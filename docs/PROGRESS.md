@@ -18,3 +18,8 @@
 - Sahib Gün 2-yə keçməyi tapşırdı; #2 Gün 1-də açıq qalır.
 - #3 (c4d8878): Flyway sxemi (provenans, versiya, tarixçə, append-only audit, psixologiya/genetika ayrıca sxemlərdə), sintetik seed, obyekt səviyyəli giriş (özü / müalicə əlaqəsi / scope + müddət + ləğv yoxlanan razılıq; admin-ə qeyd girişi yoxdur), timeline, müşahidə yazma (provenansı server təyin edir), məlumat lüğəti.
 - Testlər: embedded PostgreSQL 18 üzərində 28/28. d02.md: 28/107 tələb.
+
+## 2026-12-07 — Gün 3 (#5), təqvim: Gün 4
+- #5 backend: razılıq API (yalnız pasiyent verir; ailə-monitorinqi yalnız ailə üzvünə; scope + ≤1 il; pasiyent və ya alan ləğv edir), ailə qrupu, birdəfəlik dəvət (yalnız SHA-256 saxlanır), ailə paneli API, planlar (qiymət sahib təyin edənə qədər null), sınaq → sandbox yeniləmə → ləğv → bərpa, ödəniş tarixçəsi (append-only, provider=sandbox), admin plan API.
+- Qayda B127 testlə: abunə və ailə üzvlüyü heç vaxt qeydə giriş vermir; ailədən çıxanda razılıqlar hər iki istiqamətdə ləğv olunur.
+- Testlər: backend 45/45 (FamilySubscriptionTest 15). d03.md: #5 üçün 9/15.

@@ -16,6 +16,9 @@ tags:
   - name: consent
   - name: patients
   - name: dialysis
+  - name: family
+  - name: subscription
+  - name: admin
   - name: audit
 paths:
   /api/v1/meta/info:
@@ -69,26 +72,27 @@ paths:
   /api/v1/consents:
     get:
       tags: [consent]
-      x-status: planned
-      x-issue: 2
+      x-status: implemented
+      x-issue: 5
       summary: Consents granted by or to the current user
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Consent' } } } } }
     post:
       tags: [consent]
-      x-status: planned
-      x-issue: 2
-      summary: Grant a scoped, time-limited consent
+      x-status: implemented
+      x-issue: 5
+      summary: Patient grants a scoped, time-limited consent (family-monitoring only to a member of the same family; care only to clinicians; research not available yet)
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentGrant' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Consent' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
   /api/v1/consents/{consentId}/revoke:
     post:
       tags: [consent]
-      x-status: planned
-      x-issue: 2
-      summary: Revoke consent; access ends immediately
+      x-status: implemented
+      x-issue: 5
+      summary: Revoke consent (patient or grantee); access ends on the next request
       parameters: [ { $ref: '#/components/parameters/ConsentId' } ]
       responses:
         '204': { description: Revoked }
@@ -170,6 +174,185 @@ paths:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSession' } } } }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/family:
+    get:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Family dashboard — my families, members, and what each member has shared with me (never records without consent)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FamilyGroup' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Create a family (one owned family per user; not for admins)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 80 } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyGroup' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/{groupId}/invitations:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Owner invites a member; limited by the plan's maxFamilyMembers (members + pending invitations). The token is returned once; only its SHA-256 is stored.
+      parameters: [ { $ref: '#/components/parameters/GroupId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [relation], properties: { relation: { $ref: '#/components/schemas/FamilyRelation' } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyInvitation' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/{groupId}/invitations/{invitationId}/revoke:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Owner withdraws a pending invitation
+      parameters: [ { $ref: '#/components/parameters/GroupId' }, { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Revoked }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/invitations/accept:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Accept an invitation (token in the body, never in the URL). Joining shares nothing by itself.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationToken' } } } }
+      responses:
+        '200': { description: Joined, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyGroup' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/invitations/decline:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Decline an invitation
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationToken' } } } }
+      responses:
+        '204': { description: Declined }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/{groupId}/members/{userId}:
+    delete:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Owner removes a member, or a member leaves. All family-monitoring consents between the leaver and the remaining members end immediately, both ways.
+      parameters: [ { $ref: '#/components/parameters/GroupId' }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Removed }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/plans:
+    get:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Active plans and entitlements. priceMinor is null until the owner sets a price; no price is ever invented.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Plan' } } } } }
+  /api/v1/subscription:
+    get:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: My current subscription (trial or active). Unlocks product features only, never record access.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Start a plan — trial when the plan has trial days, otherwise a sandbox charge (requires an owner-set price)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [planCode], properties: { planCode: { $ref: '#/components/schemas/PlanCode' } } } } } }
+      responses:
+        '201': { description: Started, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/renew:
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Sandbox renewal (no real payment provider); 409 when no owner price or cancelled
+      responses:
+        '200': { description: Renewed, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/cancel:
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Cancel at period end (features stay until then)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/resume:
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Undo a pending cancellation
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/billing:
+    get:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: My billing history (append-only, provider always "sandbox")
+      responses:
+        '200': { description: Newest first, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/BillingEvent' } } } } }
+  /api/v1/admin/plans:
+    get:
+      tags: [admin]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: All plans including inactive (ROLE_ADMIN)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Plan' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/plans/{code}:
+    put:
+      tags: [admin]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Set entitlements, owner-provided price, trial days and availability (ROLE_ADMIN). Unknown entitlement keys are rejected, so a plan can never carry record access.
+      parameters: [ { name: code, in: path, required: true, schema: { $ref: '#/components/schemas/PlanCode' } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlanUpdate' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/audit/access-log:
     get:
       tags: [audit]
@@ -184,6 +367,7 @@ components:
   parameters:
     PatientId: { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
     ConsentId: { name: consentId, in: path, required: true, schema: { type: string, format: uuid } }
+    GroupId: { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Problem:
       description: RFC 9457 problem details
@@ -222,7 +406,100 @@ components:
         finMasked: { type: string, example: 'SYN***01' }
     ConsentScope:
       type: string
-      enum: [summary, dialysis, labs, medications, mental-health, genetics]
+      description: Implemented scopes. Mental-health and genetics need their own consent flow and are never covered here.
+      enum: [summary, dialysis, timeline, alerts]
+    FamilyRelation:
+      type: string
+      enum: [parent, child, spouse, sibling, grandparent, grandchild, relative, carer]
+    FamilyGroup:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        myRole: { type: string, enum: [owner, member] }
+        memberLimit: { type: integer }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              userId: { type: string, format: uuid }
+              displayName: { type: string }
+              relation: { type: string }
+              role: { type: string, enum: [owner, member] }
+              isMe: { type: boolean }
+              sharedWithMe:
+                description: Present only when this member has given me an active family-monitoring consent
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    properties:
+                      consentId: { type: string, format: uuid }
+                      patientId: { type: string, format: uuid }
+                      scopes: { type: array, items: { $ref: '#/components/schemas/ConsentScope' } }
+                      expiresAt: { type: string, format: date-time }
+    FamilyInvitation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        token: { type: string, description: Shown once; share it with the invitee out of band }
+        relation: { $ref: '#/components/schemas/FamilyRelation' }
+        expiresAt: { type: string, format: date-time }
+    InvitationToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 64 }
+    PlanCode:
+      type: string
+      enum: [individual, family, professional, clinic]
+    Entitlements:
+      type: object
+      additionalProperties: false
+      properties:
+        maxFamilyMembers: { type: integer, minimum: 0, maximum: 50 }
+        profiles: { type: integer, minimum: 0, maximum: 50 }
+        staffSeats: { type: integer, minimum: 0, maximum: 50 }
+        sharedCalendar: { type: boolean }
+        practiceTools: { type: boolean }
+    Plan:
+      type: object
+      properties:
+        code: { $ref: '#/components/schemas/PlanCode' }
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+        priceMinor: { type: [integer, 'null'], description: Owner-set price in minor units; null = not set }
+        priceSet: { type: boolean }
+        currency: { type: string }
+        trialDays: { type: integer }
+        periodMonths: { type: integer, enum: [1, 12] }
+        active: { type: boolean }
+    PlanUpdate:
+      type: object
+      required: [entitlements, trialDays, active]
+      properties:
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+        priceMinor: { type: [integer, 'null'], minimum: 0 }
+        trialDays: { type: integer, minimum: 0, maximum: 90 }
+        active: { type: boolean }
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        planCode: { $ref: '#/components/schemas/PlanCode' }
+        status: { type: string, enum: [trial, active, cancelled, expired] }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time }
+        cancelAtPeriodEnd: { type: boolean }
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+    BillingEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [trial-start, renewal, cancel, resume] }
+        amountMinor: { type: [integer, 'null'] }
+        currency: { type: string }
+        provider: { type: string, enum: [sandbox] }
+        at: { type: string, format: date-time }
     ConsentGrant:
       type: object
       required: [granteeId, scopes, purpose, expiresAt]
@@ -238,6 +515,7 @@ components:
           properties:
             id: { type: string, format: uuid }
             patientId: { type: string, format: uuid }
+            granteeName: { type: string }
             status: { type: string, enum: [active, revoked, expired] }
             revokedAt: { type: [string, 'null'], format: date-time }
     FinLookup:

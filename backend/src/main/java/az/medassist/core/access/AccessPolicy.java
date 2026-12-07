@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
  * Object-level authorization for patient records (A022, A036, B030, B031, B034).
  * Evaluated on every request against the database; grants are never cached, so a revoked or
  * expired consent stops access immediately (B034). Admins have no record access (B040).
+ * Family membership and subscriptions are deliberately NOT inputs here (B127): only consent is.
  */
 @Service
 public class AccessPolicy {
@@ -23,7 +24,9 @@ public class AccessPolicy {
     public Optional<Basis> canRead(CurrentUser user, UUID patientId, String scope) {
         switch (user.role()) {
             case "patient":
-                return isOwnRecord(user, patientId) ? Optional.of(Basis.SELF) : Optional.empty();
+                // A patient may also be a family member of another patient: only that patient's consent counts.
+                if (isOwnRecord(user, patientId)) return Optional.of(Basis.SELF);
+                return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
             case "doctor":
                 return hasCareRelationship(user, patientId) ? Optional.of(Basis.TREATMENT_RELATIONSHIP) : Optional.empty();
             case "caregiver":

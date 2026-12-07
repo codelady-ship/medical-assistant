@@ -37,3 +37,16 @@ Patient-entered values are always `PATIENT/UNVERIFIED`. A patient-entered lab va
 ## Data-entry plausibility ranges (typo guards, not clinical ranges)
 `body-weight` 2–400 kg · `systolic-bp` 40–300 mmHg · `diastolic-bp` 20–200 mmHg · `heart-rate` 20–250 /min · `body-temperature` 30–45 Cel.
 A value outside its range, or with the wrong unit, is still stored but flagged for manual review. It never triggers a clinical alert.
+
+## Family and subscription (issue #5, `V2__family_subscription.sql`)
+| Table | Purpose | Notes |
+|---|---|---|
+| `consent.granted_by` | Who granted the consent | The patient themself today; a legal representative later (B122) |
+| `family_group` | A family, one owned per user | Admins cannot create or join |
+| `family_membership` | Member, relation, `owner`/`member` role, `left_at` | Membership is social only — it never opens a record |
+| `family_invitation` | One-time invitation, 7 days | Only `token_sha256` is stored; token goes in the request body, never a URL |
+| `subscription_plan` | `individual` / `family` / `professional` / `clinic` entitlements, trial days, period | `price_minor` is **null until the owner sets it** (B128). Check constraint forbids `recordAccess`/`clinicalAccess`/`patientAccess` keys (B127) |
+| `subscription` | Trial / active / cancelled / expired; at most one current per user | Expiry is applied lazily on read |
+| `billing_event` | Trial start, renewal, cancel, resume | `provider` must be `sandbox` (B126); append-only trigger |
+
+Record access is decided only by `AccessPolicy`: own record, treatment relationship, or the patient's active consent. It never reads `family_*` or `subscription*` tables. Leaving or being removed from a family revokes every `family-monitoring` consent between that person and the remaining members, in both directions.
