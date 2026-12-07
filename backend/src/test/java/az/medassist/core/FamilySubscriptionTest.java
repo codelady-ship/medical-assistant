@@ -325,6 +325,13 @@ class FamilySubscriptionTest {
         mvc.perform(get("/api/v1/family").with(member.auth())).andExpect(jsonPath("$", hasSize(0)));
     }
 
+    @Test
+    void dialysisEndpointsAreHiddenWhileDialysisFlagIsOff() throws Exception {
+        // This context leaves medassist.features.flags.dialysis at its default (false).
+        mvc.perform(get("/api/v1/patients/" + P1 + "/dialysis-sessions").with(PATIENT1)).andExpect(status().isNotFound());
+        postJson("/api/v1/patients/" + P1 + "/dialysis-sessions", PATIENT1, "{}").andExpect(status().isNotFound());
+    }
+
     // ---- subscriptions -------------------------------------------------------
 
     @Test

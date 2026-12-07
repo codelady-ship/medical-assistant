@@ -18,7 +18,9 @@ final class DataQuality {
         "systolic-bp", new Rule("mmHg", 40, 300),
         "diastolic-bp", new Rule("mmHg", 20, 200),
         "heart-rate", new Rule("/min", 20, 250),
-        "body-temperature", new Rule("Cel", 30, 45));
+        "body-temperature", new Rule("Cel", 30, 45),
+        "blood-glucose", new Rule("mmol/L", 0.5, 50),
+        "pain-score", new Rule("/10", 0, 10));
 
     private DataQuality() {}
 

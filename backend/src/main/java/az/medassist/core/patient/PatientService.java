@@ -75,6 +75,30 @@ public class PatientService {
             .list();
     }
 
+    public record Reading(UUID id, String category, String code, BigDecimal valueNum, String valueText, String unit,
+                          OffsetDateTime effectiveAt, String source, String verification, boolean needsReview,
+                          String reviewReason) {}
+
+    /** Daily readings by date (A090, A091); several per day are kept as separate readings. Consent scope "vitals". */
+    @Transactional(readOnly = true)
+    public List<Reading> observations(CurrentUser user, UUID patientId, String code, OffsetDateTime from, OffsetDateTime to) {
+        Basis basis = authorizeRead(user, patientId, "vitals", "observation");
+        audit.record(user, "view", "observation", null, patientId, true, basis.name());
+        return jdbc.sql("""
+                select id, category, code, value_num, value_text, unit, effective_at, source, verification, needs_review, review_reason
+                from observation where patient_id = ?
+                  and (cast(? as text) is null or code = ?)
+                  and (cast(? as timestamptz) is null or effective_at >= ?)
+                  and (cast(? as timestamptz) is null or effective_at < ?)
+                order by effective_at desc, id""")
+            .params(patientId, code, code, from, from, to, to)
+            .query((rs, i) -> new Reading(rs.getObject("id", UUID.class), rs.getString("category"), rs.getString("code"),
+                rs.getBigDecimal("value_num"), rs.getString("value_text"), rs.getString("unit"),
+                rs.getObject("effective_at", OffsetDateTime.class), rs.getString("source"), rs.getString("verification"),
+                rs.getBoolean("needs_review"), rs.getString("review_reason")))
+            .list();
+    }
+
     @Transactional
     public Observation addObservation(CurrentUser user, UUID patientId, NewObservation in) {
         Basis basis = access.canWrite(user, patientId).orElse(null);

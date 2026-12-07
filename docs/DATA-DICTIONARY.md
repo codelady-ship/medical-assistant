@@ -35,7 +35,7 @@ Patient-entered values are always `PATIENT/UNVERIFIED`. A patient-entered lab va
 | view `patient_timeline` | Union of clinical tables, newest first | |
 
 ## Data-entry plausibility ranges (typo guards, not clinical ranges)
-`body-weight` 2–400 kg · `systolic-bp` 40–300 mmHg · `diastolic-bp` 20–200 mmHg · `heart-rate` 20–250 /min · `body-temperature` 30–45 Cel.
+`body-weight` 2–400 kg · `systolic-bp` 40–300 mmHg · `diastolic-bp` 20–200 mmHg · `heart-rate` 20–250 /min · `body-temperature` 30–45 Cel · `blood-glucose` 0.5–50 mmol/L · `pain-score` 0–10 /10.
 A value outside its range, or with the wrong unit, is still stored but flagged for manual review. It never triggers a clinical alert.
 
 ## Family and subscription (issue #5, `V2__family_subscription.sql`)
@@ -50,3 +50,16 @@ A value outside its range, or with the wrong unit, is still stored but flagged f
 | `billing_event` | Trial start, renewal, cancel, resume | `provider` must be `sandbox` (B126); append-only trigger |
 
 Record access is decided only by `AccessPolicy`: own record, treatment relationship, or the patient's active consent. It never reads `family_*` or `subscription*` tables. Leaving or being removed from a family revokes every `family-monitoring` consent between that person and the remaining members, in both directions.
+
+## Dialysis sessions (issue #6, `V3__dialysis_sessions.sql`)
+| Column | Meaning |
+|---|---|
+| `started_at` | Start time; must fall on `session_date` (Asia/Baku) |
+| `pre_/post_weight_kg`, `pre_/post_systolic`, `pre_/post_diastolic`, `pre_/post_pulse`, `duration_min` | Ranges enforced by API **and** DB check constraints (data-entry ranges, not clinical thresholds) |
+| `measured_fluid_removal_ml` | Fluid removal as **measured** by the team/machine; null when not measured. The API reports `weightChangeKg` separately and never derives fluid removal from weight (B136) |
+| `symptoms` | Free-text symptom list |
+| `device_ref` | `mock:<batch>` for mock imports; required exactly when `source = 'DEVICE'` |
+
+Who writes: the patient (`PATIENT/UNVERIFIED`), a family member with consent scope `dialysis-entry` (`PATIENT/UNVERIFIED`, `entered_by` = family member), the treating team (`CLINIC/CLINICIAN_CONFIRMED`), mock import (`DEVICE/UNVERIFIED`). Patients and family may correct only their own unverified entries. Every change keeps the previous row in `record_history`. Nothing controls a dialysis machine.
+
+Consent scopes now: `summary`, `dialysis` (read sessions), `dialysis-entry` (write sessions), `vitals` (read daily readings), `timeline`, `alerts`.
