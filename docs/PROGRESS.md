@@ -29,3 +29,7 @@
 - Gündəlik ölçmələr: `GET /observations` (kod/tarix filtri, `vitals` scope); qlükoza və ağrı üçün yoxlama aralıqları.
 - Funksiya flag-ları artıq sorğu gövdəsi oxunmazdan əvvəl 404 qaytarır.
 - Testlər: backend 58/58 (DialysisTest 12). d03.md: #6 üçün 18/18.
+
+## 2026-12-07 — Gün 3 (#7)
+- Dializ UI: trend qrafiki (SVG, boş günlər "məlumat yoxdur", yoxlanmış/yoxlanmamış nöqtələr, cədvəl variantı), göstərici seçimi, son seansın əvvəlki və ortalama ilə müqayisəsi (rəqəmlə, qiymətləndirmə yoxdur), mesajla daxiletmə (qayda əsaslı, AI deyil; önizləmə → təsdiq), ölçülmüş maye isteğe bağlı, çəki fərqi ayrıca göstərilir, server ilə eyni validasiya, həkim görünüşü, mobil.
+- Core API klienti yazılıb və test olunub, amma canlı demo hələ brauzer yaddaşı ilə işləyir (#2 girişi və backend deploy lazımdır).

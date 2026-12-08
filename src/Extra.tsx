@@ -73,7 +73,7 @@ export function DoctorSummary({ member, readings, psych }: { member: Member; rea
               <li>Təzyiq: {last.sysBefore}/{last.diaBefore} → {last.sysAfter}/{last.diaAfter}</li>
               <li>Çəki: {last.weightBefore} → {last.weightAfter} kq
                 {prev && ` (iki dializ arası +${(last.weightBefore - prev.weightAfter).toFixed(1)} kq)`}</li>
-              <li>Nəbz: {last.pulse} · Çəkilən maye: {last.ufLiters} L</li>
+              <li>Nəbz: {last.pulse} · Ölçülmüş maye çəkilməsi: {last.ufLiters === undefined ? 'qeyd olunmayıb' : `${last.ufLiters} L`}</li>
               <li>Özünü hiss etmə: {last.feelsBad ? 'pis' : 'normal'}</li>
             </ul>
           ) : <p>Ölçmə yoxdur</p>}
@@ -115,7 +115,7 @@ const PLAN_INFO: Record<Plan, { title: string; period: string; note: string }> =
   yearly: { title: 'İllik ailə abunəsi', period: 'il', note: '2 ay pulsuz — aylıqdan sərfəli' },
 }
 
-export function Plans({ sub, onChoose, onBack }: { sub?: Subscription; onChoose: (p: Plan) => void; onBack: () => void }) {
+export function Plans({ sub, onChoose, onBack, price = (p) => PRICES[p] }: { sub?: Subscription; onChoose: (p: Plan) => void; onBack: () => void; price?: (p: Plan) => number | null }) {
   return (
     <section>
       <button className="big" onClick={onBack}>← Geri</button>
@@ -131,7 +131,7 @@ export function Plans({ sub, onChoose, onBack }: { sub?: Subscription; onChoose:
         {(Object.keys(PLAN_INFO) as Plan[]).map((p) => (
           <div key={p} className="card plan">
             <h3>{PLAN_INFO[p].title}</h3>
-            <p className="price">{PRICES[p] ? `${PRICES[p]} ₼ / ${PLAN_INFO[p].period}` : 'Qiymət tezliklə'}</p>
+            <p className="price">{price(p) !== null ? `${price(p)} ₼ / ${PLAN_INFO[p].period}` : 'Qiymət təyin edilməyib'}</p>
             <p className="hint">{PLAN_INFO[p].note}</p>
             <button className="primary big" onClick={() => onChoose(p)}>
               {sub?.plan === p ? 'Uzat' : 'Seç'}

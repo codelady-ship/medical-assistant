@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { useI18n } from './i18n/I18n'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
+import { ChatEntry } from './dialysis/ChatEntry'
+import { DialysisTrends } from './dialysis/DialysisTrends'
+import { num, validate, type Draft, type Problem } from './dialysis/entry'
+import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
@@ -18,8 +22,11 @@ import { PinLogin, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
 import { keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
+import { FamilyHub } from './family/FamilyHub'
+import { AdminPlans } from './family/AdminPlans'
+import { planPrice } from './family/family'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -174,7 +181,18 @@ export default function App() {
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
             readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
-            onPlans={() => setScreen({ name: 'plans' })} />
+            onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'hub' && (
+          <FamilyHub fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
+            onBack={() => setScreen({ name: 'home' })} onOpen={(id) => setScreen({ name: 'member', id })}
+            onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
+            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} />
+        )}
+
+        {user?.role === 'admin' && screen.name === 'home' && (
+          <AdminPlans config={db.planConfig} today={today()} onSave={(planConfig) => update({ ...db, planConfig })} />
         )}
 
         {user?.role === 'family' && screen.name === 'addMember' && (
@@ -236,7 +254,7 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'plans' && (
-          <Plans sub={activeSub(db, user.fin)} onBack={() => setScreen({ name: 'home' })} onChoose={(plan) => {
+          <Plans sub={activeSub(db, user.fin)} price={(p) => planPrice(db.planConfig, p)} onBack={() => setScreen({ name: 'home' })} onChoose={(plan) => {
             const cur = activeSub(db, user.fin)
             const start = cur ? cur.end : today()
             const sub: Subscription = { ownerFin: user.fin, plan, start: cur ? cur.start : start, end: addPlan(start, plan) }
@@ -285,9 +303,9 @@ function StatusBadge({ readings }: { readings: DialysisReading[] }) {
   return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
 }
 
-function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch }: {
+function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch, onHub }: {
   members: Member[]; readings: DialysisReading[]; onOpen: (id: string) => void; onAdd: () => void
-  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void
+  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void; onHub: () => void
 }) {
   const problems = members
     .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id)) }))
@@ -305,6 +323,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
         <span>{sub ? `Abunə: ${sub.plan === 'monthly' ? 'aylıq' : 'illik'}, ${sub.end} tarixinədək` : 'Abunə yoxdur'}</span>
         <button onClick={onPlans}>{sub ? 'Abunəni idarə et' : 'Abunə ol (aylıq / illik)'}</button>
       </div>
+      <button className="big hubbtn" onClick={onHub}>Ailə paneli: xəbərdarlıqlar, təqvim, sənədlər</button>
       <h2>Ailə üzvləri</h2>
       {members.length === 0 && <p>Hələ heç kim əlavə edilməyib.</p>}
       <div className="list">
@@ -381,8 +400,14 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['weightBefore', 'Çəki dializdən ƏVVƏL (kq)'], ['weightAfter', 'Çəki dializdən SONRA (kq)'],
   ['sysBefore', 'Təzyiq əvvəl — yuxarı'], ['diaBefore', 'Təzyiq əvvəl — aşağı'],
   ['sysAfter', 'Təzyiq sonra — yuxarı'], ['diaAfter', 'Təzyiq sonra — aşağı'],
-  ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
+  ['pulse', 'Nəbz'], ['ufLiters', 'Ölçülmüş maye çəkilməsi (L) — aparat/heyət göstərirsə, istəyə bağlı'],
 ]
+const PROBLEM_TEXT: Record<Problem['code'], string> = {
+  required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
+  range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
+  bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
+  future: 'Tarix gələcəkdə ola bilməz',
+}
 
 function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports }: {
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
@@ -399,13 +424,25 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
 
-  const submit = () => {
-    const nums = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(String(v).replace(',', '.'))]))
-    if (Object.values(nums).some((n) => !n || n < 0)) return setErr('Bütün xanaları rəqəmlə doldurun')
-    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad, note, ...(nums as Record<keyof typeof EMPTY, number>) })
+  const save = (d: Draft, bad: boolean, text: string): string | null => {
+    const problems = validate(d, date)
+    if (problems.length) return PROBLEM_TEXT[problems[0].code]
+    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
+      ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     setSent(notified ? (notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib') : null)
+    return null
+  }
+  const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
+  const submit = () => {
+    const problem = save(draftFromForm(), feelsBad, note)
+    if (problem) return setErr(problem)
     setForm(EMPTY); setFeelsBad(false); setNote(''); setErr('')
   }
+  const [chatErr, setChatErr] = useState('')
+  const formDraft = draftFromForm()
+  const formWeightChange = formDraft.weightBefore !== undefined && formDraft.weightAfter !== undefined
+    && !Number.isNaN(formDraft.weightBefore) && !Number.isNaN(formDraft.weightAfter)
+    ? weightChange({ weightBefore: formDraft.weightBefore, weightAfter: formDraft.weightAfter }) : null
 
   return (
     <section>
@@ -430,6 +467,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
         )
       })()}
 
+      <DialysisTrends readings={readings} />
+
       {canEdit && (
         <div className="card">
           <h3>Bugünkü dializ nəticəsini yaz</h3>
@@ -444,6 +483,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               </div>
             ))}
           </div>
+          {formWeightChange !== null && (
+            <p className="hint weightnote" aria-live="polite">Çəki fərqi: {formWeightChange} kq — bu, ölçülmüş maye çəkilməsi deyil.</p>
+          )}
           <label className="check">
             <input type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
             Özünü pis hiss edir
@@ -453,6 +495,16 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           {err && <p className="error" role="alert">{err}</p>}
           <button className="primary big" onClick={submit}>Yadda saxla</button>
         </div>
+      )}
+
+      {canEdit && (
+        <ChatEntry problems={chatErr}
+          onConfirm={(d) => setChatErr(save(d, !!d.feelsBad, '') ?? '')}
+          onEdit={(d) => {
+            setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
+            setFeelsBad(!!d.feelsBad)
+            document.getElementById('weightBefore')?.focus()
+          }} />
       )}
 
       {sent && (
@@ -468,10 +520,10 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {canEdit && <PsychForm memberId={member.id} onSave={onAddPsych} />}
 
       <h3>Tarixçə</h3>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Dializ tarixçəsi">
         <table>
           <thead>
-            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Maye</th><th>Vəziyyət</th></tr>
+            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Çəki fərqi</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Ölçülmüş maye</th><th>Yoxlanıb</th><th>Vəziyyət</th></tr>
           </thead>
           <tbody>
             {sorted.map((r) => {
@@ -480,9 +532,10 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               const lvl = worst(checkReading(r, prev))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td>
+                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} kq</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
-                  <td>{r.pulse}</td><td>{r.ufLiters} L</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
+                  <td>{isReviewed(r) ? 'həkim' : 'yox'}</td>
                   <td><span className={'badge ' + lvl}>{LEVEL_TEXT[lvl]}</span></td>
                 </tr>
               )

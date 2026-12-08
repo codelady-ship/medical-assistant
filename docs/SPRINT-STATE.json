@@ -78,12 +78,13 @@
   },
   "lastSession": "2026-12-07T18:30:00+04:00",
   "currentDay": 3,
-  "currentIssue": 6,
+  "currentIssue": 7,
   "completedIssues": [
     1,
     2,
     3,
-    4
+    4,
+    6
   ],
   "openPRs": [],
   "blockers": [
@@ -92,7 +93,7 @@
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
     "Gecikmə: təqvimə görə Gün 4-dür (7 dek), iş Gün 3-dədir (1 gün geri)"
   ],
-  "nextAction": "1) #6 PR CI yaşıl → merge → prod-smoke. 2) #7 Dializ UI (A093, A094, B137–B141, P003). 3) #5 UI wiring.",
+  "nextAction": "1) #7 Dializ UI (A093, A094, B137–B141, P003) — frontend wiring to /dialysis-sessions + /observations, charts with missing-data and review status, mobile; E2E. 2) #5 UI wiring. 3) Gün 4: #8.",
   "evidence": [
     {
       "issue": 1,
@@ -126,7 +127,10 @@
     {
       "issue": 6,
       "result": "local: backend mvn verify 58/58 (DialysisTest 12/12)",
-      "date": "2026-12-07"
+      "date": "2026-12-07",
+      "pr": 34,
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47841535756",
+      "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/47842170498"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -136,7 +140,8 @@
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
     "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain",
     "5": "backend implemented (consents API, family groups/invitations/dashboard, plans, trial/sandbox renew/cancel/resume, billing history, admin plan API); 15 integration tests. Remaining: B118 profile switching, B119 family alerts (needs #8), B120 calendar, B121 documents, B129/P007 UI, frontend wiring",
-    "6": "implemented: dialysis session API (create/list/update with history/mock import), daily readings GET, consent scopes dialysis-entry + vitals; 12 integration tests. Awaiting PR/CI"
+    "6": "done: merged PR #34 (73facbd), CI green, prod-smoke green; 12 integration tests",
+    "7": "implemented: SVG trend charts (gaps, review status, table fallback), comparison table, chat-text entry with preview/confirm (rule-based, not AI), optional measured fluid + weight-change note, server-mirrored validation, core API client (not wired live: needs #2 + deployed backend); unit + E2E. Awaiting PR/CI"
   },
   "ownerDecisions": [
     {
@@ -180,6 +185,10 @@
     {
       "pr": 33,
       "merge": "191a553"
+    },
+    {
+      "pr": 34,
+      "merge": "73facbd"
     }
   ],
   "closedPlaceholderPRs": [

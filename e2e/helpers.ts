@@ -5,7 +5,7 @@ export async function enterPin(page: Page, pin: string) {
 }
 
 /** Prototype login (to be replaced by server auth in #2). FIN values are synthetic. */
-export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' = 'Ailə / pasiyent') {
+export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' = 'Ailə / pasiyent') {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.evaluate(() => localStorage.clear())

@@ -25,6 +25,8 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | AZ/EN: dictionary parity, placeholders, safety wording; language switch, `<html lang>`, persistence, no AZ letters left in the EN shell | `src/i18n/strings.test.ts`, `e2e/i18n.spec.ts` | unit + E2E |
 | Family & subscription (#5): invitations one-time/expiry/decline/revoke, plan member limit incl. pending, owner-only actions, **membership and subscription never grant record access** (B127), consent only by patient / only to family members / scope-limited, grantee relinquish, leave/remove revokes consents both ways, no invented prices, trial→sandbox renew→cancel→resume, append-only sandbox billing, admin-only plan page, unknown entitlement keys rejected (API + DB constraint), flag off → 404, audit | `FamilySubscriptionTest`, `ApiBaselineTest` (embedded PostgreSQL 18) | integration |
 | Dialysis & daily readings (#6): server sets provenance, all session fields + units, weight change never reported as fluid removal, server + DB validation, caregiver entry only with `dialysis-entry` consent, denials audited, optimistic-lock edits with history, patients cannot rewrite clinic/device rows, mock import stored as DEVICE, no device-control endpoints, readings several per day by date/code, `vitals` scope, flag off → 404 before body validation | `DialysisTest`, `FamilySubscriptionTest` | integration |
+| Dialysis UI (#7): trend series, gaps (missing data), review status, last-vs-previous/average comparison, server-mirrored validation, chat-text reader, core-API client mapping (weight change never becomes fluid removal) | `src/dialysis/*.test.ts` | unit |
+| Dialysis UI (#7): chart with gap + reviewed/unreviewed points + table fallback, keyboard metric switch, comparison numbers, optional measured fluid, weight-change note, chat preview → confirm / edit, doctor view, phone layout, axe on the page | `e2e/dialysis.spec.ts`, `e2e/a11y.spec.ts` (desktop + mobile) | E2E |
 | Logged-in header fits the viewport (language + log-out buttons on screen, no horizontal overflow) | `e2e/screens.spec.ts` (desktop + mobile) | E2E |
 
 ## Not yet tested — must be closed (owner rule)
@@ -38,6 +40,8 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | Web-version linking UI (QR), PWA install, service worker offline shell | E2E (two browser contexts), offline mode | #4 |
 | EN translation of inner screens (member page, psychologist, research, Rx, pros, support content) — only the shell, landing and login are bilingual so far | extend `src/i18n/strings.ts`; the EN-shell E2E check is widened screen by screen | #4 follow-up |
 | Family dashboard, invitation accept, plan/billing and admin plan screens (UI for #5) — the prototype UI still uses its local family list | wire UI to `/api/v1/family`, `/api/v1/plans`, `/api/v1/subscription`, `/api/v1/admin/plans` + E2E with mocked API | #5 follow-up |
+| Dialysis UI against the live core API (the UI uses the browser store; `src/dialysis/api.ts` is unit-tested with mocked fetch) | needs #2 login + a deployed backend; then E2E against the API | #2 / release |
+| EN text for the dialysis form and history table (trends, comparison and chat entry are already AZ/EN) | move to `strings.ts` | #4 follow-up |
 | `server/psych.mjs`, `server/explore.mjs`, `server/gemini.mjs` model fallback, `server/kv.mjs` Redis path | unit tests with mocked fetch/Gemini | #14 |
 
 ## Risks found while testing (prototype behaviour, not fixed by tests)

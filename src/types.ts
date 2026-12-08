@@ -62,7 +62,11 @@ export interface DialysisReading {
   sysAfter: number
   diaAfter: number
   pulse: number
-  ufLiters: number // çəkilən maye (litr)
+  /** ÖLÇÜLMÜŞ maye çəkilməsi (aparat/heyət), litr. Bilinmirsə boşdur — çəki fərqindən hesablanmır (B136). */
+  ufLiters?: number
+  /** Kim daxil edib: pasiyent/ailə, klinika, cihaz (mock). Yoxdursa pasiyent sayılır. */
+  source?: 'PATIENT' | 'CLINIC' | 'DEVICE'
+  verification?: 'UNVERIFIED' | 'CLINICIAN_CONFIRMED' | 'SOURCE_VERIFIED'
   feelsBad: boolean
   note: string
 }
@@ -230,4 +234,37 @@ export interface Explore {
   youtube: { label: string; url: string }[]
   google: { label: string; url: string }[]
   reflect: string[]
+}
+
+/** #5 B120 — ortaq ailə təqvimi (dializ seansı, görüş, analiz...). Yalnız icazəli üzvlərə görünür. */
+export type CalKind = 'dializ' | 'görüş' | 'analiz' | 'dərman' | 'digər'
+export interface CalEvent {
+  id: string
+  memberId: string
+  date: string // YYYY-MM-DD
+  time?: string // HH:MM
+  title: string
+  kind: CalKind
+  by: string // əlavə edənin FİN-i
+}
+
+/** #5 B121 — ortaq ailə sənədləri: yalnız qeyd (fayl serverə qoşulandan sonra) */
+export type DocKind = 'analiz' | 'epikriz' | 'resept' | 'sığorta' | 'digər'
+export interface FamilyDoc {
+  id: string
+  memberId: string
+  title: string
+  kind: DocKind
+  date: string
+  note: string
+  by: string
+}
+
+/** #5 B129 — admin plan ayarları. Qiymət yalnız sahibdən gəlir; null = təyin edilməyib (B128). */
+export interface PlanConfig {
+  plan: Plan
+  price: number | null
+  active: boolean
+  maxMembers: number
+  updatedAt: string
 }
