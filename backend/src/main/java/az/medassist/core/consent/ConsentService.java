@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ConsentService {
 
-    public static final Set<String> SCOPES = Set.of("summary", "dialysis", "dialysis-entry", "vitals", "timeline", "alerts", "notes", "medications", "medication-entry");
+    public static final Set<String> SCOPES = Set.of("summary", "dialysis", "dialysis-entry", "vitals", "timeline", "alerts", "notes", "medications", "medication-entry", "family-history", "genetics", "labs", "lab-entry");
     static final Duration MAX_DURATION = Duration.ofDays(366);
 
     public record Grant(UUID granteeId, List<String> scopes, String purpose, OffsetDateTime expiresAt) {}
@@ -68,6 +68,10 @@ public class ConsentService {
         }
         String granteeRole = jdbc.sql("select role from app_user where id = ?").param(g.granteeId())
             .query(String.class).optional().orElseThrow(NotFoundException::new);
+        // #11 B174: genetic records are restricted — never shared for family monitoring, only for care
+        if (g.scopes().contains("genetics") && !"care".equals(g.purpose())) {
+            throw new ForbiddenException("Genetic records can only be shared with clinicians for care");
+        }
         switch (g.purpose()) {
             case "family-monitoring" -> {
                 if (!shareFamily(user.id(), g.granteeId())) {
@@ -75,8 +79,12 @@ public class ConsentService {
                 }
             }
             case "care" -> {
-                if (!Set.of("doctor", "psychologist").contains(granteeRole)) {
+                if (!Set.of("doctor", "psychologist", "lab").contains(granteeRole)) {
                     throw new ForbiddenException("Care consent is only for clinicians");
+                }
+                // #11: a laboratory may only push results; it never reads the record
+                if ("lab".equals(granteeRole) && !g.scopes().stream().allMatch("lab-entry"::equals)) {
+                    throw new ForbiddenException("A laboratory can only be given lab-entry");
                 }
             }
             // Research consent has its own flow and ethics review (#21).

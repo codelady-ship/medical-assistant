@@ -545,6 +545,78 @@ paths:
       responses:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/family-history:
+    get:
+      tags: [cpip]
+      x-status: implemented
+      x-issue: 11
+      x-feature-flag: cpip
+      summary: Pedigree grouped by generation (≥3 generations), with caveat. Structured data only — no risk score.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [cpip]
+      x-status: implemented
+      x-issue: 11
+      x-feature-flag: cpip
+      summary: Add a relative (degree must match the relationship; clinician entries are confirmed)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/genetic-results:
+    get:
+      tags: [cpip]
+      x-status: implemented
+      x-issue: 11
+      x-feature-flag: cpip
+      summary: RESTRICTED: patient, treating clinician or clinician with "genetics" care consent; never family. ?origin=germline|somatic. VUS never shown as pathogenic.
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: origin, in: query, schema: { type: string, enum: [germline, somatic] } } ]
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [cpip]
+      x-status: implemented
+      x-issue: 11
+      x-feature-flag: cpip
+      summary: Treating clinician records a result; a classification needs its interpretation source
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/lab-results:
+    get:
+      tags: [cpip]
+      x-status: implemented
+      x-issue: 11
+      x-feature-flag: cpip
+      summary: Lab values over time with the lab's reference range (rangeFlag), provenance and amendments. ?code=
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: code, in: query, schema: { type: string } } ]
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [cpip]
+      x-status: implemented
+      x-issue: 11
+      x-feature-flag: cpip
+      summary: lab-push (laboratory with lab-entry consent, SOURCE_VERIFIED), pdf-confirmed (userConfirmed required), manual (clinician). Units validated; values immutable — corrections are amended rows.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/family:
     get:
       tags: [family]

@@ -53,7 +53,8 @@ public class AccessPolicy {
     public Optional<Basis> canWriteFor(CurrentUser user, UUID patientId, String writeScope) {
         Optional<Basis> direct = canWrite(user, patientId);
         if (direct.isPresent()) return direct;
-        if ((user.is("caregiver") || user.is("patient")) && hasActiveConsent(user, patientId, writeScope)) {
+        if ((user.is("caregiver") || user.is("patient") || (user.is("lab") && "lab-entry".equals(writeScope)))
+            && hasActiveConsent(user, patientId, writeScope)) {
             return Optional.of(Basis.CONSENT);
         }
         return Optional.empty();
