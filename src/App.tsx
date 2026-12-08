@@ -29,6 +29,9 @@ import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
 import { activeLimits } from './alerts/limits'
 import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
 import { addToMyPatients } from './doctor/doctor'
+import { AdminSpecialists } from './directory/AdminSpecialists'
+import { afterOwnEdit, bookable } from './directory/directory'
+import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
@@ -199,6 +202,17 @@ export default function App() {
         {user?.role === 'admin' && screen.name === 'home' && (
           <AdminPlans config={db.planConfig} today={today()} onSave={(planConfig) => update({ ...db, planConfig })} />
         )}
+        {user?.role === 'admin' && screen.name === 'home' && (
+          <AdminSpecialists pros={db.pros} log={db.credLog} adminFin={user.fin} k={db.research.k}
+            onChange={(pros, credLog) => update({ ...db, pros, credLog })} onK={(k) => update({ ...db, research: { ...db.research, k } })} />
+        )}
+        {user?.role === 'researcher' && screen.name === 'home' && (
+          <ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} />
+        )}
+        {user?.role === 'family' && screen.name === 'home' && (
+          <ResearchConsent members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)} optedIn={db.research.optedIn}
+            onChange={(optedIn) => update({ ...db, research: { ...db.research, optedIn } })} />
+        )}
 
         {user?.role === 'family' && screen.name === 'addMember' && (
           <AddMember onCancel={() => setScreen({ name: 'home' })} onSave={(m) => {
@@ -232,7 +246,7 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'pros' && (
-          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
             onBack={() => setScreen({ name: 'home' })}
             onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
         )}
@@ -244,7 +258,7 @@ export default function App() {
 
         {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
           <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
-            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), p] })} />
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
         )}
 
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (

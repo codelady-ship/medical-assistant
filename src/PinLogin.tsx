@@ -4,10 +4,10 @@ import { isValidFin, normFin } from './store'
 import { useI18n } from './i18n/I18n'
 import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, type CloudKeys } from './cloud'
 
-export type Role = 'family' | 'doctor' | 'psychologist' | 'admin'
+export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher'
 const ROLES: { r: Role; t: string; i: string }[] = [
   { r: 'family', t: 'Ailə / pasiyent', i: '👨‍👩‍👧' }, { r: 'doctor', t: 'Həkim', i: '🩺' }, { r: 'psychologist', t: 'Psixoloq', i: '🧠' },
-  { r: 'admin', t: 'Admin (demo)', i: '⚙️' },
+  { r: 'admin', t: 'Admin (demo)', i: '⚙️' }, { r: 'researcher', t: 'Tədqiqatçı (demo)', i: '📊' },
 ]
 const KEY = 'medasist.pins'
 const LEN = 4
