@@ -5,7 +5,7 @@ export async function enterPin(page: Page, pin: string) {
 }
 
 /** Prototype login (to be replaced by server auth in #2). FIN values are synthetic. */
-export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' = 'Ailə / pasiyent') {
+export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' | 'Tədqiqatçı (demo)' = 'Ailə / pasiyent') {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.evaluate(() => localStorage.clear())
@@ -19,7 +19,7 @@ export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 
 }
 
 /** Switch user in the same browser, keeping this browser's local data (logout → login as another FIN). */
-export async function switchUser(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)') {
+export async function switchUser(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' | 'Tədqiqatçı (demo)') {
   await page.getByRole('button', { name: 'Çıxış' }).click()
   await page.getByRole('tab', { name: role }).click()
   await page.locator('#fin').fill(fin)

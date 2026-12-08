@@ -42,6 +42,8 @@ medassist:
       clinical-alerts: false
       notifications: false
       cpip: false
+      directory: false
+      research: false
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
@@ -49,6 +51,9 @@ medassist:
   notifications:
     scheduler-enabled: false
     escalate-after-minutes: 15
+  research:
+    # #21 small-cell suppression threshold k, set by the data-protection officer. Unset (0) = nothing is released.
+    k-min: ${MEDASSIST_RESEARCH_K_MIN:0}
   alerts:
     # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
     demo-rules-enabled: false

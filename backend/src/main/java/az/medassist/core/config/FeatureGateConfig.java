@@ -27,7 +27,10 @@ public class FeatureGateConfig implements WebMvcConfigurer {
         "notifications", new String[] {"/api/v1/notifications", "/api/v1/notifications/**",
             "/api/v1/patients/*/medication-schedules", "/api/v1/patients/*/medication-doses", "/api/v1/patients/*/medication-doses/**",
             "/api/v1/patients/*/adherence"},
-        "cpip", new String[] {"/api/v1/patients/*/family-history", "/api/v1/patients/*/genetic-results", "/api/v1/patients/*/lab-results"});
+        "cpip", new String[] {"/api/v1/patients/*/family-history", "/api/v1/patients/*/genetic-results", "/api/v1/patients/*/lab-results"},
+        "directory", new String[] {"/api/v1/specialists", "/api/v1/specialists/**", "/api/v1/admin/specialists/**",
+            "/api/v1/bookings", "/api/v1/bookings/**"},
+        "research", new String[] {"/api/v1/research/**", "/api/v1/admin/research/**"});
 
     private final FeatureGate gate;
 

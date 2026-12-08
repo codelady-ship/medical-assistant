@@ -804,6 +804,172 @@ paths:
       summary: Who accessed my data (patient) or system audit (auditor role; no record contents)
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } } } } }
+  /api/v1/specialists:
+    get:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Search VERIFIED specialists only. Filters: specialty, city, language, online, maxPriceMinor, minExperience, clinicId, availableFrom. Ordering never depends on payment."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/specialists/me:
+    put:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Doctor/psychologist submits or edits own profile; any change returns it to under-review."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/specialists/me/slots:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Add future availability slots (online or in-person)."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/specialists/review-queue:
+    get:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Admin - profiles awaiting credential review."
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/specialists/{id}/status:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Admin - set credential status verified/suspended/under-review with a reason; append-only credential_event log."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Patient/caregiver books a slot of a verified specialist (?slotId=). Free first session confirms immediately; otherwise pending-payment."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/pay-sandbox:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "SANDBOX payment hold - no card data, no money moves; confirms the booking and notifies both parties."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/cancel:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Cancel own booking; a held sandbox payment is released."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/review:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 17
+      x-feature-flag: directory
+      summary: "Rating 1-5 only after an attended (ended, confirmed) appointment, once."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/research/studies:
+    post:
+      tags: [research]
+      x-status: implemented
+      x-issue: 21
+      x-feature-flag: research
+      summary: "Researcher creates a study draft with an ethics committee reference."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/research/studies/{id}/approve:
+    post:
+      tags: [research]
+      x-status: implemented
+      x-issue: 21
+      x-feature-flag: research
+      summary: "Admin records ethics approval (never the study creator)."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/research/studies/{id}/participation:
+    post:
+      tags: [research]
+      x-status: implemented
+      x-issue: 21
+      x-feature-flag: research
+      summary: "Patient opts in to an approved study."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [research]
+      x-status: implemented
+      x-issue: 21
+      x-feature-flag: research
+      summary: "Patient withdraws; excluded from every later aggregate."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/research/studies/{id}/aggregate:
+    get:
+      tags: [research]
+      x-status: implemented
+      x-issue: 21
+      x-feature-flag: research
+      summary: "Aggregate counts only (?dimension=sex|age-band|dialysis). Cells below k suppressed with complementary suppression; 409 if k is not configured. Never returns a record."
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

@@ -143,6 +143,7 @@ export interface Pro {
   specialty: string // məs. LOR (qulaq-burun-boğaz), ailə psixoloqu
   license: string // lisenziya / diplom nömrəsi
   verified: boolean // lisenziya yoxlanılıb (hazırda demo: əl ilə)
+  suspended?: boolean // #17 A248: admin dayandırıb — kataloqda görünmür
   hospital: string
   sector: 'dövlət' | 'özəl' // xəstəxana növü
   address: string
@@ -262,6 +263,12 @@ export interface FamilyDoc {
 }
 
 /** #5 B129 — admin plan ayarları. Qiymət yalnız sahibdən gəlir; null = təyin edilməyib (B128). */
+/** #17 B253: append-only credential decision log */
+export interface CredEvent { id: string; proId: string; from: string; to: string; reason: string; by: string; at: string }
+
+/** #21: research opt-ins (member ids) and the configured small-cell threshold k (null = nothing released) */
+export interface ResearchConfig { optedIn: string[]; k: number | null }
+
 export interface PlanConfig {
   plan: Plan
   price: number | null

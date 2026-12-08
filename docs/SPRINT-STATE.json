@@ -40,7 +40,7 @@
         24
       ],
       "branch": "sprint/d04-implementation",
-      "pr": null
+      "pr": 36
     },
     "5": {
       "date": "2026-12-08",
@@ -51,7 +51,7 @@
         21
       ],
       "branch": "sprint/d05-implementation",
-      "pr": null
+      "pr": 37
     },
     "6": {
       "date": "2026-12-09",
@@ -76,9 +76,9 @@
       "pr": null
     }
   },
-  "lastSession": "2026-12-08T16:40:00+04:00",
-  "currentDay": 4,
-  "currentIssue": 8,
+  "lastSession": "2026-12-08T17:30:00+04:00",
+  "currentDay": 5,
+  "currentIssue": 21,
   "completedIssues": [
     1,
     2,
@@ -86,16 +86,21 @@
     4,
     5,
     6,
-    7
+    7,
+    8,
+    9,
+    24
   ],
-  "openPRs": [],
+  "openPRs": [
+    37
+  ],
   "blockers": [
     "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
     "image(3).webp (hero ssenari 2) tapılmayıb",
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
-    "Gecikmə: təqvim Gün 5 (8 dek), iş Gün 4-də (1 gün geri); sprint 10 dekda bitir"
+    "Gecikmə: təqvim Gün 5 (8 dek), iş Gün 5-in sonunda; Gün 6 və 7 9–10 dekabrda"
   ],
-  "nextAction": "1) #8 PR/merge. 2) #9 doctor dashboard + server FIN lookup. 3) #24 Expo shell. 4) Gün 5: #10, #11, #17, #21.",
+  "nextAction": "1) PR #37 CI yaşıl → merge (Closes #10 #11 #17 #21) → Vercel + prod-smoke. 2) Gün 6: #12, #13, #18, #22. 3) Gün 7: #14, #15, #19, #23.",
   "evidence": [
     {
       "issue": 1,
@@ -145,6 +150,30 @@
       "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/48057596550",
       "result": "CI: frontend ✓ (lint 0 errors, vitest 88/88), backend ✓, e2e ✓ desktop+mobile+axe; Vercel prod ✓; prod-smoke ✓",
       "date": "2026-12-08"
+    },
+    {
+      "pr": 36,
+      "issues": [
+        8,
+        9,
+        24
+      ],
+      "merge": "8d4af22",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/48061666172",
+      "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/48063367932",
+      "result": "CI: frontend ✓, backend ✓, e2e ✓ desktop+mobile+axe, mobile ✓ (tsc, expo-doctor); Vercel prod ✓; prod-smoke ✓",
+      "date": "2026-12-08"
+    },
+    {
+      "pr": 37,
+      "issues": [
+        10,
+        11,
+        17,
+        21
+      ],
+      "result": "local: backend 96/96 (NotificationTest 6, CpipTest 5, DirectoryTest 5, ResearchTest 4, OpenApiContract ✓); vitest directory+research 7/7; tsc ok. CI result in PR",
+      "date": "2026-12-08"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -156,7 +185,13 @@
     "5": "done: backend PR #33 + UI PR #35 (family hub B117–B121, admin plans B129, P007); closed. Live API wiring waits for #2 auth + deployed backend",
     "6": "done: merged PR #34 (73facbd), CI green, prod-smoke green; 12 integration tests",
     "7": "done: merged PR #35 (e0683e7), CI + prod-smoke green; closed",
-    "8": "in progress on sprint/d04-implementation: V4 alert_rule/clinical_alert, deterministic AlertEngine, four-eyes approval, versioning, emergency-symptom routing, acknowledgement, medication-check (allergy/adverse/duplicate; interactions NOT CHECKED — no drug DB); prototype ThresholdEditor + DoctorAlerts. backend 68/68, vitest 93/93"
+    "8": "done: merged PR #36 (8d4af22), CI + prod-smoke green; closed. Clinical sign-off of emergency-symptom list pending",
+    "9": "done: merged PR #36; server FIN lookup (HMAC, rate-limited, audited), my patients, author-only notes; closed",
+    "24": "done: merged PR #36; Expo SDK 58 shell, secure store, https-only client; not run on a device/emulator yet",
+    "10": "implemented on PR #37: notification engine, escalation, sandbox SMS/push (generic ≤160), medication reminders/adherence (self-report ≠ proof); booking confirmations to both parties (A139)",
+    "11": "implemented on PR #37: pedigree with caveat, restricted genetics (VUS never pathogenic, care-only), immutable lab results with provenance",
+    "17": "implemented on PR #37: V7 directory, credential status under-review/verified/suspended with append-only log, verified-only listing+booking, sandbox payment, first-session pricing set by specialist (never invented), reviews only after attended appointment; prototype admin verified-doctors + clinics pages",
+    "21": "implemented on PR #37: V8 research studies with ethics approval (not by creator), patient opt-in/withdrawal, aggregate-only with configurable k (unset = nothing released) and complementary suppression; negative test: researcher gets 403/404 on every patient endpoint; prototype researcher panel"
   },
   "ownerDecisions": [
     {
@@ -208,6 +243,10 @@
     {
       "pr": 35,
       "merge": "e0683e7"
+    },
+    {
+      "pr": 36,
+      "merge": "8d4af22"
     }
   ],
   "closedPlaceholderPRs": [
