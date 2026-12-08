@@ -39,6 +39,15 @@ test('family hub and admin plans (#5)', async ({ page }) => {
   await audit(page, 'admin plans')
 })
 
+test('admin specialists/clinics (#17) and researcher panel (#21)', async ({ page }) => {
+  await login(page, 'SYNADM1', 'Admin (demo)')
+  await expect(page.getByRole('heading', { name: 'Mütəxəssislərin yoxlanışı' })).toBeVisible()
+  await audit(page, 'admin specialists')
+  await login(page, 'SYNRES1', 'Tədqiqatçı (demo)')
+  await expect(page.getByRole('heading', { name: 'Tədqiqat paneli (aqreqat)' })).toBeVisible()
+  await audit(page, 'researcher panel')
+})
+
 test('doctor thresholds and alerts (#8)', async ({ page }) => {
   await login(page, 'SYNA11D', 'Həkim')
   await page.locator('#pf').fill('5ABC123')

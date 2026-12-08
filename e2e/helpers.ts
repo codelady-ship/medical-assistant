@@ -19,13 +19,14 @@ export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 
 }
 
 /** Switch user in the same browser, keeping this browser's local data (logout → login as another FIN). */
-export async function switchUser(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' | 'Tədqiqatçı (demo)') {
+/** `known`: this FIN already has a PIN in this browser, so it is entered once (no confirmation step). */
+export async function switchUser(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' | 'Tədqiqatçı (demo)', known = false) {
   await page.getByRole('button', { name: 'Çıxış' }).click()
   await page.getByRole('tab', { name: role }).click()
   await page.locator('#fin').fill(fin)
   await page.getByRole('button', { name: 'Davam et' }).click()
   await enterPin(page, '2580')
-  await enterPin(page, '2580')
+  if (!known) await enterPin(page, '2580')
   await expect(page.getByRole('button', { name: 'Çıxış' })).toBeVisible({ timeout: 15_000 })
 }
 

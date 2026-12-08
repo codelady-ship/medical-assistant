@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { collectErrors, login, switchUser } from './helpers'
 
+// several user switches per test (each derives keys from the PIN)
+test.setTimeout(120_000)
+
 // #17 — only verified specialists are listed; the admin verifies with a reason and the decision is logged.
 // #21 — the researcher sees aggregate counts only, suppressed below the admin-configured k. Synthetic FINs only.
 
@@ -22,15 +25,15 @@ test('unverified specialist is hidden until the admin verifies; suspended disapp
   await expect(page.getByRole('list', { name: 'Qərar jurnalı' })).toContainText('yoxlamada → təsdiqli — Reyestrdə yoxlanıldı (demo)')
   await expect(page.getByRole('table', { name: 'Klinikalar' })).toContainText('Demo Dializ Mərkəzi')
 
-  await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
+  await switchUser(page, '7XYZ789', 'Ailə / pasiyent', true)
   await page.getByRole('button', { name: /mütəxəssis|Həkim tap/i }).first().click()
   await expect(page.getByText('Dr. Rauf Quliyev (demo)').first()).toBeVisible()
 
-  await switchUser(page, 'SYNADM1', 'Admin (demo)')
+  await switchUser(page, 'SYNADM1', 'Admin (demo)', true)
   await row.getByLabel('Səbəb: Dr. Rauf Quliyev (demo)').fill('Lisenziya dayandırılıb (demo)')
   await row.getByRole('button', { name: 'Dayandır' }).click()
   await expect(row).toContainText('dayandırılıb')
-  await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
+  await switchUser(page, '7XYZ789', 'Ailə / pasiyent', true)
   await page.getByRole('button', { name: /mütəxəssis|Həkim tap/i }).first().click()
   await expect(page.getByText('Dr. Rauf Quliyev (demo)')).toHaveCount(0)
   expect(errors).toEqual([])
@@ -49,7 +52,7 @@ test('researcher: nothing without k; small groups suppressed; no names', async (
   await page.getByLabel('k həddi').fill('3')
   await page.getByRole('button', { name: 'k-nı saxla' }).click()
 
-  await switchUser(page, 'SYNRES1', 'Tədqiqatçı (demo)')
+  await switchUser(page, 'SYNRES1', 'Tədqiqatçı (demo)', true)
   const table = page.getByRole('table', { name: 'Aqreqat' })
   await expect(table).toContainText('<3 (gizlədilib)')
   await expect(page.getByText('Cəmi: gizlədilib')).toBeVisible()
