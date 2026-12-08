@@ -22,8 +22,11 @@ import { PinLogin, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
 import { keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
+import { FamilyHub } from './family/FamilyHub'
+import { AdminPlans } from './family/AdminPlans'
+import { planPrice } from './family/family'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -178,7 +181,18 @@ export default function App() {
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
             readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
-            onPlans={() => setScreen({ name: 'plans' })} />
+            onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'hub' && (
+          <FamilyHub fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
+            onBack={() => setScreen({ name: 'home' })} onOpen={(id) => setScreen({ name: 'member', id })}
+            onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
+            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} />
+        )}
+
+        {user?.role === 'admin' && screen.name === 'home' && (
+          <AdminPlans config={db.planConfig} today={today()} onSave={(planConfig) => update({ ...db, planConfig })} />
         )}
 
         {user?.role === 'family' && screen.name === 'addMember' && (
@@ -240,7 +254,7 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'plans' && (
-          <Plans sub={activeSub(db, user.fin)} onBack={() => setScreen({ name: 'home' })} onChoose={(plan) => {
+          <Plans sub={activeSub(db, user.fin)} price={(p) => planPrice(db.planConfig, p)} onBack={() => setScreen({ name: 'home' })} onChoose={(plan) => {
             const cur = activeSub(db, user.fin)
             const start = cur ? cur.end : today()
             const sub: Subscription = { ownerFin: user.fin, plan, start: cur ? cur.start : start, end: addPlan(start, plan) }
@@ -289,9 +303,9 @@ function StatusBadge({ readings }: { readings: DialysisReading[] }) {
   return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
 }
 
-function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch }: {
+function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch, onHub }: {
   members: Member[]; readings: DialysisReading[]; onOpen: (id: string) => void; onAdd: () => void
-  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void
+  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void; onHub: () => void
 }) {
   const problems = members
     .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id)) }))
@@ -309,6 +323,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
         <span>{sub ? `Abunə: ${sub.plan === 'monthly' ? 'aylıq' : 'illik'}, ${sub.end} tarixinədək` : 'Abunə yoxdur'}</span>
         <button onClick={onPlans}>{sub ? 'Abunəni idarə et' : 'Abunə ol (aylıq / illik)'}</button>
       </div>
+      <button className="big hubbtn" onClick={onHub}>Ailə paneli: xəbərdarlıqlar, təqvim, sənədlər</button>
       <h2>Ailə üzvləri</h2>
       {members.length === 0 && <p>Hələ heç kim əlavə edilməyib.</p>}
       <div className="list">

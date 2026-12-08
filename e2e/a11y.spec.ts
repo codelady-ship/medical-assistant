@@ -31,6 +31,14 @@ test('family home and member page', async ({ page }) => {
   await audit(page, 'add member')
 })
 
+test('family hub and admin plans (#5)', async ({ page }) => {
+  await login(page, '7XYZ789')
+  await page.getByRole('button', { name: /Ailə paneli/ }).click()
+  await audit(page, 'family hub')
+  await login(page, 'SYNADM1', 'Admin (demo)')
+  await audit(page, 'admin plans')
+})
+
 test('menu screens', async ({ page, isMobile }) => {
   await login(page, 'SYNA11Y')
   const nav = page.getByRole('navigation', { name: 'Menyu' })
