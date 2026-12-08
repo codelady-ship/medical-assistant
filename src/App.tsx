@@ -27,6 +27,8 @@ import { AdminPlans } from './family/AdminPlans'
 import { planPrice } from './family/family'
 import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
 import { activeLimits } from './alerts/limits'
+import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
+import { addToMyPatients } from './doctor/doctor'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
@@ -266,7 +268,14 @@ export default function App() {
         )}
 
         {user?.role === 'doctor' && screen.name === 'home' && (
-          <DoctorSearch members={db.members} onOpen={(id) => setScreen({ name: 'member', id })} />
+          <DoctorSearch members={db.members} onOpen={(id) => {
+            update({ ...db, myPatients: addToMyPatients(db.myPatients, user.fin, id) })
+            setScreen({ name: 'member', id })
+          }} />
+        )}
+        {user?.role === 'doctor' && screen.name === 'home' && (
+          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={db.readings} notices={db.notices}
+            fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} />
         )}
 
         {user && screen.name === 'member' && (() => {
@@ -280,6 +289,7 @@ export default function App() {
                     onAck={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })} />
                   <ThresholdEditor key={m.id} member={m} sets={db.limitSets} me={user.fin} today={today()}
                     onChange={(limitSets) => update({ ...db, limitSets })} />
+                  <ClinicalNotes memberId={m.id} notes={db.clinicalNotes} me={user.fin} onChange={(clinicalNotes) => update({ ...db, clinicalNotes })} />
                 </>
               ) : null}
               limits={activeLimits(db.limitSets, m.id)}
@@ -403,7 +413,7 @@ function DoctorSearch({ members, onOpen }: { members: Member[]; onOpen: (id: str
         onKeyDown={(e) => e.key === 'Enter' && search()} />
       {msg && <p className="error" role="alert">{msg}</p>}
       <button className="primary big" onClick={search}>Göstər</button>
-      <p className="hint">Növbəti mərhələdə: həkim yalnız pasiyentin icazəsi ilə görəcək.</p>
+      <p className="hint">Demo: serverdə axtarış yalnız müalicə əlaqəsi və ya pasiyentin razılığı ilə, məqsəd göstərilərək və audit ilə işləyir.</p>
     </section>
   )
 }
