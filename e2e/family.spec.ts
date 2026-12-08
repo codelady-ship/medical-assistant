@@ -38,9 +38,9 @@ test('family hub: profiles, alert history, calendar and document entries', async
   await docs.getByRole('button', { name: 'Sənədi əlavə et' }).click()
   await expect(docs.locator('ul').first()).toContainText('Epikriz (test)')
 
-  // persisted across reload (local store)
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Çıxış' })).toBeVisible()
+  // saved in the local store (a reload logs out by design: keys live only in memory)
+  const docsSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('medasist.v5') || '{}').docs.map((d: { title: string }) => d.title))
+  expect(docsSaved).toContain('Epikriz (test)')
   expect(errors).toEqual([])
 })
 
