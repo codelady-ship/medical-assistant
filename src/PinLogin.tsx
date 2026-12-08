@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { isValidFin, normFin } from './store'
+import { useI18n } from './i18n/I18n'
 import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, type CloudKeys } from './cloud'
 
-export type Role = 'family' | 'doctor' | 'psychologist'
+export type Role = 'family' | 'doctor' | 'psychologist' | 'admin'
 const ROLES: { r: Role; t: string; i: string }[] = [
   { r: 'family', t: 'Ailə / pasiyent', i: '👨‍👩‍👧' }, { r: 'doctor', t: 'Həkim', i: '🩺' }, { r: 'psychologist', t: 'Psixoloq', i: '🧠' },
+  { r: 'admin', t: 'Admin (demo)', i: '⚙️' },
 ]
 const KEY = 'medasist.pins'
 const LEN = 4
@@ -27,6 +29,7 @@ type Login = (fin: string, role: Role, keys: CloudKeys, restored?: unknown) => v
 
 /** Bank tətbiqi kimi giriş: rol → FİN → PIN. Yenidən yükləyəndə köhnə PIN ilə serverdən bərpa. Kompüterdə "Web versiya" (QR). */
 export function PinLogin({ onLogin }: { onLogin: Login }) {
+  const { t } = useI18n()
   const [tab, setTab] = useState<'phone' | 'web'>('phone')
   const [role, setRole] = useState<Role>('family')
   const [fin, setFin] = useState('')
@@ -85,21 +88,21 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
 
   return (
     <section className="card narrow bank">
-      <div className="segment" role="tablist" aria-label="Harada">
-        <button role="tab" aria-selected={tab === 'phone'} className={tab === 'phone' ? 'on' : ''} onClick={() => setTab('phone')}>📱 Daxil ol</button>
-        <button role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>💻 Web versiya</button>
+      <div className="segment" role="tablist" aria-label={t('login.where')}>
+        <button role="tab" aria-selected={tab === 'phone'} className={tab === 'phone' ? 'on' : ''} onClick={() => setTab('phone')}>{t('login.phone')}</button>
+        <button role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>{t('login.web')}</button>
       </div>
       {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'fin' ? (
         <>
-          <h2>Daxil olun</h2>
-          <div className="segment roles" role="tablist" aria-label="Kim kimi">
-            {ROLES.map((x) => <button key={x.r} role="tab" aria-selected={role === x.r} className={role === x.r ? 'on' : ''} onClick={() => setRole(x.r)}><span aria-hidden>{x.i}</span> {x.t}</button>)}
+          <h2>{t('login.title')}</h2>
+          <div className="segment roles" role="tablist" aria-label={t('login.who')}>
+            {ROLES.map((x) => <button key={x.r} role="tab" aria-selected={role === x.r} className={role === x.r ? 'on' : ''} onClick={() => setRole(x.r)}><span aria-hidden>{x.i}</span> {t(`login.role.${x.r}`)}</button>)}
           </div>
-          <label htmlFor="fin">FİN kodunuz</label>
+          <label htmlFor="fin">{t('login.fin')}</label>
           <input id="fin" className="finbox" value={fin} maxLength={7} autoComplete="off" autoCapitalize="characters"
             onChange={(e) => { setFin(e.target.value.toUpperCase()); setErr('') }} onKeyDown={(e) => e.key === 'Enter' && next()} placeholder="7XYZ789" />
           {err && <p className="error" role="alert">{err}</p>}
-          <button className="primary big" onClick={next}>Davam et</button>
+          <button className="primary big" onClick={next}>{t('login.continue')}</button>
           <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
         </>
       ) : (

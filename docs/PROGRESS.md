@@ -6,3 +6,30 @@
 - PR #20: stage2-support → main (mövcud prototip + hero video). Bu branch-a merge edildi.
 - Hero: GIF → hero.mp4, scroll sürətinə bağlı (cc97fe8, d4463c3). Build keçdi; brauzerdə yoxlanmayıb.
 - Bitmiş günlər: 0/7 · Qəbul edilmiş issue: 0/18.
+- Sənəd xəritəsi: 631 tələb → docs/FEATURES.md; yeni issue-lar #21–#24; hər gün üçün draft PR (#16, #25–#30).
+- Günsonu hesabatı: docs/reports/2026-12-04.md. Gün 1-in kod hissəsi (#1, #2) növbəti sessiyaya keçir.
+
+## 2026-12-06 — Gün 1 davamı (#1)
+- #1 tətbiq edildi (75e03b2): ADR-0001…0005, OpenAPI v1 sözləşməsi, STRIDE təhlükə modeli, Spring Boot 3.5.16 / Java 21 skeleti (deny-by-default, feature flag-lar, sintetik rejim qoruyucusu), sintetik fikstürlər + CI qoruyucusu, GitHub Actions CI.
+- CI: run 47633607310 — frontend ✓, backend ✓ (11/11 test). Müstəqil review yoxdur → #1 açıq qalır.
+- d01.md: 17/98 tələb işarələndi. Növbəti: #2.
+
+## 2026-12-06 — Gün 2 (#3), sahibin tapşırığı ilə
+- Sahib Gün 2-yə keçməyi tapşırdı; #2 Gün 1-də açıq qalır.
+- #3 (c4d8878): Flyway sxemi (provenans, versiya, tarixçə, append-only audit, psixologiya/genetika ayrıca sxemlərdə), sintetik seed, obyekt səviyyəli giriş (özü / müalicə əlaqəsi / scope + müddət + ləğv yoxlanan razılıq; admin-ə qeyd girişi yoxdur), timeline, müşahidə yazma (provenansı server təyin edir), məlumat lüğəti.
+- Testlər: embedded PostgreSQL 18 üzərində 28/28. d02.md: 28/107 tələb.
+
+## 2026-12-07 — Gün 3 (#5), təqvim: Gün 4
+- #5 backend: razılıq API (yalnız pasiyent verir; ailə-monitorinqi yalnız ailə üzvünə; scope + ≤1 il; pasiyent və ya alan ləğv edir), ailə qrupu, birdəfəlik dəvət (yalnız SHA-256 saxlanır), ailə paneli API, planlar (qiymət sahib təyin edənə qədər null), sınaq → sandbox yeniləmə → ləğv → bərpa, ödəniş tarixçəsi (append-only, provider=sandbox), admin plan API.
+- Qayda B127 testlə: abunə və ailə üzvlüyü heç vaxt qeydə giriş vermir; ailədən çıxanda razılıqlar hər iki istiqamətdə ləğv olunur.
+- Testlər: backend 45/45 (FamilySubscriptionTest 15). d03.md: #5 üçün 9/15.
+
+## 2026-12-07 — Gün 3 (#6)
+- Dializ seansı API: yaratmaq, siyahı (tarix filtri), redaktə (versiya kilidi + tarixçə), tarixçə, mock cihaz importu (DEVICE, `mock:` etiketi). Baxıcı yalnız `dialysis-entry` razılığı ilə daxil edir. Çəki fərqi heç vaxt maye çəkilməsi kimi göstərilmir. Cihaz idarəsi endpoint-i yoxdur.
+- Gündəlik ölçmələr: `GET /observations` (kod/tarix filtri, `vitals` scope); qlükoza və ağrı üçün yoxlama aralıqları.
+- Funksiya flag-ları artıq sorğu gövdəsi oxunmazdan əvvəl 404 qaytarır.
+- Testlər: backend 58/58 (DialysisTest 12). d03.md: #6 üçün 18/18.
+
+## 2026-12-07 — Gün 3 (#7)
+- Dializ UI: trend qrafiki (SVG, boş günlər "məlumat yoxdur", yoxlanmış/yoxlanmamış nöqtələr, cədvəl variantı), göstərici seçimi, son seansın əvvəlki və ortalama ilə müqayisəsi (rəqəmlə, qiymətləndirmə yoxdur), mesajla daxiletmə (qayda əsaslı, AI deyil; önizləmə → təsdiq), ölçülmüş maye isteğe bağlı, çəki fərqi ayrıca göstərilir, server ilə eyni validasiya, həkim görünüşü, mobil.
+- Core API klienti yazılıb və test olunub, amma canlı demo hələ brauzer yaddaşı ilə işləyir (#2 girişi və backend deploy lazımdır).

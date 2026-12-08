@@ -1,5 +1,6 @@
-import type { Appointment, CarePlan, DialysisReading, FamilyReport, MedEvent, Member, Notice, Pro, Review, Session, Plan, PsychCheck, Subscription } from './types'
+import type { Appointment, CalEvent, CarePlan, DialysisReading, FamilyDoc, PlanConfig, FamilyReport, MedEvent, Member, Notice, Pro, Review, Session, Plan, PsychCheck, Subscription } from './types'
 import type { EvidenceDecision } from './EvidenceReview'
+import { defaultPlans, OWNER_PRICES } from './family/family'
 
 /**
  * Hələlik məlumat yalnız bu brauzerdə (localStorage) saxlanır, demo məlumatı SİNTETİKDİR.
@@ -22,6 +23,9 @@ export interface DB {
   carePlans: CarePlan[]
   evidenceDecisions: EvidenceDecision[]
   names: Record<string, string> // FİN → istifadəçinin assistentə verdiyi ad
+  calendar: CalEvent[] // #5 B120
+  docs: FamilyDoc[] // #5 B121
+  planConfig: PlanConfig[] // #5 B129
 }
 
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
@@ -30,7 +34,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10)
 export const today = () => new Date().toISOString().slice(0, 10)
 
 /** Qiymətlər (AZN) — owner qərarı 2026-11-30 */
-export const PRICES: Record<Plan, number | null> = { monthly: 10, yearly: 100 }
+export const PRICES: Record<Plan, number | null> = OWNER_PRICES
 
 export function addPlan(start: string, plan: Plan): string {
   const d = new Date(start)
@@ -80,15 +84,26 @@ function seed(): DB {
   const readings = rows.map(([date, wb, wa, sb, db, sa, da, p, uf, bad], i) => ({
     id: 'r' + i, memberId: m.id, date, weightBefore: wb, weightAfter: wa, sysBefore: sb, diaBefore: db,
     sysAfter: sa, diaAfter: da, pulse: p, ufLiters: uf, feelsBad: bad, note: '',
+    // demo: first sessions were confirmed by the dialysis team, the latest ones are not reviewed yet
+    ...(i < 3 ? { source: 'CLINIC' as const, verification: 'CLINICIAN_CONFIRMED' as const } : { source: 'PATIENT' as const, verification: 'UNVERIFIED' as const }),
   }))
   const psych: PsychCheck[] = [
     { id: 'p1', memberId: m.id, date: '2026-11-12', answers: [1, 1, 2, 1] },
     { id: 'p2', memberId: m.id, date: '2026-11-28', answers: [2, 2, 1, 1] },
   ]
-  return { members: [m], readings, psych, subs: [], notices: [], history: [
+  return { members: [m], readings, psych, subs: [], notices: [
+    // demo: an earlier danger notice, already read by the account owner (shown in the family hub history)
+    { id: 'n1', memberId: m.id, date: '2026-11-28', level: 'danger', text: 'Dializdən əvvəl təzyiq çox yüksəkdir (demo)', toFins: ['7XYZ789', '5ABC123', '3QZD456'], phones: [], sms: 'qoşulmayıb', readBy: ['7XYZ789'] },
+  ], history: [
     { id: 'h1', memberId: m.id, date: '2025-03', text: 'Mədə xorası, müalicə alıb', organ: 'mədə', by: 'həkim' },
     { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
-  ], sessions: [], pros: DEMO_PROS, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [], evidenceDecisions: [], names: {} }
+  ], sessions: [], pros: DEMO_PROS, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [], evidenceDecisions: [], names: {},
+    calendar: [
+      { id: 'c1', memberId: m.id, date: '2026-12-16', time: '09:00', title: 'Dializ seansı (demo)', kind: 'dializ', by: '7XYZ789' },
+      { id: 'c2', memberId: m.id, date: '2026-12-19', time: '14:30', title: 'Nefroloq görüşü (demo)', kind: 'görüş', by: '3QZD456' },
+    ],
+    docs: [{ id: 'd1', memberId: m.id, title: 'Aylıq analiz nəticəsi (demo)', kind: 'analiz', date: '2026-11-20', note: 'Sintetik nümunə sənəd', by: '7XYZ789' }],
+    planConfig: defaultPlans() }
 }
 
 export function load(rawOverride?: string): DB {
@@ -96,7 +111,7 @@ export function load(rawOverride?: string): DB {
     const raw = rawOverride ?? localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {} }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans() }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()
