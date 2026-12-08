@@ -40,6 +40,10 @@ medassist:
       ai-assistant: false
       family-accounts: false
       clinical-alerts: false
+  fin:
+    # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
+    hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
+    lookups-per-hour: 30
   alerts:
     # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
     demo-rules-enabled: false

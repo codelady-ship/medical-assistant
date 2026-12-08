@@ -360,6 +360,86 @@ paths:
                   notChecked: { type: array, items: { type: string } }
                   disclaimer: { type: string }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/clinician/patient-lookup:
+    post:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Doctor looks a patient up by FIN for a stated purpose. POST so the FIN never appears in a URL. Found only with a treatment relationship or the patient's consent; otherwise the same 404 as an unknown FIN. Keyed-HMAC lookup, masked result, audited without the FIN, rate-limited (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fin, purpose]
+              properties:
+                fin: { type: string, pattern: '^[0-9A-Za-z]{7}$' }
+                purpose: { type: string, enum: [treatment, emergency-care, follow-up] }
+      responses:
+        '200':
+          description: Found (masked)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  patientId: { type: string, format: uuid }
+                  displayName: { type: string }
+                  finMasked: { type: string, example: '5•••••3' }
+                  birthYear: { type: integer, nullable: true }
+                  basis: { type: string, enum: [TREATMENT_RELATIONSHIP, CONSENT] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/clinician/patients:
+    get:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: My patients — open alerts by severity, last dialysis date and a missing-data flag (no session for 4+ days; data quality, not clinical)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/clinical-notes:
+    get:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Clinician notes (doctors with a treatment relationship or "notes" consent)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Treating doctor writes a note
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [encounterType, text], properties: { encounterType: { type: string, enum: [exam, consultation, follow-up, dialysis] }, text: { type: string, maxLength: 4000 }, encounterAt: { type: string, format: date-time } } } } } }
+      responses:
+        '201': { description: Created }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/clinical-notes/{noteId}:
+    put:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Only the author edits (403 otherwise); optimistic version (409); history kept
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: noteId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, text], properties: { version: { type: integer }, text: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: Updated }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/family:
     get:
       tags: [family]

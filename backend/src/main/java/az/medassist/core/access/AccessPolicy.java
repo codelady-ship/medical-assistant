@@ -28,7 +28,9 @@ public class AccessPolicy {
                 if (isOwnRecord(user, patientId)) return Optional.of(Basis.SELF);
                 return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
             case "doctor":
-                return hasCareRelationship(user, patientId) ? Optional.of(Basis.TREATMENT_RELATIONSHIP) : Optional.empty();
+                if (hasCareRelationship(user, patientId)) return Optional.of(Basis.TREATMENT_RELATIONSHIP);
+                // #9: a patient may also consent to a specific clinician (e.g. a consultant) for chosen scopes.
+                return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
             case "caregiver":
                 return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
             default:
