@@ -250,6 +250,196 @@ paths:
         '201': { description: Imported, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DialysisSession' } } } } }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alert-rules:
+    get:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Patient-specific, versioned alert rules (scope "alerts"). No default thresholds exist.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AlertRule' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Treating clinician drafts a rule or a new version (ruleKey). Inactive until a DIFFERENT clinician approves.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metric, comparator, threshold, severity, rationale]
+              properties:
+                ruleKey: { type: string, format: uuid }
+                metric: { type: string, enum: [pre_systolic, post_systolic, pre_diastolic, post_diastolic, pre_pulse, post_pulse, pre_weight_kg, interdialytic_gain_kg] }
+                comparator: { type: string, enum: ['>=', '<='] }
+                threshold: { type: number }
+                severity: { type: string, enum: [low, medium, high, critical] }
+                rationale: { type: string, minLength: 3, maxLength: 1000 }
+                demo: { type: boolean, description: 'Ignored unless medassist.alerts.demo-rules-enabled (off by default)' }
+      responses:
+        '201': { description: Draft created, content: { application/json: { schema: { $ref: '#/components/schemas/AlertRule' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alert-rules/{ruleId}/approve:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Four-eyes approval by another treating clinician; retires the previous active version (403 for the author).
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: Active, content: { application/json: { schema: { $ref: '#/components/schemas/AlertRule' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alert-rules/{ruleId}/retire:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Retire a rule version
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: Retired, content: { application/json: { schema: { $ref: '#/components/schemas/AlertRule' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alerts:
+    get:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Alerts with reason, rule version, severity, status and source record (critical first). Warning only, not a diagnosis.
+      parameters:
+        - { $ref: '#/components/parameters/PatientId' }
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ClinicalAlert' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alerts/{alertId}/acknowledge:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Acknowledge (treating clinician or the patient; family can view with consent but not acknowledge)
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: alertId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { note: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: Acknowledged, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalAlert' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/medication-check:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Prescription-draft check against the patient's recorded allergies, adverse reactions and active medications. Interactions, dose, renal/hepatic and pregnancy checks are listed as notChecked (no official drug database connected).
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [medication], properties: { medication: { type: string, maxLength: 120 } } } } } }
+      responses:
+        '200':
+          description: Findings (warning only; the prescriber decides)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  medication: { type: string }
+                  findings: { type: array, items: { type: object, properties: { check: { type: string }, severity: { type: string }, message: { type: string }, source: { type: string } } } }
+                  notChecked: { type: array, items: { type: string } }
+                  disclaimer: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/clinician/patient-lookup:
+    post:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Doctor looks a patient up by FIN for a stated purpose. POST so the FIN never appears in a URL. Found only with a treatment relationship or the patient's consent; otherwise the same 404 as an unknown FIN. Keyed-HMAC lookup, masked result, audited without the FIN, rate-limited (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fin, purpose]
+              properties:
+                fin: { type: string, pattern: '^[0-9A-Za-z]{7}$' }
+                purpose: { type: string, enum: [treatment, emergency-care, follow-up] }
+      responses:
+        '200':
+          description: Found (masked)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  patientId: { type: string, format: uuid }
+                  displayName: { type: string }
+                  finMasked: { type: string, example: '5•••••3' }
+                  birthYear: { type: integer, nullable: true }
+                  basis: { type: string, enum: [TREATMENT_RELATIONSHIP, CONSENT] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/clinician/patients:
+    get:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: My patients — open alerts by severity, last dialysis date and a missing-data flag (no session for 4+ days; data quality, not clinical)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/clinical-notes:
+    get:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Clinician notes (doctors with a treatment relationship or "notes" consent)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Treating doctor writes a note
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [encounterType, text], properties: { encounterType: { type: string, enum: [exam, consultation, follow-up, dialysis] }, text: { type: string, maxLength: 4000 }, encounterAt: { type: string, format: date-time } } } } } }
+      responses:
+        '201': { description: Created }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/clinical-notes/{noteId}:
+    put:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Only the author edits (403 otherwise); optimistic version (409); history kept
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: noteId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, text], properties: { version: { type: integer }, text: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: Updated }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/family:
     get:
       tags: [family]
@@ -450,6 +640,41 @@ components:
       description: RFC 9457 problem details
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
   schemas:
+    AlertRule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ruleKey: { type: string, format: uuid }
+        version: { type: integer }
+        metric: { type: string }
+        comparator: { type: string }
+        threshold: { type: number }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        rationale: { type: string }
+        demo: { type: boolean }
+        status: { type: string, enum: [draft, active, retired] }
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        approvedBy: { type: string, format: uuid, nullable: true }
+        approvedAt: { type: string, format: date-time, nullable: true }
+    ClinicalAlert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [threshold, emergency-symptom] }
+        ruleId: { type: string, format: uuid, nullable: true }
+        ruleVersion: { type: integer, nullable: true }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        reason: { type: string }
+        observedValue: { type: number, nullable: true }
+        sourceType: { type: string }
+        sourceId: { type: string, format: uuid }
+        status: { type: string, enum: [open, acknowledged] }
+        createdAt: { type: string, format: date-time }
+        acknowledgedBy: { type: string, format: uuid, nullable: true }
+        acknowledgedAt: { type: string, format: date-time, nullable: true }
+        ackNote: { type: string, nullable: true }
+        disclaimer: { type: string }
     Info:
       type: object
       required: [service, apiVersion, dataMode, notice]

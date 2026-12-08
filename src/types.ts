@@ -78,6 +78,7 @@ export interface Alert {
   text: string
   explain?: string // bu səviyyədə qalsa nəyə səbəb ola bilər (həkim təsdiqləməlidir)
   research?: string // Elmi analiz üçün hazır sual
+  source?: string // #8 B143: hədd haradan gəlir — "DEMO hədd" və ya "Həkim həddi v2"
 }
 
 /** PHQ-4 (PHQ-2 + GAD-2) — son 2 həftə; hər sual 0–3. Pulsuz istifadə olunan beynəlxalq skrininq; diaqnoz deyil. */
@@ -267,4 +268,18 @@ export interface PlanConfig {
   active: boolean
   maxMembers: number
   updatedAt: string
+}
+
+/** #8 A095/B155 — pasiyentə xas hədlər: həkim layihə yazır, BAŞQA həkim təsdiqləyir (four-eyes). */
+export interface LimitSet {
+  id: string
+  memberId: string
+  version: number
+  values: { gainWarnKg: number; gainDangerKg: number; sysHigh: number; sysLow: number; pulseHigh: number; pulseLow: number }
+  note: string // səbəb / mənbə
+  draftBy: string // həkim FİN
+  draftAt: string
+  status: 'draft' | 'active' | 'retired'
+  approvedBy?: string
+  approvedAt?: string
 }

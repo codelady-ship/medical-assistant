@@ -39,6 +39,14 @@ test('family hub and admin plans (#5)', async ({ page }) => {
   await audit(page, 'admin plans')
 })
 
+test('doctor thresholds and alerts (#8)', async ({ page }) => {
+  await login(page, 'SYNA11D', 'Həkim')
+  await page.locator('#pf').fill('5ABC123')
+  await page.locator('section', { has: page.getByRole('heading', { name: 'Pasiyenti tap' }) }).getByRole('button', { name: 'Göstər' }).click()
+  await expect(page.getByRole('heading', { name: 'Pasiyentə xas hədlər' })).toBeVisible()
+  await audit(page, 'doctor thresholds')
+})
+
 test('menu screens', async ({ page, isMobile }) => {
   await login(page, 'SYNA11Y')
   const nav = page.getByRole('navigation', { name: 'Menyu' })

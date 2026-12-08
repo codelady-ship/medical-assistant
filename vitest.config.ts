@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts', 'server/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.mjs', 'mobile/src/**/*.test.ts'],
     environment: 'node',
     restoreMocks: true,
     // Tests must never reach external services: blank every AI / KV credential, even if the
