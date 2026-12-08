@@ -575,7 +575,7 @@ paths:
       x-status: implemented
       x-issue: 11
       x-feature-flag: cpip
-      summary: RESTRICTED: patient, treating clinician or clinician with "genetics" care consent; never family. ?origin=germline|somatic. VUS never shown as pathogenic.
+      summary: "RESTRICTED: patient, treating clinician or clinician with \"genetics\" care consent; never family. ?origin=germline|somatic. VUS never shown as pathogenic."
       parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: origin, in: query, schema: { type: string, enum: [germline, somatic] } } ]
       responses:
         '200': { description: OK }
