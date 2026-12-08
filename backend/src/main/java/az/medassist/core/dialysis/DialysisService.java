@@ -3,6 +3,8 @@ package az.medassist.core.dialysis;
 import az.medassist.core.access.AccessPolicy;
 import az.medassist.core.access.AccessPolicy.Basis;
 import az.medassist.core.access.CurrentUser;
+import az.medassist.core.alerts.AlertService;
+import az.medassist.core.config.FeatureFlags;
 import az.medassist.core.audit.AuditLog;
 import az.medassist.core.web.ConflictException;
 import az.medassist.core.web.ForbiddenException;
@@ -54,13 +56,22 @@ public class DialysisService {
     private final AccessPolicy access;
     private final AuditLog audit;
     private final com.fasterxml.jackson.databind.ObjectMapper json;
+    private final AlertService alerts;
+    private final FeatureFlags flags;
 
     public DialysisService(JdbcClient jdbc, AccessPolicy access, AuditLog audit,
-                           com.fasterxml.jackson.databind.ObjectMapper json) {
+                           com.fasterxml.jackson.databind.ObjectMapper json, AlertService alerts, FeatureFlags flags) {
         this.jdbc = jdbc;
         this.access = access;
         this.audit = audit;
         this.json = json;
+        this.alerts = alerts;
+        this.flags = flags;
+    }
+
+    /** #8: every stored or changed session is checked against the patient's approved rules. */
+    private void evaluate(UUID sessionId) {
+        if (flags.isEnabled("clinical-alerts")) alerts.evaluateDialysisSession(sessionId);
     }
 
     @Transactional(readOnly = true)
@@ -83,6 +94,7 @@ public class DialysisService {
         insert(id, patientId, e, clinician ? "CLINIC" : "PATIENT", clinician ? "CLINICIAN_CONFIRMED" : "UNVERIFIED",
             null, user.id());
         audit.record(user, "create", "dialysis_session", id, patientId, true, basis.name());
+        evaluate(id);
         return get(id);
     }
 
@@ -113,6 +125,7 @@ public class DialysisService {
             .update();
         if (n == 0) throw new ConflictException("The session was changed by someone else; reload it");
         audit.record(user, "update", "dialysis_session", sessionId, patientId, true, basis.name());
+        evaluate(sessionId);
         return get(sessionId);
     }
 
@@ -151,6 +164,7 @@ public class DialysisService {
         List<UUID> ids = entries.stream().map(e -> {
             UUID id = UUID.randomUUID();
             insert(id, patientId, e, "DEVICE", "UNVERIFIED", ref, user.id());
+            evaluate(id);
             return id;
         }).toList();
         audit.record(user, "import", "dialysis_session", null, patientId, true, basis.name());

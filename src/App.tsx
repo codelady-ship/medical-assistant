@@ -6,7 +6,7 @@ import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
 import { isReviewed, weightChange } from './dialysis/trends'
-import { checkReading, latestAlerts, worst } from './rules'
+import { checkReading, latestAlerts, worst, type Limits } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
@@ -25,6 +25,8 @@ import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
 import { planPrice } from './family/family'
+import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
+import { activeLimits } from './alerts/limits'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
@@ -83,7 +85,8 @@ export default function App() {
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
     const prev = db.readings.filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
-    const danger = checkReading(r, prev).filter((a) => a.level === 'danger')
+    const { L, source } = activeLimits(db.limitSets, r.memberId)
+    const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
     if (m && danger.length) {
       const toFins = [...new Set([m.ownerFin, m.fin, ...(m.contacts ?? []).map((c) => c.fin)])]
@@ -181,7 +184,7 @@ export default function App() {
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
             readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
-            onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} />
+            onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} limitsFor={(id) => activeLimits(db.limitSets, id)} />
         )}
 
         {user?.role === 'family' && screen.name === 'hub' && (
@@ -271,6 +274,15 @@ export default function App() {
           if (!m) return null
           return (
             <MemberPage member={m} canEdit={user.role === 'family'}
+              doctorTools={user.role === 'doctor' ? (
+                <>
+                  <DoctorAlerts me={user.fin} notices={db.notices.filter((n) => n.memberId === m.id)}
+                    onAck={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })} />
+                  <ThresholdEditor key={m.id} member={m} sets={db.limitSets} me={user.fin} today={today()}
+                    onChange={(limitSets) => update({ ...db, limitSets })} />
+                </>
+              ) : null}
+              limits={activeLimits(db.limitSets, m.id)}
               labReports={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) ? (
                 <LabReports key={m.id} reports={m.labReports ?? []}
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
@@ -297,18 +309,19 @@ export default function App() {
   )
 }
 
-function StatusBadge({ readings }: { readings: DialysisReading[] }) {
-  const alerts = latestAlerts(readings)
+function StatusBadge({ readings, limits }: { readings: DialysisReading[]; limits: { L: Limits; source: string } }) {
+  const alerts = latestAlerts(readings, limits.L, limits.source)
   const lvl = readings.length ? worst(alerts) : 'ok'
   return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
 }
 
-function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch, onHub }: {
+function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch, onHub, limitsFor }: {
   members: Member[]; readings: DialysisReading[]; onOpen: (id: string) => void; onAdd: () => void
   sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void; onHub: () => void
+  limitsFor: (memberId: string) => { L: Limits; source: string }
 }) {
   const problems = members
-    .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id)) }))
+    .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id), limitsFor(m.id).L, limitsFor(m.id).source) }))
     .filter((x) => worst(x.alerts) !== 'ok')
   return (
     <section>
@@ -331,7 +344,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
           <button key={m.id} className="memberrow" onClick={() => onOpen(m.id)}>
             <span className="mname">{m.name}</span>
             <span className="msub">Dializ · FİN {m.fin}</span>
-            <StatusBadge readings={readings.filter((r) => r.memberId === m.id)} />
+            <StatusBadge readings={readings.filter((r) => r.memberId === m.id)} limits={limitsFor(m.id)} />
           </button>
         ))}
       </div>
@@ -409,7 +422,8 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   future: 'Tarix gələcəkdə ola bilməz',
 }
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports }: {
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits }: {
+  doctorTools: React.ReactNode; limits: { L: Limits; source: string }
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
   onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
@@ -450,19 +464,20 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       <h2>{member.name}</h2>
       <p className="msub">FİN {member.fin}{member.birthYear ? ` · ${member.birthYear}` : ''} · Dializ</p>
 
-      {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} />}
+      {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} limits={limits} />}
+      {doctorTools}
       {isDoctor && <RxCheck member={member} events={events} readings={readings} />}
       <History member={member} events={events} canEdit={canEdit} isDoctor={isDoctor} onAdd={onAddEvent} onRemove={onRemoveEvent} onMeds={onMeds} />
       {labReports}
 
       {(() => {
-        const a = latestAlerts(readings)
+        const a = latestAlerts(readings, limits.L, limits.source)
         if (!readings.length) return null
         return (
           <div className={'alertbox ' + worst(a)}>
             <h3>Son vəziyyət: {LEVEL_TEXT[worst(a)]}</h3>
             {a.length > 0 && <AlertList alerts={a} onResearch={onResearch} />}
-            <p className="hint">İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.</p>
+            <p className="hint">Hədd: <b>{limits.source}</b>. İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.</p>
           </div>
         )
       })()}
@@ -529,7 +544,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
             {sorted.map((r) => {
               const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
               const prev = asc[asc.findIndex((x) => x.id === r.id) - 1]
-              const lvl = worst(checkReading(r, prev))
+              const lvl = worst(checkReading(r, prev, limits.L, limits.source))
               return (
                 <tr key={r.id}>
                   <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} kq</td>

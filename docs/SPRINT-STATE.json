@@ -30,7 +30,7 @@
         7
       ],
       "branch": "sprint/d03-implementation",
-      "pr": 33
+      "pr": 35
     },
     "4": {
       "date": "2026-12-07",
@@ -76,24 +76,26 @@
       "pr": null
     }
   },
-  "lastSession": "2026-12-07T18:30:00+04:00",
-  "currentDay": 3,
-  "currentIssue": 7,
+  "lastSession": "2026-12-08T16:40:00+04:00",
+  "currentDay": 4,
+  "currentIssue": 8,
   "completedIssues": [
     1,
     2,
     3,
     4,
-    6
+    5,
+    6,
+    7
   ],
   "openPRs": [],
   "blockers": [
     "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
     "image(3).webp (hero ssenari 2) tapılmayıb",
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
-    "Gecikmə: təqvimə görə Gün 4-dür (7 dek), iş Gün 3-dədir (1 gün geri)"
+    "Gecikmə: təqvim Gün 5 (8 dek), iş Gün 4-də (1 gün geri); sprint 10 dekda bitir"
   ],
-  "nextAction": "1) #7 Dializ UI (A093, A094, B137–B141, P003) — frontend wiring to /dialysis-sessions + /observations, charts with missing-data and review status, mobile; E2E. 2) #5 UI wiring. 3) Gün 4: #8.",
+  "nextAction": "1) #8 PR/merge. 2) #9 doctor dashboard + server FIN lookup. 3) #24 Expo shell. 4) Gün 5: #10, #11, #17, #21.",
   "evidence": [
     {
       "issue": 1,
@@ -131,6 +133,18 @@
       "pr": 34,
       "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/47841535756",
       "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/47842170498"
+    },
+    {
+      "pr": 35,
+      "issues": [
+        5,
+        7
+      ],
+      "commit": "79f2345",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/48057104415",
+      "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/48057596550",
+      "result": "CI: frontend ✓ (lint 0 errors, vitest 88/88), backend ✓, e2e ✓ desktop+mobile+axe; Vercel prod ✓; prod-smoke ✓",
+      "date": "2026-12-08"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -139,9 +153,10 @@
     "2": "issue closed on GitHub 2026-12-06, but OTP/JWT login is not implemented — principal is still the interim app_user id + role (owner decision 2026-12-06); verify with owner",
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
     "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain",
-    "5": "backend implemented (consents API, family groups/invitations/dashboard, plans, trial/sandbox renew/cancel/resume, billing history, admin plan API); 15 integration tests. Remaining: B118 profile switching, B119 family alerts (needs #8), B120 calendar, B121 documents, B129/P007 UI, frontend wiring",
+    "5": "done: backend PR #33 + UI PR #35 (family hub B117–B121, admin plans B129, P007); closed. Live API wiring waits for #2 auth + deployed backend",
     "6": "done: merged PR #34 (73facbd), CI green, prod-smoke green; 12 integration tests",
-    "7": "implemented: SVG trend charts (gaps, review status, table fallback), comparison table, chat-text entry with preview/confirm (rule-based, not AI), optional measured fluid + weight-change note, server-mirrored validation, core API client (not wired live: needs #2 + deployed backend); unit + E2E. Awaiting PR/CI"
+    "7": "done: merged PR #35 (e0683e7), CI + prod-smoke green; closed",
+    "8": "in progress on sprint/d04-implementation: V4 alert_rule/clinical_alert, deterministic AlertEngine, four-eyes approval, versioning, emergency-symptom routing, acknowledgement, medication-check (allergy/adverse/duplicate; interactions NOT CHECKED — no drug DB); prototype ThresholdEditor + DoctorAlerts. backend 68/68, vitest 93/93"
   },
   "ownerDecisions": [
     {
@@ -189,6 +204,10 @@
     {
       "pr": 34,
       "merge": "73facbd"
+    },
+    {
+      "pr": 35,
+      "merge": "e0683e7"
     }
   ],
   "closedPlaceholderPRs": [

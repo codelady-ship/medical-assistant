@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { DialysisReading, Member, Plan, PsychCheck, Subscription } from './types'
-import { checkPsych, gad2, history, phq2 } from './rules'
+import { checkPsych, gad2, history, phq2, type Limits } from './rules'
 import { PRICES, today, uid } from './store'
 
 /* ---------- Psixoloji yoxlama (PHQ-4) ---------- */
@@ -51,12 +51,12 @@ function phq4Label(total: number) {
   return 'ağır'
 }
 
-export function DoctorSummary({ member, readings, psych }: { member: Member; readings: DialysisReading[]; psych: PsychCheck[] }) {
+export function DoctorSummary({ member, readings, psych, limits }: { member: Member; readings: DialysisReading[]; psych: PsychCheck[]; limits?: { L: Limits; source: string } }) {
   const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
   const last = asc[asc.length - 1]
   const prev = asc[asc.length - 2]
   const lastPsy = [...psych].sort((a, b) => a.date.localeCompare(b.date)).pop()
-  const events = history(readings, psych)
+  const events = history(readings, psych, limits?.L, limits?.source)
   const age = member.birthYear ? new Date().getFullYear() - member.birthYear : null
 
   return (

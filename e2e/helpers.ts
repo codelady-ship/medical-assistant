@@ -18,6 +18,17 @@ export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 
   await expect(page.getByRole('button', { name: 'Çıxış' })).toBeVisible({ timeout: 15_000 })
 }
 
+/** Switch user in the same browser, keeping this browser's local data (logout → login as another FIN). */
+export async function switchUser(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)') {
+  await page.getByRole('button', { name: 'Çıxış' }).click()
+  await page.getByRole('tab', { name: role }).click()
+  await page.locator('#fin').fill(fin)
+  await page.getByRole('button', { name: 'Davam et' }).click()
+  await enterPin(page, '2580')
+  await enterPin(page, '2580')
+  await expect(page.getByRole('button', { name: 'Çıxış' })).toBeVisible({ timeout: 15_000 })
+}
+
 export function collectErrors(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

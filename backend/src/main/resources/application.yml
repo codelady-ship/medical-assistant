@@ -39,6 +39,10 @@ medassist:
       doctor-fin-lookup: false
       ai-assistant: false
       family-accounts: false
+      clinical-alerts: false
+  alerts:
+    # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
+    demo-rules-enabled: false
 
 logging:
   pattern:
