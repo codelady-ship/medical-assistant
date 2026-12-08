@@ -440,6 +440,111 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications:
+    get:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: In-app inbox (own notifications only; critical first). ?unread=true
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/{id}/read:
+    post:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Mark own notification read (404 for anyone else)
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/{id}/acknowledge:
+    post:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Acknowledge own notification
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/preferences:
+    get:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Own SMS/push consent (both off by default). Sandbox only; bodies are generic, never health content.
+      responses:
+        '200': { description: OK }
+    put:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Set own SMS/push consent
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { smsConsent: { type: boolean }, pushConsent: { type: boolean } } } } } }
+      responses:
+        '200': { description: OK }
+  /api/v1/patients/{patientId}/medication-schedules:
+    post:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Treating clinician sets a medication schedule (1–8 times/day)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/medication-doses:
+    get:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Daily task list (?date=); overdue/missed listed separately. Scope "medications".
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: date, in: query, required: true, schema: { type: string, format: date } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/medication-doses/{doseId}/taken:
+    post:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Patient (or carer with "medication-entry") reports taken; delay stored; self-reported, not proof
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: doseId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/medication-doses/{doseId}/missed:
+    post:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Report a missed dose with an optional reason; the treating team is notified
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: doseId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/adherence:
+    get:
+      tags: [notifications]
+      x-status: implemented
+      x-issue: 10
+      x-feature-flag: notifications
+      summary: Adherence for the clinician (?from&to, ≤366 days), labelled self-reported
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: from, in: query, required: true, schema: { type: string, format: date } }, { name: to, in: query, required: true, schema: { type: string, format: date } } ]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/family:
     get:
       tags: [family]

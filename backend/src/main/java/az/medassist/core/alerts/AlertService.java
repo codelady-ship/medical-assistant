@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,13 +55,16 @@ public class AlertService {
     private final AccessPolicy access;
     private final AuditLog audit;
     private final boolean demoRulesEnabled;
+    private final ApplicationEventPublisher events;
 
     public AlertService(JdbcClient jdbc, AccessPolicy access, AuditLog audit,
-                        @Value("${medassist.alerts.demo-rules-enabled:false}") boolean demoRulesEnabled) {
+                        @Value("${medassist.alerts.demo-rules-enabled:false}") boolean demoRulesEnabled,
+                        ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.access = access;
         this.audit = audit;
         this.demoRulesEnabled = demoRulesEnabled;
+        this.events = events;
     }
 
     // ---- rules ---------------------------------------------------------------
@@ -156,7 +160,9 @@ public class AlertService {
                 .params(id, patientId, f.kind(), f.ruleId(), f.ruleVersion(), f.severity(), f.reason(), f.observed(),
                     sessionId)
                 .update();
-            return n == 1 ? getAlert(id) : null;
+            if (n == 0) return null;
+            events.publishEvent(new AlertRaised(id, patientId, f.kind(), f.severity(), f.reason()));
+            return getAlert(id);
         }).filter(a -> a != null).toList();
         return new Evaluation(res.evaluated(), res.skippedMissingData(), raised);
     }

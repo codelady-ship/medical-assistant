@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ConsentService {
 
-    public static final Set<String> SCOPES = Set.of("summary", "dialysis", "dialysis-entry", "vitals", "timeline", "alerts", "notes");
+    public static final Set<String> SCOPES = Set.of("summary", "dialysis", "dialysis-entry", "vitals", "timeline", "alerts", "notes", "medications", "medication-entry");
     static final Duration MAX_DURATION = Duration.ofDays(366);
 
     public record Grant(UUID granteeId, List<String> scopes, String purpose, OffsetDateTime expiresAt) {}
