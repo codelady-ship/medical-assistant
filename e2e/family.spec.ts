@@ -23,8 +23,8 @@ test('family hub: profiles, alert history, calendar and document entries', async
   const cal = page.locator('.hub-calendar')
   await cal.getByRole('button', { name: 'Təqvimə əlavə et' }).click()
   await expect(cal.getByRole('alert')).toContainText('Başlıq yazın')
-  await cal.getByLabel('Başlıq').fill('Analiz vermək (test)')
-  await cal.getByLabel('Saat').fill('08:15')
+  await cal.getByLabel('Başlıq', { exact: true }).fill('Analiz vermək (test)')
+  await cal.getByLabel('Saat', { exact: true }).fill('08:15')
   await cal.getByRole('button', { name: 'Təqvimə əlavə et' }).click()
   await expect(cal.locator('ul').first()).toContainText('Analiz vermək (test)')
   await cal.getByRole('button', { name: 'Sil: Analiz vermək (test)' }).click()
@@ -33,8 +33,8 @@ test('family hub: profiles, alert history, calendar and document entries', async
   // B121: document note
   const docs = page.locator('.hub-docs')
   await expect(docs).toContainText('Aylıq analiz nəticəsi (demo)')
-  await docs.getByLabel('Ad').fill('Epikriz (test)')
-  await docs.getByLabel('Növ').selectOption('epikriz')
+  await docs.getByLabel('Ad', { exact: true }).fill('Epikriz (test)')
+  await docs.getByLabel(/^Növ/).selectOption('epikriz')
   await docs.getByRole('button', { name: 'Sənədi əlavə et' }).click()
   await expect(docs.locator('ul').first()).toContainText('Epikriz (test)')
 
