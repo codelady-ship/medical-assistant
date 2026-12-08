@@ -208,7 +208,7 @@ function FileReview({ f, ok, onOk, onDrop }: { f: EvidenceFile; ok: boolean; onO
           {!f.qualityOk && <p className="error">Şəkil keyfiyyəti zəifdir: {f.note}</p>}
         </>
       ) : (
-        <div className="tablewrap"><table><thead><tr><th>Göstərici</th><th>Nəticə</th><th>Vahid</th><th>Norma</th></tr></thead>
+        <div className="tablewrap" tabIndex={0} role="region" aria-label="Göstəricilər"><table><thead><tr><th>Göstərici</th><th>Nəticə</th><th>Vahid</th><th>Norma</th></tr></thead>
           <tbody>{f.items.map((x, i) => <tr key={i}><td>{x.name}</td><td>{x.value}</td><td>{x.unit}</td><td>{x.ref}</td></tr>)}</tbody></table></div>
       )}
       {ok ? <p>✓ Təsdiqləndi, analizə əlavə olunacaq.</p> : (

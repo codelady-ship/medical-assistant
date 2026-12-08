@@ -1,0 +1,913 @@
+openapi: 3.1.0
+info:
+  title: Medical Assistant core API
+  version: 0.1.0
+  description: |
+    Versioned REST contract (ADR-0005). Synthetic-data MVP; not a medical device.
+    Operations with `x-status: planned` are contract only and return 401/404 today.
+    FIN never appears in paths or query strings (ADR-0002).
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+tags:
+  - name: meta
+  - name: identity
+  - name: consent
+  - name: patients
+  - name: dialysis
+  - name: family
+  - name: subscription
+  - name: admin
+  - name: audit
+paths:
+  /api/v1/meta/info:
+    get:
+      tags: [meta]
+      security: []
+      x-status: implemented
+      summary: Public service info
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Info' } } } }
+  /api/v1/meta/features:
+    get:
+      tags: [meta]
+      security: []
+      x-status: implemented
+      summary: Feature flags (names → enabled)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: { type: boolean } } } } }
+  /api/v1/auth/otp/start:
+    post:
+      tags: [identity]
+      security: []
+      x-status: planned
+      x-issue: 2
+      summary: Start verified-identity OTP (sandbox). Rate-limited.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OtpStart' } } } }
+      responses:
+        '202': { description: Challenge sent (response is identical whether or not the account exists) }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/otp/verify:
+    post:
+      tags: [identity]
+      security: []
+      x-status: planned
+      x-issue: 2
+      summary: Verify OTP and obtain a short-lived access token
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OtpVerify' } } } }
+      responses:
+        '200': { description: Token, content: { application/json: { schema: { $ref: '#/components/schemas/Token' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/me:
+    get:
+      tags: [identity]
+      x-status: planned
+      x-issue: 2
+      summary: Current user, roles and masked identifier
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/consents:
+    get:
+      tags: [consent]
+      x-status: implemented
+      x-issue: 5
+      summary: Consents granted by or to the current user
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Consent' } } } } }
+    post:
+      tags: [consent]
+      x-status: implemented
+      x-issue: 5
+      summary: Patient grants a scoped, time-limited consent (family-monitoring only to a member of the same family; care only to clinicians; research not available yet)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentGrant' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Consent' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/consents/{consentId}/revoke:
+    post:
+      tags: [consent]
+      x-status: implemented
+      x-issue: 5
+      summary: Revoke consent (patient or grantee); access ends on the next request
+      parameters: [ { $ref: '#/components/parameters/ConsentId' } ]
+      responses:
+        '204': { description: Revoked }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/lookup:
+    post:
+      tags: [patients]
+      x-status: planned
+      x-issue: 9
+      summary: Clinician FIN lookup (FIN in body only; requires relationship or consent; audited, rate-limited)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FinLookup' } } } }
+      responses:
+        '200': { description: Patient summary, content: { application/json: { schema: { $ref: '#/components/schemas/PatientSummary' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/me:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: The caller's own patient profile (patient role)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PatientSummary' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/timeline:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: Chronological timeline with provenance (consent scope "timeline"; excludes mental-health and genetics)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: Newest first, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TimelineEvent' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/observations:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 6
+      summary: Daily readings by date, newest first; several per day (consent scope "vitals")
+      parameters:
+        - { $ref: '#/components/parameters/PatientId' }
+        - { name: code, in: query, schema: { type: string, pattern: '^[a-z0-9-]{1,48}$' } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Observation' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: Add an observation. Source and verification are set by the server (patient → PATIENT/UNVERIFIED).
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ObservationInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Observation' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}:
+    get:
+      tags: [patients]
+      x-status: implemented
+      x-issue: 3
+      summary: Patient summary (object-level authorization; 404 when absent or not permitted)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PatientSummary' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions:
+    get:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: Dialysis sessions, newest first (consent scope "dialysis")
+      parameters:
+        - { $ref: '#/components/parameters/PatientId' }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DialysisSession' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: Record a session manually — patient, treating clinician, or family member with consent scope "dialysis-entry". No device control.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSessionInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSession' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions/{sessionId}:
+    put:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: Correct a session (optimistic locking by version; previous row kept in history). Patients/family edit only their own unverified entries.
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { $ref: '#/components/parameters/SessionId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, session]
+              properties:
+                version: { type: integer }
+                session: { $ref: '#/components/schemas/DialysisSessionInput' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/DialysisSession' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions/{sessionId}/history:
+    get:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: Edit history (previous versions), newest first
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { $ref: '#/components/parameters/SessionId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { operation: { type: string }, changedAt: { type: string, format: date-time }, version: { type: integer }, previous: { type: object } } } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/dialysis-sessions/mock-import:
+    post:
+      tags: [dialysis]
+      x-status: implemented
+      x-issue: 6
+      x-feature-flag: dialysis
+      summary: MOCK device import of synthetic readings (source DEVICE, unverified, deviceRef "mock:<batch>"). No real device connection.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch, sessions]
+              properties:
+                batch: { type: string, pattern: '^[a-z0-9-]{1,40}$' }
+                sessions: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/DialysisSessionInput' } }
+      responses:
+        '201': { description: Imported, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DialysisSession' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alert-rules:
+    get:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Patient-specific, versioned alert rules (scope "alerts"). No default thresholds exist.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AlertRule' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Treating clinician drafts a rule or a new version (ruleKey). Inactive until a DIFFERENT clinician approves.
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metric, comparator, threshold, severity, rationale]
+              properties:
+                ruleKey: { type: string, format: uuid }
+                metric: { type: string, enum: [pre_systolic, post_systolic, pre_diastolic, post_diastolic, pre_pulse, post_pulse, pre_weight_kg, interdialytic_gain_kg] }
+                comparator: { type: string, enum: ['>=', '<='] }
+                threshold: { type: number }
+                severity: { type: string, enum: [low, medium, high, critical] }
+                rationale: { type: string, minLength: 3, maxLength: 1000 }
+                demo: { type: boolean, description: 'Ignored unless medassist.alerts.demo-rules-enabled (off by default)' }
+      responses:
+        '201': { description: Draft created, content: { application/json: { schema: { $ref: '#/components/schemas/AlertRule' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alert-rules/{ruleId}/approve:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Four-eyes approval by another treating clinician; retires the previous active version (403 for the author).
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: Active, content: { application/json: { schema: { $ref: '#/components/schemas/AlertRule' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alert-rules/{ruleId}/retire:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Retire a rule version
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: Retired, content: { application/json: { schema: { $ref: '#/components/schemas/AlertRule' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alerts:
+    get:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Alerts with reason, rule version, severity, status and source record (critical first). Warning only, not a diagnosis.
+      parameters:
+        - { $ref: '#/components/parameters/PatientId' }
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ClinicalAlert' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/alerts/{alertId}/acknowledge:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Acknowledge (treating clinician or the patient; family can view with consent but not acknowledge)
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: alertId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { note: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: Acknowledged, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalAlert' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/medication-check:
+    post:
+      tags: [alerts]
+      x-status: implemented
+      x-issue: 8
+      x-feature-flag: clinical-alerts
+      summary: Prescription-draft check against the patient's recorded allergies, adverse reactions and active medications. Interactions, dose, renal/hepatic and pregnancy checks are listed as notChecked (no official drug database connected).
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [medication], properties: { medication: { type: string, maxLength: 120 } } } } } }
+      responses:
+        '200':
+          description: Findings (warning only; the prescriber decides)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  medication: { type: string }
+                  findings: { type: array, items: { type: object, properties: { check: { type: string }, severity: { type: string }, message: { type: string }, source: { type: string } } } }
+                  notChecked: { type: array, items: { type: string } }
+                  disclaimer: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/clinician/patient-lookup:
+    post:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Doctor looks a patient up by FIN for a stated purpose. POST so the FIN never appears in a URL. Found only with a treatment relationship or the patient's consent; otherwise the same 404 as an unknown FIN. Keyed-HMAC lookup, masked result, audited without the FIN, rate-limited (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fin, purpose]
+              properties:
+                fin: { type: string, pattern: '^[0-9A-Za-z]{7}$' }
+                purpose: { type: string, enum: [treatment, emergency-care, follow-up] }
+      responses:
+        '200':
+          description: Found (masked)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  patientId: { type: string, format: uuid }
+                  displayName: { type: string }
+                  finMasked: { type: string, example: '5•••••3' }
+                  birthYear: { type: integer, nullable: true }
+                  basis: { type: string, enum: [TREATMENT_RELATIONSHIP, CONSENT] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/clinician/patients:
+    get:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: My patients — open alerts by severity, last dialysis date and a missing-data flag (no session for 4+ days; data quality, not clinical)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/clinical-notes:
+    get:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Clinician notes (doctors with a treatment relationship or "notes" consent)
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Treating doctor writes a note
+      parameters: [ { $ref: '#/components/parameters/PatientId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [encounterType, text], properties: { encounterType: { type: string, enum: [exam, consultation, follow-up, dialysis] }, text: { type: string, maxLength: 4000 }, encounterAt: { type: string, format: date-time } } } } } }
+      responses:
+        '201': { description: Created }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/clinical-notes/{noteId}:
+    put:
+      tags: [clinician]
+      x-status: implemented
+      x-issue: 9
+      x-feature-flag: doctor-fin-lookup
+      summary: Only the author edits (403 otherwise); optimistic version (409); history kept
+      parameters: [ { $ref: '#/components/parameters/PatientId' }, { name: noteId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, text], properties: { version: { type: integer }, text: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: Updated }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family:
+    get:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Family dashboard — my families, members, and what each member has shared with me (never records without consent)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FamilyGroup' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Create a family (one owned family per user; not for admins)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 80 } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyGroup' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/{groupId}/invitations:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Owner invites a member; limited by the plan's maxFamilyMembers (members + pending invitations). The token is returned once; only its SHA-256 is stored.
+      parameters: [ { $ref: '#/components/parameters/GroupId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [relation], properties: { relation: { $ref: '#/components/schemas/FamilyRelation' } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyInvitation' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/{groupId}/invitations/{invitationId}/revoke:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Owner withdraws a pending invitation
+      parameters: [ { $ref: '#/components/parameters/GroupId' }, { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Revoked }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/invitations/accept:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Accept an invitation (token in the body, never in the URL). Joining shares nothing by itself.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationToken' } } } }
+      responses:
+        '200': { description: Joined, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyGroup' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/invitations/decline:
+    post:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Decline an invitation
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationToken' } } } }
+      responses:
+        '204': { description: Declined }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/family/{groupId}/members/{userId}:
+    delete:
+      tags: [family]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Owner removes a member, or a member leaves. All family-monitoring consents between the leaver and the remaining members end immediately, both ways.
+      parameters: [ { $ref: '#/components/parameters/GroupId' }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Removed }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/plans:
+    get:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Active plans and entitlements. priceMinor is null until the owner sets a price; no price is ever invented.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Plan' } } } } }
+  /api/v1/subscription:
+    get:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: My current subscription (trial or active). Unlocks product features only, never record access.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Start a plan — trial when the plan has trial days, otherwise a sandbox charge (requires an owner-set price)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [planCode], properties: { planCode: { $ref: '#/components/schemas/PlanCode' } } } } } }
+      responses:
+        '201': { description: Started, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/renew:
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Sandbox renewal (no real payment provider); 409 when no owner price or cancelled
+      responses:
+        '200': { description: Renewed, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/cancel:
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Cancel at period end (features stay until then)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/resume:
+    post:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Undo a pending cancellation
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/subscription/billing:
+    get:
+      tags: [subscription]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: My billing history (append-only, provider always "sandbox")
+      responses:
+        '200': { description: Newest first, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/BillingEvent' } } } } }
+  /api/v1/admin/plans:
+    get:
+      tags: [admin]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: All plans including inactive (ROLE_ADMIN)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Plan' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/plans/{code}:
+    put:
+      tags: [admin]
+      x-status: implemented
+      x-issue: 5
+      x-feature-flag: family-accounts
+      summary: Set entitlements, owner-provided price, trial days and availability (ROLE_ADMIN). Unknown entitlement keys are rejected, so a plan can never carry record access.
+      parameters: [ { name: code, in: path, required: true, schema: { $ref: '#/components/schemas/PlanCode' } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlanUpdate' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/audit/access-log:
+    get:
+      tags: [audit]
+      x-status: planned
+      x-issue: 2
+      summary: Who accessed my data (patient) or system audit (auditor role; no record contents)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } } } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    PatientId: { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+    ConsentId: { name: consentId, in: path, required: true, schema: { type: string, format: uuid } }
+    SessionId: { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    GroupId: { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem:
+      description: RFC 9457 problem details
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    AlertRule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ruleKey: { type: string, format: uuid }
+        version: { type: integer }
+        metric: { type: string }
+        comparator: { type: string }
+        threshold: { type: number }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        rationale: { type: string }
+        demo: { type: boolean }
+        status: { type: string, enum: [draft, active, retired] }
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        approvedBy: { type: string, format: uuid, nullable: true }
+        approvedAt: { type: string, format: date-time, nullable: true }
+    ClinicalAlert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [threshold, emergency-symptom] }
+        ruleId: { type: string, format: uuid, nullable: true }
+        ruleVersion: { type: integer, nullable: true }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        reason: { type: string }
+        observedValue: { type: number, nullable: true }
+        sourceType: { type: string }
+        sourceId: { type: string, format: uuid }
+        status: { type: string, enum: [open, acknowledged] }
+        createdAt: { type: string, format: date-time }
+        acknowledgedBy: { type: string, format: uuid, nullable: true }
+        acknowledgedAt: { type: string, format: date-time, nullable: true }
+        ackNote: { type: string, nullable: true }
+        disclaimer: { type: string }
+    Info:
+      type: object
+      required: [service, apiVersion, dataMode, notice]
+      properties:
+        service: { type: string }
+        apiVersion: { type: string }
+        dataMode: { type: string, enum: [synthetic] }
+        notice: { type: string }
+    Problem:
+      type: object
+      properties: { type: { type: string }, title: { type: string }, status: { type: integer }, detail: { type: string } }
+    OtpStart:
+      type: object
+      required: [phone]
+      properties: { phone: { type: string, description: 'E.164; sandbox accepts +994000000xxx only' } }
+    OtpVerify:
+      type: object
+      required: [challengeId, code]
+      properties: { challengeId: { type: string }, code: { type: string, pattern: '^\d{6}$' } }
+    Token:
+      type: object
+      properties: { accessToken: { type: string }, expiresIn: { type: integer } }
+    Role:
+      type: string
+      enum: [patient, caregiver, doctor, psychologist, pharmacist, lab, researcher, admin, auditor]
+    Me:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        finMasked: { type: string, example: 'SYN***01' }
+    ConsentScope:
+      type: string
+      description: Implemented scopes. Mental-health and genetics need their own consent flow and are never covered here.
+      enum: [summary, dialysis, dialysis-entry, vitals, timeline, alerts]
+    FamilyRelation:
+      type: string
+      enum: [parent, child, spouse, sibling, grandparent, grandchild, relative, carer]
+    FamilyGroup:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        myRole: { type: string, enum: [owner, member] }
+        memberLimit: { type: integer }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              userId: { type: string, format: uuid }
+              displayName: { type: string }
+              relation: { type: string }
+              role: { type: string, enum: [owner, member] }
+              isMe: { type: boolean }
+              sharedWithMe:
+                description: Present only when this member has given me an active family-monitoring consent
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    properties:
+                      consentId: { type: string, format: uuid }
+                      patientId: { type: string, format: uuid }
+                      scopes: { type: array, items: { $ref: '#/components/schemas/ConsentScope' } }
+                      expiresAt: { type: string, format: date-time }
+    FamilyInvitation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        token: { type: string, description: Shown once; share it with the invitee out of band }
+        relation: { $ref: '#/components/schemas/FamilyRelation' }
+        expiresAt: { type: string, format: date-time }
+    InvitationToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 64 }
+    PlanCode:
+      type: string
+      enum: [individual, family, professional, clinic]
+    Entitlements:
+      type: object
+      additionalProperties: false
+      properties:
+        maxFamilyMembers: { type: integer, minimum: 0, maximum: 50 }
+        profiles: { type: integer, minimum: 0, maximum: 50 }
+        staffSeats: { type: integer, minimum: 0, maximum: 50 }
+        sharedCalendar: { type: boolean }
+        practiceTools: { type: boolean }
+    Plan:
+      type: object
+      properties:
+        code: { $ref: '#/components/schemas/PlanCode' }
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+        priceMinor: { type: [integer, 'null'], description: Owner-set price in minor units; null = not set }
+        priceSet: { type: boolean }
+        currency: { type: string }
+        trialDays: { type: integer }
+        periodMonths: { type: integer, enum: [1, 12] }
+        active: { type: boolean }
+    PlanUpdate:
+      type: object
+      required: [entitlements, trialDays, active]
+      properties:
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+        priceMinor: { type: [integer, 'null'], minimum: 0 }
+        trialDays: { type: integer, minimum: 0, maximum: 90 }
+        active: { type: boolean }
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        planCode: { $ref: '#/components/schemas/PlanCode' }
+        status: { type: string, enum: [trial, active, cancelled, expired] }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time }
+        cancelAtPeriodEnd: { type: boolean }
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+    BillingEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [trial-start, renewal, cancel, resume] }
+        amountMinor: { type: [integer, 'null'] }
+        currency: { type: string }
+        provider: { type: string, enum: [sandbox] }
+        at: { type: string, format: date-time }
+    ConsentGrant:
+      type: object
+      required: [granteeId, scopes, purpose, expiresAt]
+      properties:
+        granteeId: { type: string, format: uuid }
+        scopes: { type: array, items: { $ref: '#/components/schemas/ConsentScope' }, minItems: 1 }
+        purpose: { type: string, enum: [care, family-monitoring, research] }
+        expiresAt: { type: string, format: date-time }
+    Consent:
+      allOf:
+        - $ref: '#/components/schemas/ConsentGrant'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            patientId: { type: string, format: uuid }
+            granteeName: { type: string }
+            status: { type: string, enum: [active, revoked, expired] }
+            revokedAt: { type: [string, 'null'], format: date-time }
+    FinLookup:
+      type: object
+      required: [fin, purpose]
+      properties:
+        fin: { type: string, description: 'Never logged; hashed with a keyed HMAC for lookup' }
+        purpose: { type: string, enum: [care, emergency] }
+        justification: { type: string, description: Required when purpose is emergency (break-glass) }
+    PatientSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        birthYear: { type: integer }
+        sex: { type: string, enum: [F, M, X] }
+        finMasked: { type: string }
+        emergencyContactName: { type: [string, 'null'], description: Only when the patient consented }
+    Source: { type: string, enum: [GOVERNMENT, CLINIC, PATIENT, DEVICE, MEDICAL_AI] }
+    Verification: { type: string, enum: [UNVERIFIED, CLINICIAN_CONFIRMED, SOURCE_VERIFIED] }
+    TimelineEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [condition, procedure, allergy, contraindication, side-effect, medication, observation, note, dialysis, document] }
+        title: { type: string }
+        occurredAt: { type: string, format: date-time }
+        source: { $ref: '#/components/schemas/Source' }
+        verification: { $ref: '#/components/schemas/Verification' }
+        enteredBy: { type: string, format: uuid }
+    ObservationInput:
+      type: object
+      required: [category, code, effectiveAt]
+      properties:
+        category: { type: string, enum: [vital, lab, lifestyle, symptom, wellbeing, reproductive] }
+        code: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 48 }
+        valueNum: { type: number }
+        valueText: { type: string, maxLength: 500 }
+        unit: { type: string, maxLength: 16 }
+        effectiveAt: { type: string, format: date-time }
+    Observation:
+      allOf:
+        - $ref: '#/components/schemas/ObservationInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            source: { $ref: '#/components/schemas/Source' }
+            verification: { $ref: '#/components/schemas/Verification' }
+            needsReview: { type: boolean }
+            reviewReason: { type: [string, 'null'] }
+    DialysisSessionInput:
+      type: object
+      required: [date, preWeightKg, postWeightKg]
+      properties:
+        date: { type: string, format: date, description: Not in the future }
+        startedAt: { type: string, format: date-time, description: Must fall on the session date (Asia/Baku) }
+        preWeightKg: { type: number, minimum: 20, maximum: 300 }
+        postWeightKg: { type: number, minimum: 20, maximum: 300 }
+        preSystolic: { type: integer, minimum: 40, maximum: 300 }
+        preDiastolic: { type: integer, minimum: 20, maximum: 200 }
+        postSystolic: { type: integer, minimum: 40, maximum: 300 }
+        postDiastolic: { type: integer, minimum: 20, maximum: 200 }
+        prePulse: { type: integer, minimum: 20, maximum: 250 }
+        postPulse: { type: integer, minimum: 20, maximum: 250 }
+        measuredFluidRemovalMl: { type: integer, minimum: 0, maximum: 10000, description: Only a measured value; never estimated from weight }
+        durationMin: { type: integer, minimum: 0, maximum: 720 }
+        symptoms: { type: array, maxItems: 12, items: { type: string, maxLength: 80 } }
+        notes: { type: string, maxLength: 1000 }
+    DialysisSession:
+      allOf:
+        - $ref: '#/components/schemas/DialysisSessionInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            patientId: { type: string, format: uuid }
+            weightChangeKg: { type: [number, 'null'], description: 'pre − post weight. NOT fluid removal.' }
+            source: { type: string, enum: [CLINIC, PATIENT, DEVICE] }
+            verification: { type: string, enum: [UNVERIFIED, CLINICIAN_CONFIRMED, SOURCE_VERIFIED] }
+            deviceRef: { type: [string, 'null'], description: '"mock:<batch>" for mock imports' }
+            enteredBy: { type: string, format: uuid }
+            enteredAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            version: { type: integer }
+            units: { type: object, additionalProperties: { type: string } }
+    AuditEvent:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, format: uuid }
+        actorRole: { $ref: '#/components/schemas/Role' }
+        action: { type: string, enum: [view, create, update, delete, lookup, consent-grant, consent-revoke, break-glass] }
+        resource: { type: string }
+        legalBasis: { type: string }

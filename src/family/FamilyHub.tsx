@@ -1,0 +1,134 @@
+import { useState } from 'react'
+import type { CalEvent, CalKind, DocKind, FamilyDoc, Member, Notice } from '../types'
+import { CAL_KINDS, DOC_KINDS, canRemove, docsFor, familyNotices, inProfile, upcoming, validateDoc, validateEvent, visibleMembers, type HubProblem } from './family'
+
+const PROBLEM: Record<HubProblem, string> = {
+  member: 'Ailə üzvünü seçin', title: 'Başlıq yazın (ən çox 120 simvol)', date: 'Tarixi düzgün yazın',
+  time: 'Saat SS:DD formatında olsun', kind: 'Növü seçin', future: 'Sənəd tarixi gələcəkdə ola bilməz',
+}
+const LEVEL = { ok: 'Normal', warn: 'Diqqət', danger: 'Təcili' }
+
+/**
+ * #5 — family hub: profile switching (B118), family alerts (B119), shared calendar (B120),
+ * shared documents (B121). Only members the user is authorized for are shown (B127: not the subscription).
+ */
+export function FamilyHub({ fin, members, notices, calendar, docs, today, onBack, onOpen, onRead, onCalendar, onDocs }: {
+  fin: string; members: Member[]; notices: Notice[]; calendar: CalEvent[]; docs: FamilyDoc[]; today: string
+  onBack: () => void; onOpen: (id: string) => void; onRead: (id: string) => void
+  onCalendar: (next: CalEvent[]) => void; onDocs: (next: FamilyDoc[]) => void
+}) {
+  const mine = visibleMembers(members, fin)
+  const [profile, setProfile] = useState('all')
+  const ids = inProfile(members, fin, profile)
+  const allowed = mine.map((m) => m.id)
+  const name = (id: string) => members.find((m) => m.id === id)?.name ?? '—'
+  const firstId = ids[0] ?? ''
+  const [ev, setEv] = useState<Partial<CalEvent>>({ kind: 'dializ', date: today })
+  const [evErr, setEvErr] = useState<HubProblem[]>([])
+  const [doc, setDoc] = useState<Partial<FamilyDoc>>({ kind: 'analiz', date: today })
+  const [docErr, setDocErr] = useState<HubProblem[]>([])
+  const alerts = familyNotices(notices, ids, fin)
+  const events = upcoming(calendar, ids, today)
+  const files = docsFor(docs, ids)
+
+  const addEvent = () => {
+    const e = { ...ev, memberId: ev.memberId ?? firstId, title: ev.title?.trim() }
+    const p = validateEvent(e, allowed); setEvErr(p)
+    if (p.length) return
+    onCalendar([...calendar, { id: crypto.randomUUID(), memberId: e.memberId!, date: e.date!, time: e.time || undefined, title: e.title!, kind: e.kind!, by: fin }])
+    setEv({ kind: e.kind, date: e.date, memberId: e.memberId })
+  }
+  const addDoc = () => {
+    const d = { ...doc, memberId: doc.memberId ?? firstId, title: doc.title?.trim() }
+    const p = validateDoc(d, allowed, today); setDocErr(p)
+    if (p.length) return
+    onDocs([...docs, { id: crypto.randomUUID(), memberId: d.memberId!, title: d.title!, kind: d.kind!, date: d.date!, note: (d.note ?? '').trim().slice(0, 500), by: fin }])
+    setDoc({ kind: d.kind, date: d.date, memberId: d.memberId })
+  }
+
+  return (
+    <section className="familyhub">
+      <button className="big" onClick={onBack}>← Geri</button>
+      <h2>Ailə paneli</h2>
+      <p className="hint">Burada yalnız sizə icazə verilmiş ailə üzvləri görünür. Abunə başqasının məlumatına giriş vermir.</p>
+
+      <div className="segment profiles" role="group" aria-label="Profil seçimi">
+        <button aria-pressed={profile === 'all'} className={profile === 'all' ? 'on' : ''} onClick={() => setProfile('all')}>Hamısı</button>
+        {mine.map((m) => (
+          <button key={m.id} aria-pressed={profile === m.id} className={profile === m.id ? 'on' : ''} onClick={() => setProfile(m.id)}>{m.name}</button>
+        ))}
+      </div>
+      {profile !== 'all' && <button onClick={() => onOpen(profile)}>{name(profile)} — profilini aç</button>}
+
+      <div className="card hub-alerts">
+        <h3>Xəbərdarlıqlar</h3>
+        {alerts.length === 0 ? <p>Xəbərdarlıq yoxdur.</p> : (
+          <ul>
+            {alerts.map((n) => {
+              const read = n.readBy.includes(fin)
+              return (
+                <li key={n.id}>
+                  <span className={'badge ' + n.level}>{LEVEL[n.level]}</span> <b>{name(n.memberId)}</b> · {n.date} — {n.text}
+                  {read ? <span className="hint"> · oxunub</span> : <button onClick={() => onRead(n.id)}>Oxudum</button>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="card hub-calendar">
+        <h3>Ortaq təqvim</h3>
+        {events.length === 0 ? <p>Yaxın 60 gündə plan yoxdur.</p> : (
+          <ul>
+            {events.map((e) => (
+              <li key={e.id}>
+                <b>{e.date}{e.time ? ' ' + e.time : ''}</b> · {e.title} <span className="hint">({e.kind}, {name(e.memberId)})</span>
+                {canRemove(e, members, fin) && <button aria-label={`Sil: ${e.title}`} onClick={() => onCalendar(calendar.filter((x) => x.id !== e.id))}>Sil</button>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <fieldset>
+          <legend>Plan əlavə et</legend>
+          <label>Kim üçün <select value={ev.memberId ?? firstId} onChange={(e) => setEv({ ...ev, memberId: e.target.value })}>
+            {mine.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          <label>Başlıq <input value={ev.title ?? ''} maxLength={120} onChange={(e) => setEv({ ...ev, title: e.target.value })} /></label>
+          <label>Tarix <input type="date" value={ev.date ?? ''} onChange={(e) => setEv({ ...ev, date: e.target.value })} /></label>
+          <label>Saat <input type="time" value={ev.time ?? ''} onChange={(e) => setEv({ ...ev, time: e.target.value })} /></label>
+          <label>Növ <select value={ev.kind} onChange={(e) => setEv({ ...ev, kind: e.target.value as CalKind })}>
+            {CAL_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+          {evErr.length > 0 && <ul className="errors" role="alert">{evErr.map((p) => <li key={p}>{PROBLEM[p]}</li>)}</ul>}
+          <button className="primary" onClick={addEvent}>Təqvimə əlavə et</button>
+        </fieldset>
+      </div>
+
+      <div className="card hub-docs">
+        <h3>Ortaq sənədlər</h3>
+        {files.length === 0 ? <p>Sənəd yoxdur.</p> : (
+          <ul>
+            {files.map((d) => (
+              <li key={d.id}>
+                <b>{d.title}</b> <span className="hint">({d.kind}, {d.date}, {name(d.memberId)})</span>{d.note && <> — {d.note}</>}
+                {canRemove(d, members, fin) && <button aria-label={`Sil: ${d.title}`} onClick={() => onDocs(docs.filter((x) => x.id !== d.id))}>Sil</button>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <fieldset>
+          <legend>Sənəd qeydi əlavə et</legend>
+          <label>Kimin <select value={doc.memberId ?? firstId} onChange={(e) => setDoc({ ...doc, memberId: e.target.value })}>
+            {mine.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          <label>Ad <input value={doc.title ?? ''} maxLength={120} onChange={(e) => setDoc({ ...doc, title: e.target.value })} /></label>
+          <label>Tarix <input type="date" value={doc.date ?? ''} max={today} onChange={(e) => setDoc({ ...doc, date: e.target.value })} /></label>
+          <label>Növ <select value={doc.kind} onChange={(e) => setDoc({ ...doc, kind: e.target.value as DocKind })}>
+            {DOC_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+          <label>Qeyd <input value={doc.note ?? ''} maxLength={500} onChange={(e) => setDoc({ ...doc, note: e.target.value })} /></label>
+          {docErr.length > 0 && <ul className="errors" role="alert">{docErr.map((p) => <li key={p}>{PROBLEM[p]}</li>)}</ul>}
+          <button className="primary" onClick={addDoc}>Sənədi əlavə et</button>
+          <p className="hint">Fayl yükləmə server (şifrəli saxlama) qoşulandan sonra əlavə olunacaq; indi yalnız qeyd saxlanır.</p>
+        </fieldset>
+      </div>
+    </section>
+  )
+}
