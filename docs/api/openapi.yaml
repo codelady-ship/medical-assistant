@@ -970,6 +970,511 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/psychologist/patients:
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Psychologist dashboard: patients who granted a psychology consent, next session, attendance, open homework."
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/psych-sessions:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Psychologist (explicit psychology consent) schedules a session; first/repeat is set by the server."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Session history with shared summary (patient: all; psychologist: own sessions only)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/psych-sessions/{id}/status:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "attended | missed | cancelled from scheduled only; patient may only cancel."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/psych-notes:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Append-only note with tier private | shared-summary | safety."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Notes filtered by tier for the caller; doctor needs explicit mental-health-safety consent and sees safety only."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/homework:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Psychologist assigns homework."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Homework list (patient: all; psychologist: own)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/homework/{id}/done:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Patient marks homework done."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/psychology/instruments:
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Screening instruments and whether each is validated for AZ use (PHQ-9, GAD-7, WHO-5 are not)."
+      responses:
+        '200': { description: OK }
+  /api/v1/patients/{patientId}/screenings:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Raw score only, skipped items counted, no label or diagnosis; 409 for an unvalidated instrument."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/safety/crisis-check:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      summary: "Deterministic crisis keyword check, independent of AI and flags; returns emergency contacts; text never stored."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+  /api/v1/chronic/templates:
+    get:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Chronic tracking templates (hypertension, diabetes, cardiac) and risk calculators (all disabled until #19)."
+      responses:
+        '200': { description: OK }
+  /api/v1/patients/{patientId}/chronic-programs:
+    post:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Patient or treating clinician enrols in a template."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Enrolled templates with the latest observation per metric (no thresholds, no scores)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/risk-scores/{calculator}:
+    post:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Always 409 while no calculator is validated and approved in the model registry (#19)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: calculator, in: path, required: true, schema: { type: string } }
+      responses:
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/specialists/me/offline-bookings:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Specialist blocks own slot for a phone or walk-in booking (no patient identifier stored)."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/specialists/me/calendar:
+    get:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Unified calendar (?from&to, ≤62 days): free, held, confirmed per channel, completed, no-show. Expired holds are released first."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string } }
+        - { name: to, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/outcome:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Specialist records completed | no-show after the start; completion returns the next free slot."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/cancel-by-specialist:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Specialist cancels; sandbox payment hold released, slot reopens, patient notified."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/prescriptions:
+    post:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Treating doctor writes a prescription draft. Other roles 403 (psychologists never prescribe); no care relationship 404."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Approved and revoked prescriptions (drafts only to their author); medications scope."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}:
+    get:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Prescription status."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/approve:
+    post:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Prescriber approves with a MOCK signature (SHA-256 of the content, not a legal e-signature); controlled drugs need configured max validity."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/revoke:
+    post:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Prescriber revokes an approved prescription with a reason; approved content is otherwise immutable."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/integrations:
+    get:
+      tags: [fhir]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: fhir
+      summary: "Government adapters (myGov, TƏBİB, TRƏS, e-Resept): all sandbox, none live, no agreement."
+      responses:
+        '200': { description: OK }
+  /api/v1/integrations/fhir/import:
+    post:
+      tags: [fhir]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: fhir
+      summary: "Sandbox FHIR R4 Observation import: patient link, LOINC, UCUM and time checked; de-duplicated; sync logged; values UNVERIFIED for review."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/fhir-bundle:
+    get:
+      tags: [fhir]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: fhir
+      summary: "FHIR R4 collection Bundle (Patient, Observation, AllergyIntolerance, MedicationRequest, Consent) for the patient or treating doctor; the FIN is never exported."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacies:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Pharmacist registers a pharmacy profile (under-review until an admin verifies)."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Verified pharmacies only; ?drug= adds stock: available only with a fresh confirmation, otherwise unknown. No prices."
+      parameters:
+        - { name: drug, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+  /api/v1/admin/pharmacies/{id}/status:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Admin verifies or suspends a pharmacy against its licence."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacies/{id}/stock:
+    put:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Pharmacy staff confirm a drug as available / unavailable (timestamped)."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/supply-requests:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Patient asks a verified pharmacy to obtain an unavailable drug."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Own requests (patient) or the pharmacy's requests (staff)."
+      responses:
+        '200': { description: OK }
+  /api/v1/supply-requests/{id}/status:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "REQUESTED→ACCEPTED→IN_TRANSIT→AVAILABLE / REJECTED by staff; CANCELLED by patient; other moves 409; patient notified."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/qr:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Opaque, expiring, revocable QR token for an approved prescription (no FIN, name, diagnosis or drug); re-issue revokes the old one."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/dispenses:
+    get:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Dispense history (date, quantity, pharmacy) for the patient and prescriber."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacy/scan:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Pharmacist of a verified pharmacy reads drug, dose, quantity and remaining by QR token; revoked/expired 410."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacy/dispenses:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Record a dispense; never more than quantity × (1 + refills); controlled drugs need an active doctor prescriber."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/imaging:
+    post:
+      tags: [imaging]
+      x-status: implemented
+      x-issue: 22
+      x-feature-flag: imaging
+      summary: "Upload a DICOM file (application/dicom, Explicit VR LE only). Patient or treating doctor. Anonymised by allow-list (patient group, institution, physicians, dates, private tags and sequences removed; UIDs replaced) and stored AES-256-GCM encrypted. No analysis."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [imaging]
+      x-status: implemented
+      x-issue: 22
+      x-feature-flag: imaging
+      summary: "Study metadata (modality, year-month, size). Self, treating doctor or an imaging consent; otherwise 404 even for metadata."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/imaging/{id}/file:
+    get:
+      tags: [imaging]
+      x-status: implemented
+      x-issue: 22
+      x-feature-flag: imaging
+      summary: "Download the anonymised DICOM file (decrypted on the server, no-store). Same access rule; audited."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

@@ -80,3 +80,31 @@ test('dialysis member page with trends, chat entry and preview', async ({ page }
   await page.locator('.card.trends').getByText('Cədvəl kimi göstər').click()
   await audit(page, 'dialysis member page')
 })
+
+test('psychology patient card, chronic tracking and psychologist workspace (#12)', async ({ page }) => {
+  test.setTimeout(90_000) // several logins + axe runs
+  await login(page, '5ABC123')
+  await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
+  await page.getByRole('region', { name: 'Xroniki xəstəlik izləmə' }).getByRole('button', { name: '+ Diabet' }).click()
+  await expect(page.getByRole('region', { name: 'Psixoloji dəstək (məxfi)' })).toBeVisible()
+  await audit(page, 'psychology patient card + chronic')
+  await login(page, '1PSY002', 'Psixoloq')
+  await expect(page.getByRole('heading', { name: 'Psixoloq iş sahəsi' })).toBeVisible()
+  await audit(page, 'psychologist workspace')
+})
+
+test('e-prescription panel, supply request card and pharmacy desk (#13, #18)', async ({ page }) => {
+  test.setTimeout(90_000) // several logins + axe runs
+  await login(page, '1DOC001', 'Həkim')
+  await page.locator('#pf').fill('5ABC123')
+  await page.locator('section', { has: page.getByRole('heading', { name: 'Pasiyenti tap' }) }).getByRole('button', { name: 'Göstər' }).click()
+  await expect(page.getByRole('region', { name: 'E-resept' })).toBeVisible()
+  await audit(page, 'e-prescription panel (doctor)')
+  await login(page, '5ABC123')
+  await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
+  await expect(page.getByRole('region', { name: 'Dərman tapılmır? Aptekdən sorğu' })).toBeVisible()
+  await audit(page, 'supply request card')
+  await login(page, '1APT001', 'Aptekçi (demo)')
+  await expect(page.getByRole('region', { name: 'Aptek paneli' })).toBeVisible()
+  await audit(page, 'pharmacy desk')
+})

@@ -44,6 +44,12 @@ medassist:
       cpip: false
       directory: false
       research: false
+      psychology: false
+      chronic: false
+      prescriptions: false
+      fhir: false
+      pharmacy: false
+      imaging: false
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
@@ -54,6 +60,25 @@ medassist:
   research:
     # #21 small-cell suppression threshold k, set by the data-protection officer. Unset (0) = nothing is released.
     k-min: ${MEDASSIST_RESEARCH_K_MIN:0}
+  booking:
+    # #13 A192/A193: an unpaid booking holds the slot this long, then the slot is released
+    hold-minutes: 10
+  rx:
+    # #13 A271: maximum validity of a controlled-drug prescription, set by the clinical/legal owner. Unset (0) = cannot be approved.
+    controlled-max-validity-days: ${MEDASSIST_RX_CONTROLLED_MAX_DAYS:0}
+  integrations:
+    # #13 B214: only "sandbox" is accepted until an official agreement exists; anything else stops start-up
+    mode: sandbox
+  pharmacy:
+    # #18 A260: a stock confirmation older than this is shown as "unknown", never "available"
+    stock-fresh-hours: 24
+    # #18 A264: a prescription QR expires after this (or at the end of the prescription validity, if earlier)
+    qr-ttl-hours: 72
+  imaging:
+    # #22 AES-256-GCM key (base64, 32 bytes). The default is a synthetic demo key: set MEDASSIST_IMAGING_KEY outside the demo.
+    key: ${MEDASSIST_IMAGING_KEY:ZGVtby1vbmx5LWltYWdpbmcta2V5LW5vdC1yZWFsISE=}
+    key-id: ${MEDASSIST_IMAGING_KEY_ID:demo-1}
+    max-bytes: 20971520
   alerts:
     # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
     demo-rules-enabled: false
