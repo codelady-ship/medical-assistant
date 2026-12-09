@@ -1438,6 +1438,43 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/imaging:
+    post:
+      tags: [imaging]
+      x-status: implemented
+      x-issue: 22
+      x-feature-flag: imaging
+      summary: "Upload a DICOM file (application/dicom, Explicit VR LE only). Patient or treating doctor. Anonymised by allow-list (patient group, institution, physicians, dates, private tags and sequences removed; UIDs replaced) and stored AES-256-GCM encrypted. No analysis."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [imaging]
+      x-status: implemented
+      x-issue: 22
+      x-feature-flag: imaging
+      summary: "Study metadata (modality, year-month, size). Self, treating doctor or an imaging consent; otherwise 404 even for metadata."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/imaging/{id}/file:
+    get:
+      tags: [imaging]
+      x-status: implemented
+      x-issue: 22
+      x-feature-flag: imaging
+      summary: "Download the anonymised DICOM file (decrypted on the server, no-store). Same access rule; audited."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
