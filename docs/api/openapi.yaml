@@ -1308,6 +1308,136 @@ paths:
       responses:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacies:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Pharmacist registers a pharmacy profile (under-review until an admin verifies)."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Verified pharmacies only; ?drug= adds stock: available only with a fresh confirmation, otherwise unknown. No prices."
+      parameters:
+        - { name: drug, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+  /api/v1/admin/pharmacies/{id}/status:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Admin verifies or suspends a pharmacy against its licence."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacies/{id}/stock:
+    put:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Pharmacy staff confirm a drug as available / unavailable (timestamped)."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/supply-requests:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Patient asks a verified pharmacy to obtain an unavailable drug."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Own requests (patient) or the pharmacy's requests (staff)."
+      responses:
+        '200': { description: OK }
+  /api/v1/supply-requests/{id}/status:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "REQUESTED→ACCEPTED→IN_TRANSIT→AVAILABLE / REJECTED by staff; CANCELLED by patient; other moves 409; patient notified."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/qr:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Opaque, expiring, revocable QR token for an approved prescription (no FIN, name, diagnosis or drug); re-issue revokes the old one."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/dispenses:
+    get:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Dispense history (date, quantity, pharmacy) for the patient and prescriber."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacy/scan:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Pharmacist of a verified pharmacy reads drug, dose, quantity and remaining by QR token; revoked/expired 410."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /api/v1/pharmacy/dispenses:
+    post:
+      tags: [pharmacy]
+      x-status: implemented
+      x-issue: 18
+      x-feature-flag: pharmacy
+      summary: "Record a dispense; never more than quantity × (1 + refills); controlled drugs need an active doctor prescriber."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

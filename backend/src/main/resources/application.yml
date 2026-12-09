@@ -48,6 +48,7 @@ medassist:
       chronic: false
       prescriptions: false
       fhir: false
+      pharmacy: false
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
@@ -67,6 +68,11 @@ medassist:
   integrations:
     # #13 B214: only "sandbox" is accepted until an official agreement exists; anything else stops start-up
     mode: sandbox
+  pharmacy:
+    # #18 A260: a stock confirmation older than this is shown as "unknown", never "available"
+    stock-fresh-hours: 24
+    # #18 A264: a prescription QR expires after this (or at the end of the prescription validity, if earlier)
+    qr-ttl-hours: 72
   alerts:
     # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
     demo-rules-enabled: false

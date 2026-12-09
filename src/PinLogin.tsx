@@ -4,10 +4,11 @@ import { isValidFin, normFin } from './store'
 import { useI18n } from './i18n/I18n'
 import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, type CloudKeys } from './cloud'
 
-export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher'
+export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist'
 const ROLES: { r: Role; t: string; i: string }[] = [
   { r: 'family', t: 'Ailə / pasiyent', i: '👨‍👩‍👧' }, { r: 'doctor', t: 'Həkim', i: '🩺' }, { r: 'psychologist', t: 'Psixoloq', i: '🧠' },
   { r: 'admin', t: 'Admin (demo)', i: '⚙️' }, { r: 'researcher', t: 'Tədqiqatçı (demo)', i: '📊' },
+  { r: 'pharmacist', t: 'Aptekçi (demo)', i: '💊' },
 ]
 const KEY = 'medasist.pins'
 const LEN = 4
@@ -103,7 +104,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
             onChange={(e) => { setFin(e.target.value.toUpperCase()); setErr('') }} onKeyDown={(e) => e.key === 'Enter' && next()} placeholder="7XYZ789" />
           {err && <p className="error" role="alert">{err}</p>}
           <button className="primary big" onClick={next}>{t('login.continue')}</button>
-          <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
+          <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
         </>
       ) : (
         <>

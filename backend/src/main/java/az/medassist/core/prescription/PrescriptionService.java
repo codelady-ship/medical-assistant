@@ -104,6 +104,8 @@ public class PrescriptionService {
         if (!user.id().equals(rx.prescriberId())) throw new NotFoundException();
         if (!"approved".equals(rx.status())) throw new ConflictException("Only an approved prescription can be revoked");
         jdbc.sql("update prescription set status = 'revoked', revoked_at = now(), revoke_reason = ? where id = ?").params(reason.strip(), id).update();
+        // #18: any QR for it stops working at once
+        jdbc.sql("update rx_token set revoked_at = now() where prescription_id = ? and revoked_at is null").param(id).update();
         audit.record(user, "revoke", "prescription", id, rx.patientId(), true, "TREATMENT_RELATIONSHIP");
         return get(id);
     }
@@ -149,7 +151,7 @@ public class PrescriptionService {
     private List<Rx> query(String where, UUID param) {
         return jdbc.sql("""
                 select r.*, u.display_name as prescriber_name,
-                  0 as dispensed
+                  coalesce((select sum(d.quantity) from rx_dispense d where d.prescription_id = r.id), 0) as dispensed
                 from prescription r join app_user u on u.id = r.prescriber_id where %s order by r.created_at desc""".formatted(where))
             .param(param)
             .query((rs, i) -> new Rx(rs.getObject("id", UUID.class), rs.getObject("patient_id", UUID.class),

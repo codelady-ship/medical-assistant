@@ -74,6 +74,7 @@ const az = {
   'login.role.psychologist': 'Psixoloq',
   'login.role.admin': 'Admin (demo)',
   'login.role.researcher': 'Tədqiqatçı (demo)',
+  'login.role.pharmacist': 'Aptekçi (demo)',
   'login.fin': 'FİN kodunuz',
   'login.continue': 'Davam et',
 } as const
@@ -152,6 +153,7 @@ const en: Record<Key, string> = {
   'login.role.psychologist': 'Psychologist',
   'login.role.admin': 'Admin (demo)',
   'login.role.researcher': 'Researcher (demo)',
+  'login.role.pharmacist': 'Pharmacist (demo)',
   'login.fin': 'Your FIN (personal ID code)',
   'login.continue': 'Continue',
 }
