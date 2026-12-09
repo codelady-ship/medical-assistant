@@ -33,3 +33,11 @@
 ## 2026-12-07 — Gün 3 (#7)
 - Dializ UI: trend qrafiki (SVG, boş günlər "məlumat yoxdur", yoxlanmış/yoxlanmamış nöqtələr, cədvəl variantı), göstərici seçimi, son seansın əvvəlki və ortalama ilə müqayisəsi (rəqəmlə, qiymətləndirmə yoxdur), mesajla daxiletmə (qayda əsaslı, AI deyil; önizləmə → təsdiq), ölçülmüş maye isteğe bağlı, çəki fərqi ayrıca göstərilir, server ilə eyni validasiya, həkim görünüşü, mobil.
 - Core API klienti yazılıb və test olunub, amma canlı demo hələ brauzer yaddaşı ilə işləyir (#2 girişi və backend deploy lazımdır).
+
+## 2026-12-09 — Gün 6 (#12, #13, #18, #22) · PR #38
+- #12 (df6e4f5): psixologiya iş sahəsi, səviyyəli və append-only qeydlər, skrininq çərçivəsi (validasiyasız → bağlı), böhran protokolu, xroniki şablonlar; risk kalkulyatorları söndürülü.
+- #13 (3ca880d): bron müvəqqəti saxlama/nəticə/oflayn bron/mütəxəssis ləğvi, həkim təsdiqli e-resept (mock imza, dəyişməz), FHIR R4 sandbox export/import, inteqrasiya reyestri (yalnız sandbox).
+- #18 (7249bb5): yoxlanmış aptek kataloqu, 24 saatlıq stok təsdiqi, təchizat sorğusu vəziyyət maşını, şəffaf olmayan QR token, həddi aşmayan buraxılış; aptekçi üçün FİN yolu yoxdur.
+- #22 (d210a4a): DICOM yükləmə yoxlaması, allow-list anonimləşdirmə, AES-256-GCM saxlama, razılıqla giriş; AI yoxdur.
+- #24 (ba6407c): Expo patch versiyaları → mobil CI yaşıl.
+- Lokal testlər: backend 119/119, vitest 131/131, lint 0 xəta, yeni E2E-lər desktop+mobil+axe ✓. Hesabat: docs/reports/2026-12-09.md.
