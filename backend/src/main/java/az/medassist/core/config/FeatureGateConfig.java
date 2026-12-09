@@ -16,21 +16,27 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class FeatureGateConfig implements WebMvcConfigurer {
 
-    static final Map<String, String[]> MODULES = Map.of(
-        "dialysis", new String[] {"/api/v1/patients/*/dialysis-sessions", "/api/v1/patients/*/dialysis-sessions/**"},
-        "family-accounts", new String[] {"/api/v1/family", "/api/v1/family/**", "/api/v1/plans", "/api/v1/subscription",
-            "/api/v1/subscription/**", "/api/v1/admin/plans", "/api/v1/admin/plans/**"},
-        "clinical-alerts", new String[] {"/api/v1/patients/*/alert-rules", "/api/v1/patients/*/alert-rules/**",
-            "/api/v1/patients/*/alerts", "/api/v1/patients/*/alerts/**", "/api/v1/patients/*/medication-check"},
-        "doctor-fin-lookup", new String[] {"/api/v1/clinician/**", "/api/v1/patients/*/clinical-notes",
-            "/api/v1/patients/*/clinical-notes/**"},
-        "notifications", new String[] {"/api/v1/notifications", "/api/v1/notifications/**",
+    static final Map<String, String[]> MODULES = Map.ofEntries(
+        Map.entry("dialysis", new String[] {"/api/v1/patients/*/dialysis-sessions", "/api/v1/patients/*/dialysis-sessions/**"}),
+        Map.entry("family-accounts", new String[] {"/api/v1/family", "/api/v1/family/**", "/api/v1/plans", "/api/v1/subscription",
+            "/api/v1/subscription/**", "/api/v1/admin/plans", "/api/v1/admin/plans/**"}),
+        Map.entry("clinical-alerts", new String[] {"/api/v1/patients/*/alert-rules", "/api/v1/patients/*/alert-rules/**",
+            "/api/v1/patients/*/alerts", "/api/v1/patients/*/alerts/**", "/api/v1/patients/*/medication-check"}),
+        Map.entry("doctor-fin-lookup", new String[] {"/api/v1/clinician/**", "/api/v1/patients/*/clinical-notes",
+            "/api/v1/patients/*/clinical-notes/**"}),
+        Map.entry("notifications", new String[] {"/api/v1/notifications", "/api/v1/notifications/**",
             "/api/v1/patients/*/medication-schedules", "/api/v1/patients/*/medication-doses", "/api/v1/patients/*/medication-doses/**",
-            "/api/v1/patients/*/adherence"},
-        "cpip", new String[] {"/api/v1/patients/*/family-history", "/api/v1/patients/*/genetic-results", "/api/v1/patients/*/lab-results"},
-        "directory", new String[] {"/api/v1/specialists", "/api/v1/specialists/**", "/api/v1/admin/specialists/**",
-            "/api/v1/bookings", "/api/v1/bookings/**"},
-        "research", new String[] {"/api/v1/research/**", "/api/v1/admin/research/**"});
+            "/api/v1/patients/*/adherence"}),
+        Map.entry("cpip", new String[] {"/api/v1/patients/*/family-history", "/api/v1/patients/*/genetic-results", "/api/v1/patients/*/lab-results"}),
+        Map.entry("directory", new String[] {"/api/v1/specialists", "/api/v1/specialists/**", "/api/v1/admin/specialists/**",
+            "/api/v1/bookings", "/api/v1/bookings/**"}),
+        Map.entry("research", new String[] {"/api/v1/research/**", "/api/v1/admin/research/**"}),
+        // #12 — the crisis check (/api/v1/safety/crisis-check) is deliberately NOT gated
+        Map.entry("psychology", new String[] {"/api/v1/psychologist/**", "/api/v1/patients/*/psych-sessions", "/api/v1/psych-sessions/**",
+            "/api/v1/patients/*/psych-notes", "/api/v1/patients/*/homework", "/api/v1/homework/**", "/api/v1/psychology/**",
+            "/api/v1/patients/*/screenings"}),
+        Map.entry("chronic", new String[] {"/api/v1/chronic/**", "/api/v1/patients/*/chronic-programs",
+            "/api/v1/patients/*/risk-scores/**"}));
 
     private final FeatureGate gate;
 

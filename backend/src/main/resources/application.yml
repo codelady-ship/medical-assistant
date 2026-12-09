@@ -44,6 +44,8 @@ medassist:
       cpip: false
       directory: false
       research: false
+      psychology: false
+      chronic: false
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}

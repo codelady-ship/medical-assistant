@@ -32,6 +32,7 @@ import { addToMyPatients } from './doctor/doctor'
 import { AdminSpecialists } from './directory/AdminSpecialists'
 import { afterOwnEdit, bookable } from './directory/directory'
 import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
+import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/PsychCards'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
@@ -261,6 +262,9 @@ export default function App() {
             onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
         )}
 
+        {user?.role === 'psychologist' && screen.name === 'home' && (
+          <PsychWorkspace fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
+        )}
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
           <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
             me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
@@ -307,10 +311,14 @@ export default function App() {
                 </>
               ) : null}
               limits={activeLimits(db.limitSets, m.id)}
-              labReports={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) ? (
+              labReports={<>{user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) ? (
                 <LabReports key={m.id} reports={m.labReports ?? []}
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
               ) : null}
+              <PsychPatientCard member={m} pros={db.pros} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })}
+                viewer={{ fin: user.fin, role: user.role, isPatient: user.role === 'family' && m.fin === user.fin }} />
+              <ChronicCard member={m} readings={db.readings} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}
+                onChange={(psychology) => update({ ...db, psychology })} /></>}
               readings={db.readings.filter((r) => r.memberId === m.id)}
               psych={db.psych.filter((c) => c.memberId === m.id)} isDoctor={user.role === 'doctor'}
               onAddPsych={(c) => update({ ...db, psych: [...db.psych, c] })}

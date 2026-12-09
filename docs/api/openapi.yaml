@@ -970,6 +970,194 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/psychologist/patients:
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Psychologist dashboard: patients who granted a psychology consent, next session, attendance, open homework."
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/psych-sessions:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Psychologist (explicit psychology consent) schedules a session; first/repeat is set by the server."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Session history with shared summary (patient: all; psychologist: own sessions only)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/psych-sessions/{id}/status:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "attended | missed | cancelled from scheduled only; patient may only cancel."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/psych-notes:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Append-only note with tier private | shared-summary | safety."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Notes filtered by tier for the caller; doctor needs explicit mental-health-safety consent and sees safety only."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/homework:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Psychologist assigns homework."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Homework list (patient: all; psychologist: own)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/homework/{id}/done:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Patient marks homework done."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/psychology/instruments:
+    get:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Screening instruments and whether each is validated for AZ use (PHQ-9, GAD-7, WHO-5 are not)."
+      responses:
+        '200': { description: OK }
+  /api/v1/patients/{patientId}/screenings:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: psychology
+      summary: "Raw score only, skipped items counted, no label or diagnosis; 409 for an unvalidated instrument."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/safety/crisis-check:
+    post:
+      tags: [psychology]
+      x-status: implemented
+      x-issue: 12
+      summary: "Deterministic crisis keyword check, independent of AI and flags; returns emergency contacts; text never stored."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+  /api/v1/chronic/templates:
+    get:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Chronic tracking templates (hypertension, diabetes, cardiac) and risk calculators (all disabled until #19)."
+      responses:
+        '200': { description: OK }
+  /api/v1/patients/{patientId}/chronic-programs:
+    post:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Patient or treating clinician enrols in a template."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Enrolled templates with the latest observation per metric (no thresholds, no scores)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/risk-scores/{calculator}:
+    post:
+      tags: [chronic]
+      x-status: implemented
+      x-issue: 12
+      x-feature-flag: chronic
+      summary: "Always 409 while no calculator is validated and approved in the model registry (#19)."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: calculator, in: path, required: true, schema: { type: string } }
+      responses:
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

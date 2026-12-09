@@ -20,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ConsentService {
 
-    public static final Set<String> SCOPES = Set.of("summary", "dialysis", "dialysis-entry", "vitals", "timeline", "alerts", "notes", "medications", "medication-entry", "family-history", "genetics", "labs", "lab-entry");
+    public static final Set<String> SCOPES = Set.of("summary", "dialysis", "dialysis-entry", "vitals", "timeline", "alerts", "notes", "medications", "medication-entry", "family-history", "genetics", "labs", "lab-entry",
+        "psychology", "mental-health-safety", "imaging");
     static final Duration MAX_DURATION = Duration.ofDays(366);
 
     public record Grant(UUID granteeId, List<String> scopes, String purpose, OffsetDateTime expiresAt) {}
@@ -71,6 +72,13 @@ public class ConsentService {
         // #11 B174: genetic records are restricted — never shared for family monitoring, only for care
         if (g.scopes().contains("genetics") && !"care".equals(g.purpose())) {
             throw new ForbiddenException("Genetic records can only be shared with clinicians for care");
+        }
+        // #12 B200: psychological records are shared only for care, and only with the matching profession
+        if (g.scopes().contains("psychology") && !("care".equals(g.purpose()) && "psychologist".equals(granteeRole))) {
+            throw new ForbiddenException("Psychology records can only be shared with a psychologist for care");
+        }
+        if (g.scopes().contains("mental-health-safety") && !("care".equals(g.purpose()) && "doctor".equals(granteeRole))) {
+            throw new ForbiddenException("Mental-health safety information can only be shared with a doctor for care");
         }
         switch (g.purpose()) {
             case "family-monitoring" -> {

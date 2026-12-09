@@ -32,6 +32,7 @@ public class AccessPolicy {
                 // #9: a patient may also consent to a specific clinician (e.g. a consultant) for chosen scopes.
                 return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
             case "caregiver":
+            case "psychologist":   // #12: never implicit access — only the patient's consent
                 return hasActiveConsent(user, patientId, scope) ? Optional.of(Basis.CONSENT) : Optional.empty();
             default:
                 return Optional.empty();
@@ -58,6 +59,18 @@ public class AccessPolicy {
             return Optional.of(Basis.CONSENT);
         }
         return Optional.empty();
+    }
+
+    /**
+     * An explicit, unexpired, unrevoked consent for exactly this scope — a care relationship does NOT count.
+     * Used for restricted categories (#12 mental-health safety notes, psychology) where the patient decides.
+     */
+    public boolean hasExplicitConsent(CurrentUser user, UUID patientId, String scope) {
+        return hasActiveConsent(user, patientId, scope);
+    }
+
+    public boolean isPatientSelf(CurrentUser user, UUID patientId) {
+        return user.is("patient") && isOwnRecord(user, patientId);
     }
 
     private boolean isOwnRecord(CurrentUser user, UUID patientId) {
