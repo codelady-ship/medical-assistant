@@ -82,6 +82,7 @@ test('dialysis member page with trends, chat entry and preview', async ({ page }
 })
 
 test('psychology patient card, chronic tracking and psychologist workspace (#12)', async ({ page }) => {
+  test.setTimeout(90_000) // several logins + axe runs
   await login(page, '5ABC123')
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   await page.getByRole('region', { name: 'Xroniki xəstəlik izləmə' }).getByRole('button', { name: '+ Diabet' }).click()
@@ -93,6 +94,7 @@ test('psychology patient card, chronic tracking and psychologist workspace (#12)
 })
 
 test('e-prescription panel, supply request card and pharmacy desk (#13, #18)', async ({ page }) => {
+  test.setTimeout(90_000) // several logins + axe runs
   await login(page, '1DOC001', 'Həkim')
   await page.locator('#pf').fill('5ABC123')
   await page.locator('section', { has: page.getByRole('heading', { name: 'Pasiyenti tap' }) }).getByRole('button', { name: 'Göstər' }).click()
