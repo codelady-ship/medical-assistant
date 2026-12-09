@@ -76,9 +76,9 @@
       "pr": null
     }
   },
-  "lastSession": "2026-12-08T17:30:00+04:00",
-  "currentDay": 5,
-  "currentIssue": 21,
+  "lastSession": "2026-12-09T10:00:00+04:00",
+  "currentDay": 6,
+  "currentIssue": 12,
   "completedIssues": [
     1,
     2,
@@ -89,18 +89,20 @@
     7,
     8,
     9,
+    10,
+    11,
+    17,
+    21,
     24
   ],
-  "openPRs": [
-    37
-  ],
+  "openPRs": [],
   "blockers": [
     "Docker bu kompüterdə yoxdur — PostgreSQL testləri embedded/Testcontainers CI-da",
     "image(3).webp (hero ssenari 2) tapılmayıb",
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
-    "Gecikmə: təqvim Gün 5 (8 dek), iş Gün 5-in sonunda; Gün 6 və 7 9–10 dekabrda"
+    "Gün 6 təqvim üzrə (9 dek) başladı; Gün 7 sabah (10 dek)"
   ],
-  "nextAction": "1) PR #37 CI yaşıl → merge (Closes #10 #11 #17 #21) → Vercel + prod-smoke. 2) Gün 6: #12, #13, #18, #22. 3) Gün 7: #14, #15, #19, #23.",
+  "nextAction": "Gün 6: #12 → #13 → #18 → #22 (bir PR), CI yaşıl → merge → Vercel + prod-smoke. Sonra Gün 7: #14, #15, #19, #23.",
   "evidence": [
     {
       "issue": 1,
@@ -172,8 +174,11 @@
         17,
         21
       ],
-      "result": "local: backend 96/96 (NotificationTest 6, CpipTest 5, DirectoryTest 5, ResearchTest 4, OpenApiContract ✓); vitest directory+research 7/7; tsc ok. CI result in PR",
-      "date": "2026-12-08"
+      "result": "local: backend 96/96 (NotificationTest 6, CpipTest 5, DirectoryTest 5, ResearchTest 4, OpenApiContract ✓); vitest directory+research 7/7; tsc ok. CI ✓ main; prod-smoke ✓",
+      "date": "2026-12-08",
+      "merge": "9eeb916",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/48082681502",
+      "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/48131019041"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -187,11 +192,11 @@
     "7": "done: merged PR #35 (e0683e7), CI + prod-smoke green; closed",
     "8": "done: merged PR #36 (8d4af22), CI + prod-smoke green; closed. Clinical sign-off of emergency-symptom list pending",
     "9": "done: merged PR #36; server FIN lookup (HMAC, rate-limited, audited), my patients, author-only notes; closed",
-    "24": "done: merged PR #36; Expo SDK 58 shell, secure store, https-only client; not run on a device/emulator yet",
-    "10": "implemented on PR #37: notification engine, escalation, sandbox SMS/push (generic ≤160), medication reminders/adherence (self-report ≠ proof); booking confirmations to both parties (A139)",
-    "11": "implemented on PR #37: pedigree with caveat, restricted genetics (VUS never pathogenic, care-only), immutable lab results with provenance",
-    "17": "implemented on PR #37: V7 directory, credential status under-review/verified/suspended with append-only log, verified-only listing+booking, sandbox payment, first-session pricing set by specialist (never invented), reviews only after attended appointment; prototype admin verified-doctors + clinics pages",
-    "21": "implemented on PR #37: V8 research studies with ethics approval (not by creator), patient opt-in/withdrawal, aggregate-only with configurable k (unset = nothing released) and complementary suppression; negative test: researcher gets 403/404 on every patient endpoint; prototype researcher panel"
+    "10": "done: merged PR #37 (9eeb916), CI + prod-smoke green; closed. notification engine, escalation, sandbox SMS/push (generic ≤160), medication reminders/adherence (self-report ≠ proof); booking confirmations to both parties (A139)",
+    "11": "done: merged PR #37 (9eeb916), CI + prod-smoke green; closed. pedigree with caveat, restricted genetics (VUS never pathogenic, care-only), immutable lab results with provenance",
+    "17": "done: merged PR #37 (9eeb916), CI + prod-smoke green; closed. V7 directory, credential status under-review/verified/suspended with append-only log, verified-only listing+booking, sandbox payment, first-session pricing set by specialist (never invented), reviews only after attended appointment; prototype admin verified-doctors + clinics pages",
+    "21": "done: merged PR #37 (9eeb916), CI + prod-smoke green; closed. V8 research studies with ethics approval (not by creator), patient opt-in/withdrawal, aggregate-only with configurable k (unset = nothing released) and complementary suppression; negative test: researcher gets 403/404 on every patient endpoint; prototype researcher panel",
+    "24": "done: merged PR #36; Expo SDK 58 shell, secure store, https-only client; not run on a device/emulator yet"
   },
   "ownerDecisions": [
     {
@@ -247,6 +252,10 @@
     {
       "pr": 36,
       "merge": "8d4af22"
+    },
+    {
+      "pr": 37,
+      "merge": "9eeb916"
     }
   ],
   "closedPlaceholderPRs": [
@@ -265,5 +274,6 @@
       "pr": 31,
       "bug": "?link= code parsed with /D/g instead of /D/g"
     }
-  ]
+  ],
+  "labels": "2026-12-09: gün-1…gün-7, sahə: backend/frontend/mobil/CI-infra/interop, klinik təhlükəsizlik, klinik təsdiq lazım, təhlükəsizlik/məxfilik, test, status: işdə/bloklanıb/qismən — bütün issue/PR-lara tətbiq olundu; başlıqlar “[Gün N] AZ / EN” formatında"
 }
