@@ -1,0 +1,11 @@
+{
+  "//": "Pure core logic, tested by the root vitest run without Expo installed. Expo-free on purpose.",
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "skipLibCheck": true
+  }
+}

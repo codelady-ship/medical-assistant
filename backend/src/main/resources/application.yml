@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: medassist-core
+  main:
+    banner-mode: off
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/medassist}
+    username: ${DB_USER:medassist}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema; Hibernate only checks it matches
+  flyway:
+    # db/seed holds SYNTHETIC demo data (ADR-0003); set MEDASSIST_SEED_LOCATION= (empty) to skip it.
+    locations: classpath:db/migration,${MEDASSIST_SEED_LOCATION:classpath:db/seed}
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+medassist:
+  # ADR-0003: only "synthetic" is accepted until clinical/legal approval.
+  data-mode: ${MEDASSIST_DATA_MODE:synthetic}
+  features:
+    flags:
+      dialysis: false
+      doctor-fin-lookup: false
+      ai-assistant: false
+      family-accounts: false
+      clinical-alerts: false
+      notifications: false
+      cpip: false
+      directory: false
+      research: false
+  fin:
+    # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
+    hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
+    lookups-per-hour: 30
+  notifications:
+    scheduler-enabled: false
+    escalate-after-minutes: 15
+  research:
+    # #21 small-cell suppression threshold k, set by the data-protection officer. Unset (0) = nothing is released.
+    k-min: ${MEDASSIST_RESEARCH_K_MIN:0}
+  alerts:
+    # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
+    demo-rules-enabled: false
+
+logging:
+  pattern:
+    # No request bodies or identifiers are logged by default (threat model I-2).
+    console: "%d{ISO8601} %-5level [%thread] %logger{36} - %msg%n"

@@ -34,8 +34,13 @@ const EXPLAIN = {
   },
 } as const
 
-export function checkReading(r: DialysisReading, prev?: DialysisReading): Alert[] {
-  const L = DEMO_LIMITS
+export type Limits = { [K in keyof typeof DEMO_LIMITS]: number }
+
+/**
+ * L: the patient's clinician-approved limits (#8), or the labelled DEMO limits when none exist.
+ * Every alert carries where its limit came from (B143).
+ */
+export function checkReading(r: DialysisReading, prev?: DialysisReading, L: Limits = DEMO_LIMITS, source = 'DEMO hədd'): Alert[] {
   const out: Alert[] = []
 
   if (prev) {
@@ -56,7 +61,7 @@ export function checkReading(r: DialysisReading, prev?: DialysisReading): Alert[
 
   if (r.feelsBad) out.push({ level: 'warn', text: 'Özünü pis hiss edir' })
 
-  return out
+  return out.map((a) => ({ ...a, source }))
 }
 
 export function worst(alerts: Alert[]): Level {
@@ -66,11 +71,11 @@ export function worst(alerts: Alert[]): Level {
 }
 
 /** Üzvün son ölçməsi üçün siqnallar */
-export function latestAlerts(readings: DialysisReading[]): Alert[] {
+export function latestAlerts(readings: DialysisReading[], L?: Limits, source?: string): Alert[] {
   const sorted = [...readings].sort((a, b) => a.date.localeCompare(b.date))
   const last = sorted[sorted.length - 1]
   if (!last) return []
-  return checkReading(last, sorted[sorted.length - 2])
+  return checkReading(last, sorted[sorted.length - 2], L, source)
 }
 
 
@@ -86,10 +91,10 @@ export function checkPsych(c: PsychCheck): Alert[] {
 }
 
 /** Həkim üçün: indiyədək olan bütün problemlər, tarixi ilə (yenidən köhnəyə) */
-export function history(readings: DialysisReading[], psych: PsychCheck[]): HistoryEvent[] {
+export function history(readings: DialysisReading[], psych: PsychCheck[], L?: Limits, source?: string): HistoryEvent[] {
   const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
   const ev: HistoryEvent[] = []
-  asc.forEach((r, i) => checkReading(r, asc[i - 1]).forEach((a) => ev.push({ date: r.date, kind: 'fiziki', level: a.level, text: a.text })))
+  asc.forEach((r, i) => checkReading(r, asc[i - 1], L, source).forEach((a) => ev.push({ date: r.date, kind: 'fiziki', level: a.level, text: a.text })))
   psych.forEach((c) => checkPsych(c).forEach((a) => ev.push({ date: c.date, kind: 'psixoloji', level: a.level, text: a.text })))
   return ev.sort((a, b) => b.date.localeCompare(a.date))
 }

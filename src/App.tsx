@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
+import { parseLinkCode } from './linkCode'
+import { useI18n } from './i18n/I18n'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
-import { checkReading, latestAlerts, worst } from './rules'
+import { ChatEntry } from './dialysis/ChatEntry'
+import { DialysisTrends } from './dialysis/DialysisTrends'
+import { num, validate, type Draft, type Problem } from './dialysis/entry'
+import { isReviewed, weightChange } from './dialysis/trends'
+import { checkReading, latestAlerts, worst, type Limits } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
@@ -16,13 +22,24 @@ import { PinLogin, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
 import { keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
+import { FamilyHub } from './family/FamilyHub'
+import { AdminPlans } from './family/AdminPlans'
+import { planPrice } from './family/family'
+import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
+import { activeLimits } from './alerts/limits'
+import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
+import { addToMyPatients } from './doctor/doctor'
+import { AdminSpecialists } from './directory/AdminSpecialists'
+import { afterOwnEdit, bookable } from './directory/directory'
+import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
 export default function App() {
+  const { t, lang, setLang } = useI18n()
   const [db, setDb] = useState(load)
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
@@ -30,7 +47,7 @@ export default function App() {
   const [aa, setAa] = useState(false)
   const [keys, setKeys] = useState<CloudKeys | null>(null)
   const [cloudAt, setCloudAt] = useState<string>('')
-  const [linkCode] = useState(() => new URLSearchParams(location.search).get('link')?.replace(/D/g, '') ?? '')
+  const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
@@ -73,7 +90,8 @@ export default function App() {
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
     const prev = db.readings.filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
-    const danger = checkReading(r, prev).filter((a) => a.level === 'danger')
+    const { L, source } = activeLimits(db.limitSets, r.memberId)
+    const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
     if (m && danger.length) {
       const toFins = [...new Set([m.ownerFin, m.fin, ...(m.contacts ?? []).map((c) => c.fin)])]
@@ -88,32 +106,34 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label="Ana səhifə">Ailə Sağlıq Köməkçisi</button>
-        <nav className="navlinks" aria-label="Menyu">
-          {!user && <><a href="#kime">Kimə kömək edirik</a><a href="#nece">Necə işləyir</a></>}
-          <button onClick={() => setScreen({ name: 'support' })}>Təlimlər</button>
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>Psixoloq</button>}
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>AI məsləhət</button>}
-          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>Həkim tap</button>}
-          {user && <button onClick={() => setScreen({ name: 'research' })}>Elmi analiz</button>}
-          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>💻 Web</button>}
+        <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
+        <nav className="navlinks" aria-label={t('nav.menu')}>
+          {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
+          <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>{t('nav.ai')}</button>}
+          {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>{t('nav.findPro')}</button>}
+          {user && <button onClick={() => setScreen({ name: 'research' })}>{t('nav.research')}</button>}
+          {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>{t('nav.web')}</button>}
         </nav>
         <div className="navright">
-          {user && <span className="cloud" title="Məlumatlar serverdə şifrəli saxlanılır">{cloudAt === 'xəta' ? '☁️ ✕' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          {user && <span className="cloud" title={t('nav.cloud')}>{cloudAt === 'xəta' ? '☁️ ✕' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          {/* Visible text is the target language's own name (lang attribute set), so screen readers pronounce it correctly. */}
+          <button className="langbtn" lang={lang === 'az' ? 'en' : 'az'} aria-label={t('lang.switch')} title={t('lang.switch')} onClick={() => setLang(lang === 'az' ? 'en' : 'az')}>{t('lang.code')}</button>
           <div className="aa">
-            <button onClick={() => setAa(!aa)} aria-expanded={aa} aria-label="Yazı ölçüsü və kontrast">Aa</button>
+            <button onClick={() => setAa(!aa)} aria-expanded={aa} aria-label={t('view.button')}>Aa</button>
             {aa && (
-              <div className="aapop" role="dialog" aria-label="Görünüş">
-                <p>Yazı ölçüsü</p>
+              <div className="aapop" role="dialog" aria-label={t('view.dialog')}>
+                <p>{t('view.textSize')}</p>
                 <div className="row">{SIZES.map((s, i) => (
-                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-label={`Yazı ölçüsü ${i + 1}`}>A</button>
+                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-label={t('view.sizeN', { n: i + 1 })}>A</button>
                 ))}</div>
-                <button className="wide" onClick={() => setContrast(!contrast)}>{contrast ? 'Adi rəng' : 'Güclü kontrast'}</button>
+                <button className="wide" onClick={() => setContrast(!contrast)}>{contrast ? t('view.contrastOff') : t('view.contrastOn')}</button>
               </div>
             )}
           </div>
-          {user ? <button onClick={logout}>Çıxış</button>
-            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>Daxil ol</button>}
+          {user ? <button onClick={logout}>{t('nav.logout')}</button>
+            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>{t('nav.login')}</button>}
         </div>
       </header>
 
@@ -130,28 +150,28 @@ export default function App() {
               onHow={() => document.getElementById('nece')?.scrollIntoView({ behavior: 'smooth' })} />
             <section id="kime" className="band-iris">
               <div className="wrap">
-                <h2>Kimə kömək edirik</h2>
-                <p className="sub">Xərçəngli xəstəyə, hamiləyə, xroniki xəstəyə və psixoloji dəstəyə ehtiyacı olan hər kəsə — özünə, ailəsinə və həkiminə.</p>
+                <h2>{t('who.title')}</h2>
+                <p className="sub">{t('who.sub')}</p>
                 <div className="who">
-                  <article><span className="wico" aria-hidden>🎗️</span><h3>Xərçənglə mübarizə aparanlar</h3><p>Müalicə dövründə gündəlik izləmə, yan təsirlər barədə rəsmi mənbələr (NCI, NICE), ailə ağacı üzrə irsi risk siqnalı — və sizin, ailənizin psixoloji dəstəyi.</p></article>
-                  <article><span className="wico" aria-hidden>🤰</span><h3>Hamilə və yeni analar</h3><p>Təhlükə əlamətləri, doğuşdan sonrakı əhval, körpə baxımı — ÜST və NHS tövsiyələri ilə, psixoloq dəstəyi ilə.</p></article>
-                  <article><span className="wico" aria-hidden>🩺</span><h3>Xəstələr və yaşlılar</h3><p>Dializ, təzyiq, gündəlik ölçmələr. Təhlükə olanda xəbərdarlıq həm sizə, həm qızınıza, həyat yoldaşınıza gedir.</p></article>
-                  <article><span className="wico" aria-hidden>🧠</span><h3>Psixoloji dəstək</h3><p>Stress, narahatlıq, valideynlik, həyat qərarları. Səsli danışın — rəqəmsal psixoloq dinləyir, sual verir, lazım olsa real psixoloqa yönləndirir.</p></article>
-                  <article><span className="wico" aria-hidden>👨‍👩‍👧</span><h3>Bütün ailə</h3><p>Uşaqdan yaşlıya hər yaş üçün. Ailə psixoloqu hər üzvlə ayrıca danışır, sonra ailəyə birlikdə yol göstərir.</p></article>
+                  <article><span className="wico" aria-hidden>🎗️</span><h3>{t('who.cancer.t')}</h3><p>{t('who.cancer.p')}</p></article>
+                  <article><span className="wico" aria-hidden>🤰</span><h3>{t('who.preg.t')}</h3><p>{t('who.preg.p')}</p></article>
+                  <article><span className="wico" aria-hidden>🩺</span><h3>{t('who.chronic.t')}</h3><p>{t('who.chronic.p')}</p></article>
+                  <article><span className="wico" aria-hidden>🧠</span><h3>{t('who.psych.t')}</h3><p>{t('who.psych.p')}</p></article>
+                  <article><span className="wico" aria-hidden>👨‍👩‍👧</span><h3>{t('who.family.t')}</h3><p>{t('who.family.p')}</p></article>
                 </div>
               </div>
             </section>
             <section id="nece" className="band-lav">
               <div className="wrap">
-                <h2>Necə işləyir</h2>
+                <h2>{t('how.title')}</h2>
                 <div className="steps">
-                  <article className="step"><b>1</b><h3>FİN kodla daxil olun</h3><p>Bank tətbiqi kimi: FİN + 4 rəqəmli PIN. Məlumatlarınız şifrəli saxlanılır — telefonu dəyişsəniz də geri gəlir.</p></article>
-                  <article className="step"><b>2</b><h3>Danışın və ya yazın</h3><p>Nə narahat edir? Köməkçi əvvəlcə dəqiqləşdirici suallar verir — tələsik nəticə çıxarmır.</p></article>
-                  <article className="step"><b>3</b><h3>Sübutla cavab</h3><p>Hər fikir 30+ elmi məqalədən yoxlanılmış sitatla. Həkiminiz mənbəni açır, əsas cümlələr sarı işarəlidir.</p></article>
-                  <article className="step"><b>4</b><h3>Real mütəxəssis</h3><p>Lazım olanda həkim və ya psixoloqla onlayn/oflayn görüş. Reytinq yalnız real pasiyent rəylərindən.</p></article>
+                  <article className="step"><b>1</b><h3>{t('how.1.t')}</h3><p>{t('how.1.p')}</p></article>
+                  <article className="step"><b>2</b><h3>{t('how.2.t')}</h3><p>{t('how.2.p')}</p></article>
+                  <article className="step"><b>3</b><h3>{t('how.3.t')}</h3><p>{t('how.3.p')}</p></article>
+                  <article className="step"><b>4</b><h3>{t('how.4.t')}</h3><p>{t('how.4.p')}</p></article>
                 </div>
                 <div className="trust">
-                  <span>📚 Europe PMC · ÜST · NHS · FDA</span><span>🔒 Şifrəli, yalnız sizin razılığınızla paylaşılır</span><span>⚖️ Pulla reklam yoxdur</span>
+                  <span>{t('trust.sources')}</span><span>{t('trust.private')}</span><span>{t('trust.ads')}</span>
                 </div>
               </div>
             </section>
@@ -169,7 +189,29 @@ export default function App() {
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
             readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
-            onPlans={() => setScreen({ name: 'plans' })} />
+            onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} limitsFor={(id) => activeLimits(db.limitSets, id)} />
+        )}
+
+        {user?.role === 'family' && screen.name === 'hub' && (
+          <FamilyHub fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
+            onBack={() => setScreen({ name: 'home' })} onOpen={(id) => setScreen({ name: 'member', id })}
+            onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
+            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} />
+        )}
+
+        {user?.role === 'admin' && screen.name === 'home' && (
+          <AdminPlans config={db.planConfig} today={today()} onSave={(planConfig) => update({ ...db, planConfig })} />
+        )}
+        {user?.role === 'admin' && screen.name === 'home' && (
+          <AdminSpecialists pros={db.pros} log={db.credLog} adminFin={user.fin} k={db.research.k}
+            onChange={(pros, credLog) => update({ ...db, pros, credLog })} onK={(k) => update({ ...db, research: { ...db.research, k } })} />
+        )}
+        {user?.role === 'researcher' && screen.name === 'home' && (
+          <ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} />
+        )}
+        {user?.role === 'family' && screen.name === 'home' && (
+          <ResearchConsent members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)} optedIn={db.research.optedIn}
+            onChange={(optedIn) => update({ ...db, research: { ...db.research, optedIn } })} />
         )}
 
         {user?.role === 'family' && screen.name === 'addMember' && (
@@ -204,7 +246,7 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'pros' && (
-          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
             onBack={() => setScreen({ name: 'home' })}
             onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
         )}
@@ -216,7 +258,7 @@ export default function App() {
 
         {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
           <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
-            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), p] })} />
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
         )}
 
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
@@ -231,7 +273,7 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'plans' && (
-          <Plans sub={activeSub(db, user.fin)} onBack={() => setScreen({ name: 'home' })} onChoose={(plan) => {
+          <Plans sub={activeSub(db, user.fin)} price={(p) => planPrice(db.planConfig, p)} onBack={() => setScreen({ name: 'home' })} onChoose={(plan) => {
             const cur = activeSub(db, user.fin)
             const start = cur ? cur.end : today()
             const sub: Subscription = { ownerFin: user.fin, plan, start: cur ? cur.start : start, end: addPlan(start, plan) }
@@ -240,7 +282,14 @@ export default function App() {
         )}
 
         {user?.role === 'doctor' && screen.name === 'home' && (
-          <DoctorSearch members={db.members} onOpen={(id) => setScreen({ name: 'member', id })} />
+          <DoctorSearch members={db.members} onOpen={(id) => {
+            update({ ...db, myPatients: addToMyPatients(db.myPatients, user.fin, id) })
+            setScreen({ name: 'member', id })
+          }} />
+        )}
+        {user?.role === 'doctor' && screen.name === 'home' && (
+          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={db.readings} notices={db.notices}
+            fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} />
         )}
 
         {user && screen.name === 'member' && (() => {
@@ -248,6 +297,16 @@ export default function App() {
           if (!m) return null
           return (
             <MemberPage member={m} canEdit={user.role === 'family'}
+              doctorTools={user.role === 'doctor' ? (
+                <>
+                  <DoctorAlerts me={user.fin} notices={db.notices.filter((n) => n.memberId === m.id)}
+                    onAck={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })} />
+                  <ThresholdEditor key={m.id} member={m} sets={db.limitSets} me={user.fin} today={today()}
+                    onChange={(limitSets) => update({ ...db, limitSets })} />
+                  <ClinicalNotes memberId={m.id} notes={db.clinicalNotes} me={user.fin} onChange={(clinicalNotes) => update({ ...db, clinicalNotes })} />
+                </>
+              ) : null}
+              limits={activeLimits(db.limitSets, m.id)}
               labReports={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) ? (
                 <LabReports key={m.id} reports={m.labReports ?? []}
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
@@ -267,25 +326,26 @@ export default function App() {
       </main>
 
       <footer className="disclaimer">
-        Bu proqram həkimi əvəz etmir və diaqnoz qoymur. Təcili halda <b>103</b>-ə zəng edin.
-        Hazırda yalnız <b>demo (uydurma) məlumat</b> istifadə olunur.
+        {t('footer.1')} <b>103</b>{t('footer.2')}{' '}
+        {t('footer.3')} <b>{t('footer.demo')}</b> {t('footer.4')}
       </footer>
     </div>
   )
 }
 
-function StatusBadge({ readings }: { readings: DialysisReading[] }) {
-  const alerts = latestAlerts(readings)
+function StatusBadge({ readings, limits }: { readings: DialysisReading[]; limits: { L: Limits; source: string } }) {
+  const alerts = latestAlerts(readings, limits.L, limits.source)
   const lvl = readings.length ? worst(alerts) : 'ok'
   return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
 }
 
-function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch }: {
+function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch, onHub, limitsFor }: {
   members: Member[]; readings: DialysisReading[]; onOpen: (id: string) => void; onAdd: () => void
-  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void
+  sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void; onHub: () => void
+  limitsFor: (memberId: string) => { L: Limits; source: string }
 }) {
   const problems = members
-    .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id)) }))
+    .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id), limitsFor(m.id).L, limitsFor(m.id).source) }))
     .filter((x) => worst(x.alerts) !== 'ok')
   return (
     <section>
@@ -300,6 +360,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
         <span>{sub ? `Abunə: ${sub.plan === 'monthly' ? 'aylıq' : 'illik'}, ${sub.end} tarixinədək` : 'Abunə yoxdur'}</span>
         <button onClick={onPlans}>{sub ? 'Abunəni idarə et' : 'Abunə ol (aylıq / illik)'}</button>
       </div>
+      <button className="big hubbtn" onClick={onHub}>Ailə paneli: xəbərdarlıqlar, təqvim, sənədlər</button>
       <h2>Ailə üzvləri</h2>
       {members.length === 0 && <p>Hələ heç kim əlavə edilməyib.</p>}
       <div className="list">
@@ -307,7 +368,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
           <button key={m.id} className="memberrow" onClick={() => onOpen(m.id)}>
             <span className="mname">{m.name}</span>
             <span className="msub">Dializ · FİN {m.fin}</span>
-            <StatusBadge readings={readings.filter((r) => r.memberId === m.id)} />
+            <StatusBadge readings={readings.filter((r) => r.memberId === m.id)} limits={limitsFor(m.id)} />
           </button>
         ))}
       </div>
@@ -366,7 +427,7 @@ function DoctorSearch({ members, onOpen }: { members: Member[]; onOpen: (id: str
         onKeyDown={(e) => e.key === 'Enter' && search()} />
       {msg && <p className="error" role="alert">{msg}</p>}
       <button className="primary big" onClick={search}>Göstər</button>
-      <p className="hint">Növbəti mərhələdə: həkim yalnız pasiyentin icazəsi ilə görəcək.</p>
+      <p className="hint">Demo: serverdə axtarış yalnız müalicə əlaqəsi və ya pasiyentin razılığı ilə, məqsəd göstərilərək və audit ilə işləyir.</p>
     </section>
   )
 }
@@ -376,10 +437,17 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['weightBefore', 'Çəki dializdən ƏVVƏL (kq)'], ['weightAfter', 'Çəki dializdən SONRA (kq)'],
   ['sysBefore', 'Təzyiq əvvəl — yuxarı'], ['diaBefore', 'Təzyiq əvvəl — aşağı'],
   ['sysAfter', 'Təzyiq sonra — yuxarı'], ['diaAfter', 'Təzyiq sonra — aşağı'],
-  ['pulse', 'Nəbz'], ['ufLiters', 'Çəkilən maye (litr)'],
+  ['pulse', 'Nəbz'], ['ufLiters', 'Ölçülmüş maye çəkilməsi (L) — aparat/heyət göstərirsə, istəyə bağlı'],
 ]
+const PROBLEM_TEXT: Record<Problem['code'], string> = {
+  required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
+  range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
+  bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
+  future: 'Tarix gələcəkdə ola bilməz',
+}
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports }: {
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits }: {
+  doctorTools: React.ReactNode; limits: { L: Limits; source: string }
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
   onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
@@ -394,13 +462,25 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
 
-  const submit = () => {
-    const nums = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(String(v).replace(',', '.'))]))
-    if (Object.values(nums).some((n) => !n || n < 0)) return setErr('Bütün xanaları rəqəmlə doldurun')
-    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad, note, ...(nums as Record<keyof typeof EMPTY, number>) })
+  const save = (d: Draft, bad: boolean, text: string): string | null => {
+    const problems = validate(d, date)
+    if (problems.length) return PROBLEM_TEXT[problems[0].code]
+    const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
+      ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     setSent(notified ? (notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib') : null)
+    return null
+  }
+  const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
+  const submit = () => {
+    const problem = save(draftFromForm(), feelsBad, note)
+    if (problem) return setErr(problem)
     setForm(EMPTY); setFeelsBad(false); setNote(''); setErr('')
   }
+  const [chatErr, setChatErr] = useState('')
+  const formDraft = draftFromForm()
+  const formWeightChange = formDraft.weightBefore !== undefined && formDraft.weightAfter !== undefined
+    && !Number.isNaN(formDraft.weightBefore) && !Number.isNaN(formDraft.weightAfter)
+    ? weightChange({ weightBefore: formDraft.weightBefore, weightAfter: formDraft.weightAfter }) : null
 
   return (
     <section>
@@ -408,22 +488,25 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       <h2>{member.name}</h2>
       <p className="msub">FİN {member.fin}{member.birthYear ? ` · ${member.birthYear}` : ''} · Dializ</p>
 
-      {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} />}
+      {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} limits={limits} />}
+      {doctorTools}
       {isDoctor && <RxCheck member={member} events={events} readings={readings} />}
       <History member={member} events={events} canEdit={canEdit} isDoctor={isDoctor} onAdd={onAddEvent} onRemove={onRemoveEvent} onMeds={onMeds} />
       {labReports}
 
       {(() => {
-        const a = latestAlerts(readings)
+        const a = latestAlerts(readings, limits.L, limits.source)
         if (!readings.length) return null
         return (
           <div className={'alertbox ' + worst(a)}>
             <h3>Son vəziyyət: {LEVEL_TEXT[worst(a)]}</h3>
             {a.length > 0 && <AlertList alerts={a} onResearch={onResearch} />}
-            <p className="hint">İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.</p>
+            <p className="hint">Hədd: <b>{limits.source}</b>. İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.</p>
           </div>
         )
       })()}
+
+      <DialysisTrends readings={readings} />
 
       {canEdit && (
         <div className="card">
@@ -439,6 +522,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               </div>
             ))}
           </div>
+          {formWeightChange !== null && (
+            <p className="hint weightnote" aria-live="polite">Çəki fərqi: {formWeightChange} kq — bu, ölçülmüş maye çəkilməsi deyil.</p>
+          )}
           <label className="check">
             <input type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
             Özünü pis hiss edir
@@ -448,6 +534,16 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           {err && <p className="error" role="alert">{err}</p>}
           <button className="primary big" onClick={submit}>Yadda saxla</button>
         </div>
+      )}
+
+      {canEdit && (
+        <ChatEntry problems={chatErr}
+          onConfirm={(d) => setChatErr(save(d, !!d.feelsBad, '') ?? '')}
+          onEdit={(d) => {
+            setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
+            setFeelsBad(!!d.feelsBad)
+            document.getElementById('weightBefore')?.focus()
+          }} />
       )}
 
       {sent && (
@@ -463,21 +559,22 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {canEdit && <PsychForm memberId={member.id} onSave={onAddPsych} />}
 
       <h3>Tarixçə</h3>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Dializ tarixçəsi">
         <table>
           <thead>
-            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Maye</th><th>Vəziyyət</th></tr>
+            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Çəki fərqi</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Ölçülmüş maye</th><th>Yoxlanıb</th><th>Vəziyyət</th></tr>
           </thead>
           <tbody>
             {sorted.map((r) => {
               const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
               const prev = asc[asc.findIndex((x) => x.id === r.id) - 1]
-              const lvl = worst(checkReading(r, prev))
+              const lvl = worst(checkReading(r, prev, limits.L, limits.source))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td>
+                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} kq</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
-                  <td>{r.pulse}</td><td>{r.ufLiters} L</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
+                  <td>{isReviewed(r) ? 'həkim' : 'yox'}</td>
                   <td><span className={'badge ' + lvl}>{LEVEL_TEXT[lvl]}</span></td>
                 </tr>
               )

@@ -131,7 +131,7 @@ export default function LabReports({ reports, onChange }: {
 
 function Measurements({ items }: { items: LabMeasurement[] }) {
   return (
-    <div className="tablewrap">
+    <div className="tablewrap" tabIndex={0} role="region" aria-label="Analiz nəticələri">
       <table>
         <thead><tr>{fields.map(([key, label]) => <th key={key} scope="col">{label}</th>)}</tr></thead>
         <tbody>{items.map((item, i) => <tr key={i}>{fields.map(([key]) => <td key={key}>{item[key] || '—'}</td>)}</tr>)}</tbody>
