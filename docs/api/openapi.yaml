@@ -1158,6 +1158,156 @@ paths:
       responses:
         '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/specialists/me/offline-bookings:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Specialist blocks own slot for a phone or walk-in booking (no patient identifier stored)."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/specialists/me/calendar:
+    get:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Unified calendar (?from&to, ≤62 days): free, held, confirmed per channel, completed, no-show. Expired holds are released first."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string } }
+        - { name: to, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/outcome:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Specialist records completed | no-show after the start; completion returns the next free slot."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/bookings/{id}/cancel-by-specialist:
+    post:
+      tags: [directory]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: directory
+      summary: "Specialist cancels; sandbox payment hold released, slot reopens, patient notified."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/prescriptions:
+    post:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Treating doctor writes a prescription draft. Other roles 403 (psychologists never prescribe); no care relationship 404."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Approved and revoked prescriptions (drafts only to their author); medications scope."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}:
+    get:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Prescription status."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/approve:
+    post:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Prescriber approves with a MOCK signature (SHA-256 of the content, not a legal e-signature); controlled drugs need configured max validity."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/prescriptions/{id}/revoke:
+    post:
+      tags: [prescriptions]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: prescriptions
+      summary: "Prescriber revokes an approved prescription with a reason; approved content is otherwise immutable."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/integrations:
+    get:
+      tags: [fhir]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: fhir
+      summary: "Government adapters (myGov, TƏBİB, TRƏS, e-Resept): all sandbox, none live, no agreement."
+      responses:
+        '200': { description: OK }
+  /api/v1/integrations/fhir/import:
+    post:
+      tags: [fhir]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: fhir
+      summary: "Sandbox FHIR R4 Observation import: patient link, LOINC, UCUM and time checked; de-duplicated; sync logged; values UNVERIFIED for review."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/fhir-bundle:
+    get:
+      tags: [fhir]
+      x-status: implemented
+      x-issue: 13
+      x-feature-flag: fhir
+      summary: "FHIR R4 collection Bundle (Patient, Observation, AllergyIntolerance, MedicationRequest, Consent) for the patient or treating doctor; the FIN is never exported."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

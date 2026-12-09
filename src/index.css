@@ -532,3 +532,6 @@ table.changes td.changed { font-weight: 700; }
 .clinicalnotes label { display: grid; gap: .25rem; font-weight: 600; margin: .5rem 0; }
 .clinicalnotes textarea { min-height: 5rem; }
 .mypatients .list { list-style: none; padding: 0; }
+
+/* visually hidden, still read by screen readers (#13 revoke reason label) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

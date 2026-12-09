@@ -42,16 +42,26 @@ public class DirectoryService {
     public record Booking(UUID id, UUID slotId, UUID profileId, OffsetDateTime startsAt, String status, int amountMinor,
                           String paymentStatus, String provider) {}
 
+    /** #13 A188: one row per slot of the specialist's unified calendar (online, phone and walk-in). */
+    public record CalendarEntry(UUID slotId, OffsetDateTime startsAt, OffsetDateTime endsAt, String mode, String state,
+                                UUID bookingId, String channel, String label) {}
+
+    /** #13 A197: after a completed visit the response offers the next free slot. */
+    public record Outcome(Booking booking, OffsetDateTime nextFreeSlot) {}
+
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final NotificationService notifications;
     private final FeatureFlags flags;
+    private final int holdMinutes;
 
-    public DirectoryService(JdbcClient jdbc, AuditLog audit, NotificationService notifications, FeatureFlags flags) {
+    public DirectoryService(JdbcClient jdbc, AuditLog audit, NotificationService notifications, FeatureFlags flags,
+                            @org.springframework.beans.factory.annotation.Value("${medassist.booking.hold-minutes:10}") int holdMinutes) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.notifications = notifications;
         this.flags = flags;
+        this.holdMinutes = holdMinutes;
     }
 
     // ---- specialist side -----------------------------------------------------------------
@@ -172,15 +182,18 @@ public class DirectoryService {
         if (s.starts().isBefore(OffsetDateTime.now())) throw new IllegalArgumentException("Slot is in the past");
         boolean firstVisit = jdbc.sql("""
                 select count(*) from booking b join availability_slot a on a.id = b.slot_id
-                where a.profile_id = ? and b.patient_user = ? and b.status = 'confirmed'""")
+                where a.profile_id = ? and b.patient_user = ? and b.status in ('confirmed','completed')""")
             .params(s.profileId(), user.id()).query(Integer.class).single() == 0;
         Integer amount = firstVisit && "free".equals(s.first()) ? Integer.valueOf(0)
             : firstVisit && "discounted".equals(s.first()) ? s.firstPrice() : s.price();
         if (amount == null) throw new ConflictException("The specialist has not set a price yet");
+        expireHolds(slotId);
         UUID id = UUID.randomUUID();
         try {
-            jdbc.sql("insert into booking (id, slot_id, patient_user, status, amount_minor) values (?,?,?,?,?)")
-                .params(id, slotId, user.id(), amount == 0 ? "confirmed" : "pending-payment", amount).update();
+            // A192: a paid slot is only HELD until the sandbox payment; the hold lapses after holdMinutes (A193)
+            jdbc.sql("insert into booking (id, slot_id, patient_user, status, amount_minor, hold_expires_at) values (?,?,?,?,?,?)")
+                .params(id, slotId, user.id(), amount == 0 ? "confirmed" : "pending-payment", amount,
+                    amount == 0 ? null : OffsetDateTime.now().plusMinutes(holdMinutes)).update();
         } catch (org.springframework.dao.DuplicateKeyException e) {
             throw new ConflictException("This slot is already taken");
         }
@@ -190,10 +203,11 @@ public class DirectoryService {
     }
 
     /** A252: sandbox payment hold, then confirmation. No card data is accepted or stored. */
-    @Transactional
+    @Transactional(noRollbackFor = ConflictException.class)   // an expired hold stays expired
     public Booking pay(CurrentUser user, UUID bookingId) {
         Booking b = own(user, bookingId);
         if (!"pending-payment".equals(b.status())) throw new ConflictException("Nothing to pay");
+        if (expireHolds(b.slotId()) > 0) throw new ConflictException("The hold has expired; the slot was released");
         jdbc.sql("update booking set payment_status = 'held', status = 'confirmed' where id = ?").param(bookingId).update();
         UUID owner = jdbc.sql("select p.user_id from specialist_profile p where p.id = ?").param(b.profileId()).query(UUID.class).single();
         confirmed(bookingId, user.id(), owner, b.startsAt());
@@ -204,7 +218,7 @@ public class DirectoryService {
     @Transactional
     public Booking cancel(CurrentUser user, UUID bookingId) {
         Booking b = own(user, bookingId);
-        if ("cancelled".equals(b.status())) throw new ConflictException("Already cancelled");
+        if (!Set.of("pending-payment", "confirmed").contains(b.status())) throw new ConflictException("Booking is " + b.status());
         jdbc.sql("update booking set status = 'cancelled', payment_status = case when payment_status = 'held' then 'released' else payment_status end where id = ?")
             .param(bookingId).update();
         return booking(bookingId);
@@ -215,7 +229,7 @@ public class DirectoryService {
     public void review(CurrentUser user, UUID bookingId, int stars, String text, OffsetDateTime now) {
         Booking b = own(user, bookingId);
         OffsetDateTime ends = jdbc.sql("select s.ends_at from availability_slot s where s.id = ?").param(b.slotId()).query(OffsetDateTime.class).single();
-        if (!"confirmed".equals(b.status()) || ends.isAfter(now)) throw new ForbiddenException("Reviews are possible only after an attended appointment");
+        if (!Set.of("confirmed", "completed").contains(b.status()) || ends.isAfter(now)) throw new ForbiddenException("Reviews are possible only after an attended appointment");
         try {
             jdbc.sql("insert into specialist_review (id, booking_id, profile_id, stars, text) values (?,?,?,?,?)")
                 .params(UUID.randomUUID(), bookingId, b.profileId(), stars, text == null ? null : text.strip()).update();
@@ -224,7 +238,98 @@ public class DirectoryService {
         }
     }
 
+    // ---- #13 specialist calendar (A187–A197) --------------------------------------------------
+
+    /** A190/A191: a phone or walk-in booking blocks the slot immediately. The label carries no identifier. */
+    @Transactional
+    public Booking offlineBooking(CurrentUser user, UUID slotId, String channel, String label) {
+        if (!Set.of("phone", "walk-in").contains(channel)) throw new IllegalArgumentException("channel must be phone or walk-in");
+        ownSlot(user, slotId);
+        expireHolds(slotId);
+        UUID id = UUID.randomUUID();
+        try {
+            jdbc.sql("insert into booking (id, slot_id, patient_user, status, channel, offline_label) values (?,?,null,'confirmed',?,?)")
+                .params(id, slotId, channel, label == null || label.isBlank() ? (channel.equals("phone") ? "Telefon bronu" : "Gəlişlə bron") : label.strip())
+                .update();
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new ConflictException("This slot is already taken");
+        }
+        audit.record(user, "offline-book", "booking", id, null, true, "SELF|" + channel);
+        return booking(id);
+    }
+
+    /** A196: completed or no-show, recorded by the specialist once the appointment has started. */
+    @Transactional
+    public Outcome outcome(CurrentUser user, UUID bookingId, String status) {
+        if (!Set.of("completed", "no-show").contains(status)) throw new IllegalArgumentException("status must be completed or no-show");
+        Booking b = booking(bookingId);
+        ownSlot(user, b.slotId());
+        if (!"confirmed".equals(b.status())) throw new ConflictException("Booking is " + b.status());
+        if (b.startsAt().isAfter(OffsetDateTime.now())) throw new ConflictException("The appointment has not started yet");
+        jdbc.sql("update booking set status = ? where id = ?").params(status, bookingId).update();
+        audit.record(user, "outcome-" + status, "booking", bookingId, null, true, "SELF");
+        return new Outcome(booking(bookingId), "completed".equals(status) ? profile(b.profileId()).nextSlot() : null);
+    }
+
+    /** A195/A196: the specialist cancels; the payment hold is released, the slot reopens and the patient is told. */
+    @Transactional
+    public Booking cancelBySpecialist(CurrentUser user, UUID bookingId) {
+        Booking b = booking(bookingId);
+        ownSlot(user, b.slotId());
+        if (!Set.of("pending-payment", "confirmed").contains(b.status())) throw new ConflictException("Booking is " + b.status());
+        jdbc.sql("""
+                update booking set status = 'cancelled-by-specialist',
+                  payment_status = case when payment_status = 'held' then 'released' else payment_status end where id = ?""")
+            .param(bookingId).update();
+        UUID patient = jdbc.sql("select patient_user from booking where id = ?").param(bookingId).query(UUID.class).optional().orElse(null);
+        if (patient != null && flags.isEnabled("notifications")) {
+            notifications.notify(patient, null, "appointment-cancelled", "info", "Mütəxəssis görüşü ləğv etdi; yeni vaxt seçə bilərsiniz", "booking", bookingId);
+        }
+        audit.record(user, "cancel-by-specialist", "booking", bookingId, null, true, "SELF");
+        return booking(bookingId);
+    }
+
+    /** A188: the specialist's own unified calendar: free, held, booked (any channel), completed, no-show. */
+    @Transactional
+    public List<CalendarEntry> calendar(CurrentUser user, OffsetDateTime from, OffsetDateTime to) {
+        UUID profileId = jdbc.sql("select id from specialist_profile where user_id = ?").param(user.id()).query(UUID.class).optional()
+            .orElseThrow(NotFoundException::new);
+        jdbc.sql("""
+                update booking b set status = 'expired' from availability_slot s
+                where s.id = b.slot_id and s.profile_id = ? and b.status = 'pending-payment' and b.hold_expires_at < now()""")
+            .param(profileId).update();
+        return jdbc.sql("""
+                select s.id, s.starts_at, s.ends_at, s.mode, b.id as bid, b.status, b.channel, b.offline_label
+                from availability_slot s
+                left join booking b on b.slot_id = s.id and b.status not in ('cancelled','cancelled-by-specialist','expired')
+                where s.profile_id = ? and s.starts_at >= ? and s.starts_at < ? order by s.starts_at""")
+            .params(profileId, from, to)
+            .query((rs, i) -> {
+                String st = rs.getString("status");
+                String state = st == null ? "free" : "pending-payment".equals(st) ? "held" : st;
+                // the specialist sees the channel, never the patient's identity in the calendar view
+                return new CalendarEntry(rs.getObject(1, UUID.class), rs.getObject(2, OffsetDateTime.class), rs.getObject(3, OffsetDateTime.class),
+                    rs.getString(4), state, rs.getObject("bid", UUID.class), rs.getString("channel"), rs.getString("offline_label"));
+            }).list();
+    }
+
     // ---- helpers -------------------------------------------------------------------------------
+
+    /** A193: lapsed holds release the slot. Returns how many holds expired. */
+    private int expireHolds(UUID slotId) {
+        return jdbc.sql("update booking set status = 'expired' where slot_id = ? and status = 'pending-payment' and hold_expires_at < now()")
+            .param(slotId).update();
+    }
+
+    private void ownSlot(CurrentUser user, UUID slotId) {
+        boolean own = jdbc.sql("""
+                select count(*) from availability_slot s join specialist_profile p on p.id = s.profile_id
+                where s.id = ? and p.user_id = ?""").params(slotId, user.id()).query(Integer.class).single() > 0;
+        if (!own) {
+            audit.record(user, "calendar", "availability_slot", slotId, null, false, "NOT-OWNER");
+            throw new NotFoundException();
+        }
+    }
 
     private void confirmed(UUID bookingId, UUID patient, UUID specialist, OffsetDateTime at) {
         if (!flags.isEnabled("notifications")) return;   // A139: both parties
@@ -235,8 +340,8 @@ public class DirectoryService {
 
     private Booking own(CurrentUser user, UUID bookingId) {
         Booking b = booking(bookingId);
-        UUID owner = jdbc.sql("select patient_user from booking where id = ?").param(bookingId).query(UUID.class).single();
-        if (!owner.equals(user.id())) throw new NotFoundException();
+        UUID owner = jdbc.sql("select patient_user from booking where id = ?").param(bookingId).query(UUID.class).optional().orElse(null);
+        if (!user.id().equals(owner)) throw new NotFoundException();
         return b;
     }
 

@@ -46,6 +46,8 @@ medassist:
       research: false
       psychology: false
       chronic: false
+      prescriptions: false
+      fhir: false
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
@@ -56,6 +58,15 @@ medassist:
   research:
     # #21 small-cell suppression threshold k, set by the data-protection officer. Unset (0) = nothing is released.
     k-min: ${MEDASSIST_RESEARCH_K_MIN:0}
+  booking:
+    # #13 A192/A193: an unpaid booking holds the slot this long, then the slot is released
+    hold-minutes: 10
+  rx:
+    # #13 A271: maximum validity of a controlled-drug prescription, set by the clinical/legal owner. Unset (0) = cannot be approved.
+    controlled-max-validity-days: ${MEDASSIST_RX_CONTROLLED_MAX_DAYS:0}
+  integrations:
+    # #13 B214: only "sandbox" is accepted until an official agreement exists; anything else stops start-up
+    mode: sandbox
   alerts:
     # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
     demo-rules-enabled: false

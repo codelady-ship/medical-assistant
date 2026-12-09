@@ -40,6 +40,10 @@ public class DirectoryController {
 
     public record StatusRequest(@NotNull @Pattern(regexp = "verified|suspended|under-review") String status, @NotBlank @Size(min = 3, max = 500) String reason) {}
 
+    public record OfflineRequest(@NotNull UUID slotId, @NotNull @Pattern(regexp = "phone|walk-in") String channel, @Size(max = 80) String label) {}
+
+    public record OutcomeRequest(@NotNull @Pattern(regexp = "completed|no-show") String status) {}
+
     public record ReviewRequest(@Min(1) @Max(5) int stars, @Size(max = 1000) String text) {}
 
     private final DirectoryService service;
@@ -90,6 +94,32 @@ public class DirectoryController {
 
     @PostMapping("/api/v1/bookings/{id}/cancel")
     public DirectoryService.Booking cancel(Authentication auth, @PathVariable UUID id) { return service.cancel(CurrentUser.from(auth), id); }
+
+    // ---- #13 specialist calendar ----
+
+    @PostMapping("/api/v1/specialists/me/offline-bookings")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DirectoryService.Booking offline(Authentication auth, @Valid @RequestBody OfflineRequest r) {
+        return service.offlineBooking(CurrentUser.from(auth), r.slotId(), r.channel(), r.label());
+    }
+
+    @GetMapping("/api/v1/specialists/me/calendar")
+    public List<DirectoryService.CalendarEntry> calendar(Authentication auth,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to) {
+        if (!to.isAfter(from) || to.isAfter(from.plusDays(62))) throw new IllegalArgumentException("Range must be positive and at most 62 days");
+        return service.calendar(CurrentUser.from(auth), from, to);
+    }
+
+    @PostMapping("/api/v1/bookings/{id}/outcome")
+    public DirectoryService.Outcome outcome(Authentication auth, @PathVariable UUID id, @Valid @RequestBody OutcomeRequest r) {
+        return service.outcome(CurrentUser.from(auth), id, r.status());
+    }
+
+    @PostMapping("/api/v1/bookings/{id}/cancel-by-specialist")
+    public DirectoryService.Booking cancelBySpecialist(Authentication auth, @PathVariable UUID id) {
+        return service.cancelBySpecialist(CurrentUser.from(auth), id);
+    }
 
     @PostMapping("/api/v1/bookings/{id}/review")
     @ResponseStatus(HttpStatus.CREATED)
