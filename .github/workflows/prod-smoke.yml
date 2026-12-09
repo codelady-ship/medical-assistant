@@ -1,0 +1,40 @@
+name: prod-smoke
+# The live site must always work (project submitted to an external program).
+# Runs after every push to main (once Vercel reports the production deploy), every 6 hours, and on demand.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the Vercel production deploy of this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            state=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/status" --jq '[.statuses[] | select(.context=="Vercel")][0].state // "pending"')
+            echo "Vercel: $state"
+            [ "$state" = success ] && exit 0
+            if [ "$state" = failure ] || [ "$state" = error ]; then echo "::error::Vercel production deploy failed"; exit 1; fi
+            sleep 15
+          done
+          echo "::error::Vercel deploy did not finish in 15 minutes"; exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.prod.config.ts

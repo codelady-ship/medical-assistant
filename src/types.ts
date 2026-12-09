@@ -62,7 +62,11 @@ export interface DialysisReading {
   sysAfter: number
   diaAfter: number
   pulse: number
-  ufLiters: number // çəkilən maye (litr)
+  /** ÖLÇÜLMÜŞ maye çəkilməsi (aparat/heyət), litr. Bilinmirsə boşdur — çəki fərqindən hesablanmır (B136). */
+  ufLiters?: number
+  /** Kim daxil edib: pasiyent/ailə, klinika, cihaz (mock). Yoxdursa pasiyent sayılır. */
+  source?: 'PATIENT' | 'CLINIC' | 'DEVICE'
+  verification?: 'UNVERIFIED' | 'CLINICIAN_CONFIRMED' | 'SOURCE_VERIFIED'
   feelsBad: boolean
   note: string
 }
@@ -74,6 +78,7 @@ export interface Alert {
   text: string
   explain?: string // bu səviyyədə qalsa nəyə səbəb ola bilər (həkim təsdiqləməlidir)
   research?: string // Elmi analiz üçün hazır sual
+  source?: string // #8 B143: hədd haradan gəlir — "DEMO hədd" və ya "Həkim həddi v2"
 }
 
 /** PHQ-4 (PHQ-2 + GAD-2) — son 2 həftə; hər sual 0–3. Pulsuz istifadə olunan beynəlxalq skrininq; diaqnoz deyil. */
@@ -138,6 +143,7 @@ export interface Pro {
   specialty: string // məs. LOR (qulaq-burun-boğaz), ailə psixoloqu
   license: string // lisenziya / diplom nömrəsi
   verified: boolean // lisenziya yoxlanılıb (hazırda demo: əl ilə)
+  suspended?: boolean // #17 A248: admin dayandırıb — kataloqda görünmür
   hospital: string
   sector: 'dövlət' | 'özəl' // xəstəxana növü
   address: string
@@ -230,4 +236,57 @@ export interface Explore {
   youtube: { label: string; url: string }[]
   google: { label: string; url: string }[]
   reflect: string[]
+}
+
+/** #5 B120 — ortaq ailə təqvimi (dializ seansı, görüş, analiz...). Yalnız icazəli üzvlərə görünür. */
+export type CalKind = 'dializ' | 'görüş' | 'analiz' | 'dərman' | 'digər'
+export interface CalEvent {
+  id: string
+  memberId: string
+  date: string // YYYY-MM-DD
+  time?: string // HH:MM
+  title: string
+  kind: CalKind
+  by: string // əlavə edənin FİN-i
+}
+
+/** #5 B121 — ortaq ailə sənədləri: yalnız qeyd (fayl serverə qoşulandan sonra) */
+export type DocKind = 'analiz' | 'epikriz' | 'resept' | 'sığorta' | 'digər'
+export interface FamilyDoc {
+  id: string
+  memberId: string
+  title: string
+  kind: DocKind
+  date: string
+  note: string
+  by: string
+}
+
+/** #5 B129 — admin plan ayarları. Qiymət yalnız sahibdən gəlir; null = təyin edilməyib (B128). */
+/** #17 B253: append-only credential decision log */
+export interface CredEvent { id: string; proId: string; from: string; to: string; reason: string; by: string; at: string }
+
+/** #21: research opt-ins (member ids) and the configured small-cell threshold k (null = nothing released) */
+export interface ResearchConfig { optedIn: string[]; k: number | null }
+
+export interface PlanConfig {
+  plan: Plan
+  price: number | null
+  active: boolean
+  maxMembers: number
+  updatedAt: string
+}
+
+/** #8 A095/B155 — pasiyentə xas hədlər: həkim layihə yazır, BAŞQA həkim təsdiqləyir (four-eyes). */
+export interface LimitSet {
+  id: string
+  memberId: string
+  version: number
+  values: { gainWarnKg: number; gainDangerKg: number; sysHigh: number; sysLow: number; pulseHigh: number; pulseLow: number }
+  note: string // səbəb / mənbə
+  draftBy: string // həkim FİN
+  draftAt: string
+  status: 'draft' | 'active' | 'retired'
+  approvedBy?: string
+  approvedAt?: string
 }
