@@ -1475,6 +1475,188 @@ paths:
       responses:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/ai/status:
+    get:
+      tags: [ai]
+      x-status: implemented
+      x-issue: 14
+      x-feature-flag: ai-assistant
+      summary: "Assistant name, provider and mode (demo unless an approved provider is configured)."
+      responses:
+        '200': { description: OK }
+  /api/v1/ai/chat:
+    post:
+      tags: [ai]
+      x-status: implemented
+      x-issue: 14
+      x-feature-flag: ai-assistant
+      summary: "Patient chat (own record only). Crisis check first: normal chat stops, emergency contacts, text not stored. Never prescribes, doses or diagnoses; prompt-injection screened; proposed observations are NOT saved."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [ai]
+      x-status: implemented
+      x-issue: 14
+      x-feature-flag: ai-assistant
+      summary: "Own chat history with timestamps (?q= search). Nobody else, including doctors, can read it."
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/ai/clinical-support:
+    post:
+      tags: [ai]
+      x-status: implemented
+      x-issue: 14
+      x-feature-flag: ai-assistant
+      summary: "Doctor with access: structured data-quality / missing-data / contradiction suggestions (observation, data used, source, significance, reliability, suggested check, decision). No diagnosis, risk or prescription."
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/ai/recommendations/{id}/decision:
+    post:
+      tags: [ai]
+      x-status: implemented
+      x-issue: 14
+      x-feature-flag: ai-assistant
+      summary: "Doctor accepts, rejects or requests investigation; changes only this suggestion. 409 if already decided."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/risk-models:
+    get:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Model registry (doctor/admin/researcher): disease, version, output kind, licence, limitations, status, clinical lead, validations. Nothing is enabled."
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/risk-models/{key}/validations:
+    post:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Researcher/admin validation run on a cohort (p, y, group) with a caller-supplied threshold: AUROC, AUPRC, Brier, sens/spec/PPV/NPV, calibration intercept/slope, net benefit, per subgroup."
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/risk-models/{key}/governance:
+    post:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Admin records clinical lead and licence status. Approved models change only via a new version."
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/risk-models/{key}/approve:
+    post:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Approve after a validation run, a named clinical lead and a confirmed licence, by an admin other than the registrant. Does not enable the model."
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/patients/{patientId}/risk-assessments:
+    post:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Always 409 in this MVP: no model is clinically approved and enabled, so no risk is ever shown. 404 without access."
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/evidence:
+    get:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Evidence registry (?disease=): publisher, date, study type, evidence level, population, licence, language."
+      parameters:
+        - { name: disease, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/evidence:
+    post:
+      tags: [risk]
+      x-status: implemented
+      x-issue: 19
+      x-feature-flag: risk-registry
+      summary: "Admin adds evidence from a trusted publisher only; https URL on that publisher's domain; no future dates."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/translations:
+    post:
+      tags: [translation]
+      x-status: implemented
+      x-issue: 23
+      x-feature-flag: translation
+      summary: "Doctor drafts a human translation; glossary terms extracted; target language must match the country rule."
+      responses:
+        '201': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/translations/{id}/review:
+    post:
+      tags: [translation]
+      x-status: implemented
+      x-issue: 23
+      x-feature-flag: translation
+      summary: "A different doctor validates or rejects. 409 for the translator or a second review."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/translations/{id}:
+    get:
+      tags: [translation]
+      x-status: implemented
+      x-issue: 23
+      x-feature-flag: translation
+      summary: "Bilingual report: original, validated translation, source, country rule, not auto-applied. Drafts are visible to doctors only."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

@@ -41,3 +41,7 @@
 - #22 (d210a4a): DICOM yükləmə yoxlaması, allow-list anonimləşdirmə, AES-256-GCM saxlama, razılıqla giriş; AI yoxdur.
 - #24 (ba6407c): Expo patch versiyaları → mobil CI yaşıl.
 - Lokal testlər: backend 119/119, vitest 131/131, lint 0 xəta, yeni E2E-lər desktop+mobil+axe ✓. Hesabat: docs/reports/2026-12-09.md.
+
+## 2026-12-10 — Gün 7 (#14, #15, #19, #23)
+- #14 AI assistent təhlükəsizlik qatı (demo provayder, böhran dayanması, niyyət yoxlaması, çıxış filtri, yalnız pasiyentə açıq tarixçə, həkim üçün məlumat-keyfiyyəti təklifləri + qərar, limit). #19 model/sübut reyestri (heç bir model aktiv deyil, risk göstərilmir; validasiya metrikləri). #23 tərcümə (fərqli həkim təsdiqi). #15 docs/RELEASE-NOTES.md.
+- Testlər: AiAssistantTest 7, RiskRegistryTest 5, TranslationTest 2, OpenApiContractTest ✓. Hesabat: docs/reports/2026-12-10.md.
