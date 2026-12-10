@@ -76,7 +76,7 @@
       "pr": 39
     }
   },
-  "lastSession": "2026-12-10T15:00:00+04:00",
+  "lastSession": "2026-12-10T16:30:00+04:00",
   "currentDay": 7,
   "currentIssue": null,
   "completedIssues": [
@@ -110,7 +110,7 @@
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
     "Gün 6 təqvim üzrə (9 dek) başladı; Gün 7 sabah (10 dek)"
   ],
-  "nextAction": "Sprint bitdi. Qalan işlər: #40 (post-sprint backlog). Yeni plan üçün sahibin qərarı lazımdır.",
+  "nextAction": "#2 PR: CI yaşıl → merge → prod-smoke → #2 bağla. Sonra #40 (sahibin prioriteti ilə).",
   "evidence": [
     {
       "issue": 1,
@@ -206,7 +206,7 @@
   "featureMap": "docs/FEATURES.md (631 requirements)",
   "issueStatus": {
     "1": "implemented, CI green, awaiting independent review",
-    "2": "issue closed on GitHub 2026-12-06, but OTP/JWT login is not implemented — principal is still the interim app_user id + role (owner decision 2026-12-06); verify with owner",
+    "2": "implemented after the sprint on branch sprint/d01-auth-otp: OTP (sandbox SMS) → 15-min HS256 JWT, resource server, /me, admin phone enrolment, rate limits/lockout; AuthTest 6/6, backend 139/139. Open: real SMS provider, refresh/revocation, staff MFA, identity proofing (legal)",
     "3": "core implemented, CI green; awaiting review. remaining: B051 messaging/alerts tables, A071 duplicates, A072 normalisation, A074 object storage, B061 data-subject rights, B062 backups, P015/P031 frontend wiring",
     "4": "in progress — design tokens, a11y (axe), AZ/EN shell/landing/login done; messenger shell, shadcn admin, EN inner screens, screenshots, poster remain",
     "5": "done: backend PR #33 + UI PR #35 (family hub B117–B121, admin plans B129, P007); closed. Live API wiring waits for #2 auth + deployed backend",
