@@ -73,12 +73,12 @@
         23
       ],
       "branch": "sprint/d07-implementation",
-      "pr": null
+      "pr": 39
     }
   },
   "lastSession": "2026-12-10T15:00:00+04:00",
   "currentDay": 7,
-  "currentIssue": 14,
+  "currentIssue": null,
   "completedIssues": [
     1,
     2,
@@ -97,7 +97,11 @@
     12,
     13,
     18,
-    22
+    22,
+    14,
+    15,
+    19,
+    23
   ],
   "openPRs": [],
   "blockers": [
@@ -106,7 +110,7 @@
     "Codespace: gh token-də codespace scope yoxdur — sahib `gh auth refresh -h github.com -s codespace` işlətməlidir; bu günün testləri lokal + CI-da işlədi, codespace-də hələ yox",
     "Gün 6 təqvim üzrə (9 dek) başladı; Gün 7 sabah (10 dek)"
   ],
-  "nextAction": "Gün 7 PR: CI yaşıl → merge → Vercel + prod-smoke → #14/#15/#19/#23 qalan hissələri issue-da açıq qeyd et; sprint sonu.",
+  "nextAction": "Sprint bitdi. Qalan işlər: #40 (post-sprint backlog). Yeni plan üçün sahibin qərarı lazımdır.",
   "evidence": [
     {
       "issue": 1,
@@ -183,6 +187,20 @@
       "merge": "9eeb916",
       "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/48082681502",
       "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/48131019041"
+    },
+    {
+      "pr": 39,
+      "issues": [
+        14,
+        15,
+        19,
+        23
+      ],
+      "merge": "d876f19",
+      "ci": "https://github.com/codelady-ship/medical-assistant/actions/runs/48531007726",
+      "prodSmoke": "https://github.com/codelady-ship/medical-assistant/actions/runs/48531007681",
+      "result": "backend 133/133; CI frontend, backend, e2e desktop+mobile, mobile ✓; prod-smoke ✓",
+      "date": "2026-12-10"
     }
   ],
   "featureMap": "docs/FEATURES.md (631 requirements)",
@@ -201,10 +219,10 @@
     "17": "done: merged PR #37 (9eeb916), CI + prod-smoke green; closed. V7 directory, credential status under-review/verified/suspended with append-only log, verified-only listing+booking, sandbox payment, first-session pricing set by specialist (never invented), reviews only after attended appointment; prototype admin verified-doctors + clinics pages",
     "21": "done: merged PR #37 (9eeb916), CI + prod-smoke green; closed. V8 research studies with ethics approval (not by creator), patient opt-in/withdrawal, aggregate-only with configurable k (unset = nothing released) and complementary suppression; negative test: researcher gets 403/404 on every patient endpoint; prototype researcher panel",
     "24": "done: merged PR #36; Expo SDK 58 shell, secure store, https-only client; not run on a device/emulator yet",
-    "14": "day 7 PR: backend AI safety layer (demo provider, crisis stop, intent screen, output sanitiser, own-only chat history, doctor data-quality suggestions + decision, rate limit). Open: real provider, frontend wiring, streaming/attachments/voice, RAG, CSRF/malware/monitoring, full E2E critical scenario",
-    "15": "day 7 PR: docs/RELEASE-NOTES.md (gates, incomplete features). Open: OTel/Prometheus, backups, load tests, pilot (needs ethics/legal)",
-    "19": "day 7 PR: model registry (metadata only, nothing enabled), validation metrics + subgroups, governance/approval gate, assessment always 409, evidence registry with trusted publishers. Open: triage, RAG, drift monitoring, clinical approval",
-    "23": "day 7 PR: translation draft → different-clinician validation → bilingual report with country rule. Glossary needs terminologist review"
+    "14": "done: merged PR #39 (d876f19), CI + prod-smoke green; closed; remaining in #40. backend AI safety layer (demo provider, crisis stop, intent screen, output sanitiser, own-only chat history, doctor data-quality suggestions + decision, rate limit). Open: real provider, frontend wiring, streaming/attachments/voice, RAG, CSRF/malware/monitoring, full E2E critical scenario",
+    "15": "done: merged PR #39 (d876f19), CI + prod-smoke green; closed; remaining in #40. docs/RELEASE-NOTES.md (gates, incomplete features). Open: OTel/Prometheus, backups, load tests, pilot (needs ethics/legal)",
+    "19": "done: merged PR #39 (d876f19), CI + prod-smoke green; closed; remaining in #40. model registry (metadata only, nothing enabled), validation metrics + subgroups, governance/approval gate, assessment always 409, evidence registry with trusted publishers. Open: triage, RAG, drift monitoring, clinical approval",
+    "23": "done: merged PR #39 (d876f19), CI + prod-smoke green; closed; remaining in #40. translation draft → different-clinician validation → bilingual report with country rule. Glossary needs terminologist review"
   },
   "ownerDecisions": [
     {
@@ -268,6 +286,10 @@
     {
       "pr": 38,
       "merge": "8996eee"
+    },
+    {
+      "pr": 39,
+      "merge": "d876f19"
     }
   ],
   "closedPlaceholderPRs": [
@@ -287,5 +309,6 @@
       "bug": "?link= code parsed with /D/g instead of /D/g"
     }
   ],
-  "labels": "2026-12-09: gün-1…gün-7, sahə: backend/frontend/mobil/CI-infra/interop, klinik təhlükəsizlik, klinik təsdiq lazım, təhlükəsizlik/məxfilik, test, status: işdə/bloklanıb/qismən — bütün issue/PR-lara tətbiq olundu; başlıqlar “[Gün N] AZ / EN” formatında"
+  "labels": "2026-12-09: gün-1…gün-7, sahə: backend/frontend/mobil/CI-infra/interop, klinik təhlükəsizlik, klinik təsdiq lazım, təhlükəsizlik/məxfilik, test, status: işdə/bloklanıb/qismən — bütün issue/PR-lara tətbiq olundu; başlıqlar “[Gün N] AZ / EN” formatında",
+  "sprintStatus": "finished 2026-12-10: 7/7 days merged; remaining work in issue #40"
 }

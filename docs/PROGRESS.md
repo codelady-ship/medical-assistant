@@ -45,3 +45,4 @@
 ## 2026-12-10 — Gün 7 (#14, #15, #19, #23)
 - #14 AI assistent təhlükəsizlik qatı (demo provayder, böhran dayanması, niyyət yoxlaması, çıxış filtri, yalnız pasiyentə açıq tarixçə, həkim üçün məlumat-keyfiyyəti təklifləri + qərar, limit). #19 model/sübut reyestri (heç bir model aktiv deyil, risk göstərilmir; validasiya metrikləri). #23 tərcümə (fərqli həkim təsdiqi). #15 docs/RELEASE-NOTES.md.
 - Testlər: AiAssistantTest 7, RiskRegistryTest 5, TranslationTest 2, OpenApiContractTest ✓. Hesabat: docs/reports/2026-12-10.md.
+- PR #39 merge olundu (d876f19): main CI ✓, prod-smoke ✓. #14, #15, #19, #23 bağlandı; qalanlar #40-da. **Sprint bitdi: 7/7 gün.**
