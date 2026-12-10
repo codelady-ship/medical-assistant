@@ -20,6 +20,18 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
   /* Scroll mövqeyi → videonun vaxtı. Video oynamır: kadr yalnız scroll ilə dəyişir,
      sürəti də scroll sürətinə bərabərdir (sürətli sürüşdür → sürətli, dayan → dayanır, yuxarı → geri).
      Hər kadr açar kadrdır (public/hero/README.txt), ona görə axtarış ani olur; kiçik yumşaltma sıçrayışı aradan qaldırır. */
+  /* The sticky top menu must not cover the video: the frame starts below it (--topbar-h). */
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>('.topbar')
+    const el = ref.current
+    if (!bar || !el) return
+    const set = () => el.style.setProperty('--topbar-h', `${bar.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(bar)
+    return () => ro.disconnect()
+  }, [])
+
   useEffect(() => {
     let raf = 0
     let target = 0

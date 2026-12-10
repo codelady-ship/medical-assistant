@@ -25,6 +25,23 @@ test.describe('landing & hero', () => {
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
   })
 
+  test('wide desktop: the top menu never covers the hero video and the whole frame is shown', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'desktop layout')
+    await page.setViewportSize({ width: 1920, height: 900 })
+    await page.goto('/')
+    const video = page.locator('video.hero-video')
+    await expect(page.locator('section.hero--animated')).toBeVisible({ timeout: 15_000 })
+    for (const y of [0, 800, 1600]) {   // start, middle and end of the scroll-scrubbed hero
+      await page.evaluate((top) => window.scrollTo(0, top), y)
+      await page.waitForTimeout(300)
+      const bar = await page.locator('header.topbar').boundingBox()
+      const box = await video.boundingBox()
+      expect(box!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1)
+    }
+    // 1920×(900−menu) is wider than the ≈2:1 video, so nothing may be cropped off the top
+    expect(await video.evaluate((v) => getComputedStyle(v).objectFit)).toBe('contain')
+  })
+
   test('prefers-reduced-motion: no animation, copy fully visible', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')

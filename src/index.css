@@ -428,7 +428,7 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
 
 /* ===== Hero ===== */
 .hero { background: var(--navy); }
-.hero-sticky { height: 100svh; min-height: 25rem; }
+.hero-sticky { top: var(--topbar-h, 0px); height: calc(100svh - var(--topbar-h, 0px)); min-height: 25rem; }
 .hero--animated { min-height: calc(max(100svh, 25rem) + 180svh); }
 .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
 .hero-video.on { opacity: 1; }
@@ -445,6 +445,12 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
 .pill.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }
 .hero-urgent { margin-top: 28px; font-size: 14px; color: rgba(255,255,255,.7); }
 .hero-urgent a { color: #fff; font-weight: 700; }
+/* Wider than the video (≈2:1): show the whole frame, so the figure's head is never cropped; the frame edges are navy. */
+@media (orientation: landscape) and (min-aspect-ratio: 2/1) {
+  .hero-video { object-fit: contain; width: auto; aspect-ratio: 1440 / 714; left: 50%; right: auto; transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+            mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); }
+}
 @media (orientation: portrait) {
   .hero-video { object-fit: contain; object-position: center 64%; }
   .hero-copy, .hero-final { padding-inline: 16px; }
