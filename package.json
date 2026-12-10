@@ -11,7 +11,7 @@
     "server": "node --env-file-if-exists=.env server/index.mjs",
     "test": "vitest run && node --test \"scripts/*.test.mjs\"",
     "check:synthetic": "node scripts/check-synthetic.mjs",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "tsc -b && vite build --mode e2e && playwright test"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

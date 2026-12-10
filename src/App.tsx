@@ -34,6 +34,7 @@ import { afterOwnEdit, bookable } from './directory/directory'
 import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
 import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/PsychCards'
 import { RxPanel } from './rx/RxPanel'
+import { CoreLogin } from './core/CoreLogin'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
@@ -178,7 +179,7 @@ export default function App() {
                 </div>
               </div>
             </section>
-            <div id="login" className="landing-login"><PinLogin onLogin={login} /></div>
+            <div id="login" className="landing-login"><PinLogin onLogin={login} /><CoreLogin /></div>
           </div>
         )}
 

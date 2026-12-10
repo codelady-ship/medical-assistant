@@ -37,5 +37,8 @@ services:
         generateValue: true
       - key: MEDASSIST_FIN_HMAC_KEY
         generateValue: true
+      # Published SYNTHETIC demo code (no SMS); rate limits and lockout still apply. Remove for anything non-demo.
+      - key: MEDASSIST_AUTH_DEMO_CODE
+        value: "246810"
       - key: MEDASSIST_FEATURES_FLAGS_DIALYSIS
         value: "true"
