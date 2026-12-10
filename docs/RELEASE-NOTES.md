@@ -58,3 +58,9 @@ dialysis (#6) · family-accounts (#5) · clinical-alerts (#8) · doctor-fin-look
 - **Pilot:** a pilot needs ethics, legal and clinical approval, consented and anonymised data, clinician feedback collection, and usage metrics. None of these exist.
 - **Integrations:** government, device, payment and pharmacy integrations are sandbox-only.
 - **Clinical sign-off:** these lists still need clinical review: emergency symptoms, crisis keywords, AI intent keywords, the translation glossary and the model data requirements.
+
+## Backend deploy (Day 8)
+- `backend/Dockerfile` builds the image, and `render.yaml` is a Render blueprint: a free web service plus a free PostgreSQL database. Render generates the secrets, nothing secret is in git, and data mode is synthetic only.
+- CI job `docker` builds the image, starts it on PostgreSQL, and checks three things: health, a 401 without a token, and that OTP start works.
+- CORS allows only the configured https origins (the Vercel demo) and sends no credentials.
+- One-click deploy from the owner's Render account: https://render.com/deploy?repo=https://github.com/codelady-ship/medical-assistant
