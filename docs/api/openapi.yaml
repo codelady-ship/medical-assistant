@@ -41,18 +41,19 @@ paths:
     post:
       tags: [identity]
       security: []
-      x-status: planned
+      x-status: implemented
       x-issue: 2
       summary: Start verified-identity OTP (sandbox). Rate-limited.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OtpStart' } } } }
       responses:
         '202': { description: Challenge sent (response is identical whether or not the account exists) }
+        '400': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
   /api/v1/auth/otp/verify:
     post:
       tags: [identity]
       security: []
-      x-status: planned
+      x-status: implemented
       x-issue: 2
       summary: Verify OTP and obtain a short-lived access token
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OtpVerify' } } } }
@@ -63,7 +64,7 @@ paths:
   /api/v1/me:
     get:
       tags: [identity]
-      x-status: planned
+      x-status: implemented
       x-issue: 2
       summary: Current user, roles and masked identifier
       responses:
@@ -1657,6 +1658,18 @@ paths:
       responses:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/users/{userId}/identity:
+    post:
+      tags: [identity]
+      x-status: implemented
+      x-issue: 2
+      summary: "Admin enrols a verified sandbox phone (+994000000xxx) for an existing account. Stored only as HMAC + last 3 digits; 409 if the number belongs to another account."
+      parameters: [ { name: userId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -1726,7 +1739,7 @@ components:
       properties: { challengeId: { type: string }, code: { type: string, pattern: '^\d{6}$' } }
     Token:
       type: object
-      properties: { accessToken: { type: string }, expiresIn: { type: integer } }
+      properties: { accessToken: { type: string }, tokenType: { type: string, enum: [Bearer] }, expiresIn: { type: integer } }
     Role:
       type: string
       enum: [patient, caregiver, doctor, psychologist, pharmacist, lab, researcher, admin, auditor]
@@ -1735,7 +1748,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
-        finMasked: { type: string, example: 'SYN***01' }
+        displayName: { type: string }
+        phoneMasked: { type: [string, 'null'], example: '+994 ••• •• 001' }
     ConsentScope:
       type: string
       description: Implemented scopes. Mental-health and genetics need their own consent flow and are never covered here.

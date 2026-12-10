@@ -20,6 +20,11 @@ A change reaches `main` (production) only when all of these hold:
 ## Modules (backend flag → issue)
 dialysis (#6) · family-accounts (#5) · clinical-alerts (#8) · doctor-fin-lookup (#9) · notifications (#10) · cpip (#11) · directory (#17) · research (#21) · psychology, chronic (#12) · prescriptions, fhir (#13) · pharmacy (#18) · imaging (#22) · **ai-assistant (#14) · risk-registry (#19) · translation (#23)**
 
+## Login (#2, after the sprint)
+- `POST /api/v1/auth/otp/start` with a sandbox number sends a 6-digit code to the sandbox outbox only. The answer is the same whether or not an account exists.
+- `POST /api/v1/auth/otp/verify` returns a Bearer JWT (HS256, 15 min; `sub` = user id, `role`). Codes are stored as HMAC, used once, expire after 5 min and lock after 5 wrong tries; starts are limited to 3 per number per 15 min.
+- FIN is never accepted for login. Demo accounts: patients +994000000001–003, doctors 101–102, family member 201, admin 901.
+
 ## Day 7 additions
 - **#14 AI assistant "Medi".** Every message goes through the same safety steps:
   1. The crisis check runs first and works without any model. In a crisis the normal chat stops, emergency contacts are shown, and the message is not stored.
@@ -41,7 +46,7 @@ dialysis (#6) · family-accounts (#5) · clinical-alerts (#8) · doctor-fin-look
   - Each report shows the country's rule (AZ, DE, GB or TR), and translated evidence is never applied automatically.
 
 ## Not complete / external dependencies (B249)
-- **#2:** verified login (OTP/JWT) is not implemented. The principal is an interim user ID plus role.
+- **#2:** login works with a one-time code (sandbox SMS, +994000000xxx numbers only) and returns a 15-minute JWT. Still missing: a real SMS provider, refresh tokens and token revocation, MFA for staff, and verified-identity proofing (myGov/ASAN) — these need an agreement and a legal review.
 - **AI:**
   - No real AI provider is approved or connected; the backend assistant runs in demo mode only.
   - The prototype's Gemini advisor (`server/`) runs separately and is not yet routed through this safety layer.

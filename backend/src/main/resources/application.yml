@@ -52,6 +52,15 @@ medassist:
       imaging: false
       risk-registry: false
       translation: false
+  auth:
+    # #2 HS256 signing key and OTP HMAC key. Defaults are for SYNTHETIC data only: set MEDASSIST_JWT_SECRET /
+    # MEDASSIST_OTP_KEY outside the demo. SMS is sandbox-only; only +994000000xxx numbers are accepted.
+    jwt-secret: ${MEDASSIST_JWT_SECRET:synthetic-demo-only-jwt-secret-not-for-real-use-01}
+    otp-key: ${MEDASSIST_OTP_KEY:synthetic-demo-only-otp-key-not-for-real-use-0001}
+    code-ttl-seconds: 300
+    token-ttl-seconds: 900
+    max-attempts: 5
+    starts-per-15-min: 3
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}

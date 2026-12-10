@@ -46,3 +46,6 @@
 - #14 AI assistent təhlükəsizlik qatı (demo provayder, böhran dayanması, niyyət yoxlaması, çıxış filtri, yalnız pasiyentə açıq tarixçə, həkim üçün məlumat-keyfiyyəti təklifləri + qərar, limit). #19 model/sübut reyestri (heç bir model aktiv deyil, risk göstərilmir; validasiya metrikləri). #23 tərcümə (fərqli həkim təsdiqi). #15 docs/RELEASE-NOTES.md.
 - Testlər: AiAssistantTest 7, RiskRegistryTest 5, TranslationTest 2, OpenApiContractTest ✓. Hesabat: docs/reports/2026-12-10.md.
 - PR #39 merge olundu (d876f19): main CI ✓, prod-smoke ✓. #14, #15, #19, #23 bağlandı; qalanlar #40-da. **Sprint bitdi: 7/7 gün.**
+
+## 2026-12-10 — sprintdən sonra: #2 giriş (OTP → JWT)
+- Gün 1-in tamamlanmamış hissəsi: telefon kodu ilə giriş (yalnız sandbox SMS, +994000000xxx), 15 dəqiqəlik JWT, `/api/v1/me`, admin tərəfindən nömrə qeydiyyatı. Kod/nömrə yalnız HMAC kimi saxlanır; limit və kilid var; FİN qəbul edilmir. AuthTest 6/6, backend 139/139.
