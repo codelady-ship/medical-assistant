@@ -44,7 +44,8 @@ export class CoreApi {
   private token: () => string | null
   private f: typeof fetch
 
-  constructor(base: string, token: () => string | null, f: typeof fetch = fetch) {
+  // Wrapped: browsers throw "Illegal invocation" when window.fetch is called as a method of another object.
+  constructor(base: string, token: () => string | null, f: typeof fetch = (...a) => fetch(...a)) {
     this.base = base
     this.token = token
     this.f = f
