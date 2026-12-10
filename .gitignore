@@ -27,6 +27,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.e2e
 
 # server məlumatı (şifrəli ehtiyat nüsxələr) — repoya getmir
 server/data/

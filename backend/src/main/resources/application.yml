@@ -64,6 +64,9 @@ medassist:
     token-ttl-seconds: 900
     max-attempts: 5
     starts-per-15-min: 3
+    # SYNTHETIC demo only: a fixed 6-digit code instead of SMS (sandbox numbers, rate limits and lockout still apply).
+    # Empty (default) = random codes delivered only to the sandbox outbox.
+    demo-code: ${MEDASSIST_AUTH_DEMO_CODE:}
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}

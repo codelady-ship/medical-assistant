@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-    public record Challenge(UUID challengeId, int expiresIn) {}
+    public record Challenge(UUID challengeId, int expiresIn, boolean demoCode) {}
     public record Token(String accessToken, String tokenType, long expiresIn) {}
     public record Me(UUID id, java.util.List<String> roles, String displayName, String phoneMasked) {}
 
@@ -50,13 +50,18 @@ public class AuthService {
     private final Duration codeTtl, tokenTtl;
     private final int maxAttempts, startsPer15Min;
     private final SecureRandom random = new SecureRandom();
+    /** Synthetic demo only: a published fixed code so reviewers can log in without SMS. Empty = random codes. */
+    private final String demoCode;
 
     public AuthService(JdbcClient jdbc, SandboxGateway sms, JwtEncoder encoder, AuditLog audit,
                        @Value("${medassist.auth.otp-key}") String otpKey,
                        @Value("${medassist.auth.code-ttl-seconds:300}") int codeTtl,
                        @Value("${medassist.auth.token-ttl-seconds:900}") int tokenTtl,
                        @Value("${medassist.auth.max-attempts:5}") int maxAttempts,
-                       @Value("${medassist.auth.starts-per-15-min:3}") int startsPer15Min) {
+                       @Value("${medassist.auth.starts-per-15-min:3}") int startsPer15Min,
+                       @Value("${medassist.auth.demo-code:}") String demoCode) {
+        if (!demoCode.isEmpty() && !demoCode.matches("\\d{6}")) throw new IllegalStateException("medassist.auth.demo-code must be 6 digits");
+        this.demoCode = demoCode;
         if (otpKey == null || otpKey.length() < 32) throw new IllegalStateException("medassist.auth.otp-key must be at least 32 characters");
         this.jdbc = jdbc;
         this.sms = sms;
@@ -94,12 +99,12 @@ public class AuthService {
         if (recent >= startsPer15Min) throw new TooManyRequestsException("Too many codes requested; try again later");
         UUID userId = jdbc.sql("select user_id from auth_identity where phone_hmac = ?").param(ph).query(UUID.class).optional().orElse(null);
         UUID id = UUID.randomUUID();
-        String code = String.format("%06d", random.nextInt(1_000_000));
+        String code = demoCode.isEmpty() ? String.format("%06d", random.nextInt(1_000_000)) : demoCode;
         jdbc.sql("insert into otp_challenge (id, phone_hmac, user_id, code_hmac, expires_at) values (?,?,?,?,?)")
             .params(id, ph, userId, hmac("code", id.toString(), code), OffsetDateTime.now().plus(codeTtl)).update();
         // Only an enrolled number gets a message; the API answer is the same either way.
         if (userId != null) sms.send("sms", "MedAssist giris kodu: " + code + ". Kodu hec kime demeyin. / Login code: " + code);
-        return new Challenge(id, (int) codeTtl.toSeconds());
+        return new Challenge(id, (int) codeTtl.toSeconds(), !demoCode.isEmpty());
     }
 
     /** Counts the attempt in its own transaction, so a failed guess is never rolled back. */

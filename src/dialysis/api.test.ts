@@ -40,3 +40,19 @@ describe('CoreApi client', () => {
       .rejects.toMatchObject({ status: 400, message: expect.stringContaining('Systolic') })
   })
 })
+
+describe('CoreApi default fetch', () => {
+  it('calls the global fetch without binding it to CoreApi (no "Illegal invocation" in browsers)', async () => {
+    const calls: unknown[] = []
+    const strict = function (this: unknown, ...args: unknown[]) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation')
+      calls.push(args[0])
+      return Promise.resolve(new Response('[]', { status: 200 }))
+    }
+    vi.stubGlobal('fetch', strict)
+    const api = new CoreApi('https://core.example', () => 't')
+    await expect(api.sessions('p1')).resolves.toEqual([])
+    expect(calls).toEqual(['https://core.example/api/v1/patients/p1/dialysis-sessions'])
+    vi.unstubAllGlobals()
+  })
+})

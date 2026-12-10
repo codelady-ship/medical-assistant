@@ -68,7 +68,7 @@ The screenshots come from a local build with synthetic accounts. To regenerate t
 | **Admin** | Abunə planları, mütəxəssis və aptek yoxlanışı, model və sübut reyestri. Tibbi qeydlərə girişi yoxdur. |
 
 **Demo girişi (frontend):** ailə FİN `7XYZ789` (xəstə `5ABC123`), aptek `1APT001`. İlk girişdə 4 rəqəmli PIN yaradırsınız.
-**Backend demo hesabları (sandbox OTP):**
+**Backend demo hesabları (sandbox OTP, demo kodu `246810`):**
 - pasiyentlər: `+994000000001–003`
 - həkimlər: `+994000000101–102`
 - ailə üzvü: `+994000000201`
@@ -175,9 +175,7 @@ curl localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
 This is a 7-day sprint (4–10 Dec 2026) MVP: **a synthetic-data demo, not a clinical release.** Remaining work is tracked in [#40](https://github.com/codelady-ship/medical-assistant/issues/40).
 
 **Hələ yoxdur / Not done yet:**
-- **Giriş:**
-  - real SMS yoxdur; backend-də kod sandbox-a gedir
-  - frontend hələ backend girişinə qoşulmayıb
+- **Giriş:** real SMS yoxdur; demo backend-də sabit demo kodu (`246810`) istifadə olunur. Frontend-də "Server girişi (beta)" yalnız giriş və öz dializ seanslarını göstərir; qalan ekranlar hələ prototip yaddaşındadır
 - **AI:** real provayder qoşulmayıb; assistent demo rejimindədir
 - **Risk:** klinik təsdiqli risk modeli yoxdur, ona görə **heç vaxt risk faizi göstərilmir**
 - **Əməliyyat:** monitorinq, şifrəli backup və yük testləri yoxdur
