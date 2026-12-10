@@ -50,6 +50,8 @@ medassist:
       fhir: false
       pharmacy: false
       imaging: false
+      risk-registry: false
+      translation: false
   fin:
     # Keyed HMAC for FIN lookup. The default is for SYNTHETIC data only; set MEDASSIST_FIN_HMAC_KEY elsewhere.
     hmac-key: ${MEDASSIST_FIN_HMAC_KEY:synthetic-demo-only-key-not-for-real-data-0001}
@@ -79,6 +81,12 @@ medassist:
     key: ${MEDASSIST_IMAGING_KEY:ZGVtby1vbmx5LWltYWdpbmcta2V5LW5vdC1yZWFsISE=}
     key-id: ${MEDASSIST_IMAGING_KEY_ID:demo-1}
     max-bytes: 20971520
+  ai:
+    # #14 B217/B238: only "demo" (offline, deterministic) runs unless a provider is listed in approved-providers
+    # after a data-protection review. Patient data is never sent to an unapproved provider.
+    provider: ${MEDASSIST_AI_PROVIDER:demo}
+    approved-providers: ${MEDASSIST_AI_APPROVED_PROVIDERS:}
+    requests-per-hour: 60
   alerts:
     # #8 B146: demo alert rules are ignored unless explicitly enabled (never in real use)
     demo-rules-enabled: false
