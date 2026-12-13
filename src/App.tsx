@@ -5,7 +5,7 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
-import { clearDraft, loadDraft, saveDraft } from './dialysis/draft'
+import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
@@ -61,7 +61,7 @@ export default function App() {
     setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
-  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); localStorage.removeItem('medasist.linked'); setScreen({ name: 'home' }) }
+  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
 
   // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
   useEffect(() => {
@@ -480,20 +480,29 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const [sent, setSent] = useState<string | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
+  const { t } = useI18n()
   const [restored] = useState(() => loadDraft(storage(), member.id))
   const [draftNote, setDraftNote] = useState(!!restored)
+  const [announce, setAnnounce] = useState(false)   // filled after mount so screen readers announce the status
+  const [confirmClear, setConfirmClear] = useState(false)
   const [form, setForm] = useState(restored ? restored.fields : EMPTY)
-  const [date, setDate] = useState(() => restored?.date || new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => restoredDate(restored, today()))
   const [feelsBad, setFeelsBad] = useState(restored?.feelsBad ?? false)
   const [note, setNote] = useState(restored?.note ?? '')
   const [chatText, setChatText] = useState(restored?.chat ?? '')
   const [err, setErr] = useState('')
   useEffect(() => { if (canEdit) saveDraft(storage(), member.id, { fields: form, date, feelsBad, note, chat: chatText }) },
     [canEdit, member.id, form, date, feelsBad, note, chatText])
-  const discardDraft = () => {
+  useEffect(() => {
+    if (!restored) return
+    const id = setTimeout(() => setAnnounce(true), 150)
+    return () => clearTimeout(id)
+  }, [restored])
+  const resetEntry = () => {
+    setForm(EMPTY); setDate(today()); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false); setConfirmClear(false)
     clearDraft(storage(), member.id)
-    setForm(EMPTY); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false)
   }
+  const discardDraft = () => (confirmClear ? resetEntry() : setConfirmClear(true))
 
   const save = (d: Draft, bad: boolean, text: string): string | null => {
     const problems = validate(d, date)
@@ -507,8 +516,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const submit = () => {
     const problem = save(draftFromForm(), feelsBad, note)
     if (problem) return setErr(problem)
-    setForm(EMPTY); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false)
-    clearDraft(storage(), member.id)
+    resetEntry()
   }
   const [chatErr, setChatErr] = useState('')
   const formDraft = draftFromForm()
@@ -545,11 +553,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {canEdit && (
         <div className="card">
           <h3>Bugünkü dializ nəticəsini yaz</h3>
+          <p className="hint draftnote" role="status">{draftNote && announce ? t('draft.restored') : ''}</p>
           {draftNote && (
-            <p className="hint draftnote" role="status">
-              Qaralama bərpa olundu / Draft restored{' '}
-              <button type="button" onClick={discardDraft}>Təmizlə / Clear</button>
-            </p>
+            <button type="button" className="draftclear" onClick={discardDraft}>{confirmClear ? t('draft.confirm') : t('draft.clear')}</button>
           )}
           <label htmlFor="d">Tarix</label>
           <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -578,7 +584,11 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 
       {canEdit && (
         <ChatEntry problems={chatErr} text={chatText} onTextChange={setChatText}
-          onConfirm={(d) => setChatErr(save(d, !!d.feelsBad, '') ?? '')}
+          onConfirm={(d) => {
+            const problem = save(d, !!d.feelsBad, '')
+            setChatErr(problem ?? '')
+            return problem === null
+          }}
           onEdit={(d) => {
             setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
             setFeelsBad(!!d.feelsBad)

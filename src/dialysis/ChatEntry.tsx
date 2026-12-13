@@ -25,7 +25,8 @@ const L = {
 
 /** `text`/`onTextChange` (optional) let the parent keep the message in the autosaved draft (#65). */
 export function ChatEntry({ onConfirm, onEdit, problems, text: outerText, onTextChange }: {
-  onConfirm: (d: Draft) => void; onEdit: (d: Draft) => void; problems?: string
+  /** Returns true when the session was saved; on failure the text and preview stay so nothing is lost. */
+  onConfirm: (d: Draft) => boolean; onEdit: (d: Draft) => void; problems?: string
   text?: string; onTextChange?: (s: string) => void
 }) {
   const { lang } = useI18n()
@@ -54,7 +55,7 @@ export function ChatEntry({ onConfirm, onEdit, problems, text: outerText, onText
           {missing.length > 0 && <p className="error" role="alert">{t.missing}: {missing.map((k) => t.f[k]).join(', ')}</p>}
           {problems && <p className="error" role="alert">{problems}</p>}
           <div className="row">
-            <button type="button" className="primary big" disabled={missing.length > 0} onClick={() => { onConfirm(draft); setText(''); setDraft(null) }}>{t.confirm}</button>
+            <button type="button" className="primary big" disabled={missing.length > 0} onClick={() => { if (onConfirm(draft)) { setText(''); setDraft(null) } }}>{t.confirm}</button>
             <button type="button" className="big" onClick={() => { onEdit(draft); setDraft(null) }}>{t.edit}</button>
           </div>
         </div>
