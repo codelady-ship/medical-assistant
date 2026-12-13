@@ -513,6 +513,8 @@ table.changes td.changed { font-weight: 700; }
 .previewlist dd { margin: 0; font-weight: 700; font-size: 1.15em; }
 .chatentry .row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .weightnote { margin: .25rem 0 .75rem; }
+.draftnote:empty { margin: 0; }
+.draftclear { margin-bottom: .75rem; }
 @media (max-width: 600px) {
   .segmented button { flex: 1 1 45%; }
   .trend-axis, .trend-gap text { font-size: 14px; }
