@@ -30,6 +30,10 @@ updates:
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly, day: monday, timezone: Asia/Baku }
+    # The architecture fixes Java 21 (AGENTS.md); no eclipse-temurin major jumps.
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday, timezone: Asia/Baku }
