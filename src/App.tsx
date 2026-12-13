@@ -5,6 +5,7 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
+import { clearDraft, loadDraft, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
@@ -306,7 +307,7 @@ export default function App() {
           const m = db.members.find((x) => x.id === screen.id)
           if (!m) return null
           return (
-            <MemberPage member={m} canEdit={user.role === 'family'}
+            <MemberPage key={m.id} member={m} canEdit={user.role === 'family'}
               doctorTools={user.role === 'doctor' ? (
                 <>
                   <DoctorAlerts me={user.fin} notices={db.notices.filter((n) => n.memberId === m.id)}
@@ -451,6 +452,9 @@ function DoctorSearch({ members, onOpen }: { members: Member[]; onOpen: (id: str
   )
 }
 
+/** localStorage when available (the draft is optional; private mode / SSR must not break the form). */
+const storage = () => { try { return globalThis.localStorage ?? null } catch { return null } }
+
 const EMPTY = { weightBefore: '', weightAfter: '', sysBefore: '', diaBefore: '', sysAfter: '', diaAfter: '', pulse: '', ufLiters: '' }
 const FIELDS: [keyof typeof EMPTY, string][] = [
   ['weightBefore', 'Çəki dializdən ƏVVƏL (kq)'], ['weightAfter', 'Çəki dializdən SONRA (kq)'],
@@ -475,11 +479,21 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 }) {
   const [sent, setSent] = useState<string | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
-  const [form, setForm] = useState(EMPTY)
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
-  const [feelsBad, setFeelsBad] = useState(false)
-  const [note, setNote] = useState('')
+  // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
+  const [restored] = useState(() => loadDraft(storage(), member.id))
+  const [draftNote, setDraftNote] = useState(!!restored)
+  const [form, setForm] = useState(restored ? restored.fields : EMPTY)
+  const [date, setDate] = useState(() => restored?.date || new Date().toISOString().slice(0, 10))
+  const [feelsBad, setFeelsBad] = useState(restored?.feelsBad ?? false)
+  const [note, setNote] = useState(restored?.note ?? '')
+  const [chatText, setChatText] = useState(restored?.chat ?? '')
   const [err, setErr] = useState('')
+  useEffect(() => { if (canEdit) saveDraft(storage(), member.id, { fields: form, date, feelsBad, note, chat: chatText }) },
+    [canEdit, member.id, form, date, feelsBad, note, chatText])
+  const discardDraft = () => {
+    clearDraft(storage(), member.id)
+    setForm(EMPTY); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false)
+  }
 
   const save = (d: Draft, bad: boolean, text: string): string | null => {
     const problems = validate(d, date)
@@ -493,7 +507,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const submit = () => {
     const problem = save(draftFromForm(), feelsBad, note)
     if (problem) return setErr(problem)
-    setForm(EMPTY); setFeelsBad(false); setNote(''); setErr('')
+    setForm(EMPTY); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false)
+    clearDraft(storage(), member.id)
   }
   const [chatErr, setChatErr] = useState('')
   const formDraft = draftFromForm()
@@ -530,6 +545,12 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {canEdit && (
         <div className="card">
           <h3>Bugünkü dializ nəticəsini yaz</h3>
+          {draftNote && (
+            <p className="hint draftnote" role="status">
+              Qaralama bərpa olundu / Draft restored{' '}
+              <button type="button" onClick={discardDraft}>Təmizlə / Clear</button>
+            </p>
+          )}
           <label htmlFor="d">Tarix</label>
           <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <div className="grid">
@@ -556,7 +577,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       )}
 
       {canEdit && (
-        <ChatEntry problems={chatErr}
+        <ChatEntry problems={chatErr} text={chatText} onTextChange={setChatText}
           onConfirm={(d) => setChatErr(save(d, !!d.feelsBad, '') ?? '')}
           onEdit={(d) => {
             setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })

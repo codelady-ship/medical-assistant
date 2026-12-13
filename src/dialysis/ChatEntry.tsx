@@ -23,12 +23,16 @@ const L = {
   },
 }
 
-export function ChatEntry({ onConfirm, onEdit, problems }: {
+/** `text`/`onTextChange` (optional) let the parent keep the message in the autosaved draft (#65). */
+export function ChatEntry({ onConfirm, onEdit, problems, text: outerText, onTextChange }: {
   onConfirm: (d: Draft) => void; onEdit: (d: Draft) => void; problems?: string
+  text?: string; onTextChange?: (s: string) => void
 }) {
   const { lang } = useI18n()
   const t = L[lang]
-  const [text, setText] = useState('')
+  const [innerText, setInnerText] = useState('')
+  const text = outerText ?? innerText
+  const setText = (s: string) => { setInnerText(s); onTextChange?.(s) }
   const [draft, setDraft] = useState<Draft | null>(null)
   const keys = Object.keys(t.f) as (keyof typeof t.f)[]
   const missing = draft ? keys.filter((k) => k !== 'ufLiters' && draft[k] === undefined) : []
