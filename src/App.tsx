@@ -10,6 +10,7 @@ import { checkReading, latestAlerts, worst, type Limits } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
+import { CryHelper } from './baby/CryHelper'
 import Advisor from './Advisor'
 import Hero from './Hero'
 import Research from './Research'
@@ -37,7 +38,7 @@ import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'cry' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -114,6 +115,7 @@ export default function App() {
         <nav className="navlinks" aria-label={t('nav.menu')}>
           {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
           <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
+          <button onClick={() => { setScreen({ name: 'cry' }); window.scrollTo({ top: 0 }) }}>{t('nav.cry')}</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>{t('nav.ai')}</button>}
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'pros' })}>{t('nav.findPro')}</button>}
@@ -147,8 +149,9 @@ export default function App() {
           <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
         )}
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
+        {screen.name === 'cry' && <CryHelper onBack={() => setScreen({ name: 'home' })} />}
 
-        {!user && screen.name !== 'support' && (
+        {!user && screen.name !== 'support' && screen.name !== 'cry' && (
           <div className="landing">
             <Hero onStart={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}
               onHow={() => document.getElementById('nece')?.scrollIntoView({ behavior: 'smooth' })} />

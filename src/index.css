@@ -547,3 +547,18 @@ table.changes td.changed { font-weight: 700; }
 .core-login { margin-top: 1.5rem; }
 .core-login form { display: grid; gap: .5rem; max-width: 22rem; }
 .core-login ul { padding-left: 1.2rem; }
+
+/* Körpə ağlaması köməkçisi (#46) */
+.cry .cryq { border: 0; padding: 0; margin: 1rem 0; }
+.cry .cryq legend { font-weight: 700; margin-bottom: .4rem; }
+.cry .chipbtn { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+.cry .crycheck { display: flex; gap: .6rem; align-items: flex-start; min-height: 44px; padding: .35rem 0; cursor: pointer; }
+.cry input[type=checkbox], .cry input[type=radio] { width: 1.2em; height: 1.2em; flex: none; margin-top: .15em; }
+.cry .cryheard { margin-top: .5rem; padding: .75rem 1rem; border-radius: 12px; background: var(--lilac); }
+.cry .cryreasons { padding-left: 0; list-style: none; }
+.cry .cryreasons > li h4 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.cry .cryresult:focus { outline: none; }
+.cry a.primary { display: inline-flex; align-items: center; text-decoration: none; }
+.cry fieldset.card > legend { float: left; width: 100%; padding: 0; }
+.cry fieldset.card > legend + * { clear: both; }
+.cry .video > button { width: 100%; }
