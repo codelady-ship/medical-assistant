@@ -641,7 +641,7 @@ Ziddiyyətlər: A010 (Kafka) ↔ B007 (v1-də Kafka yox) → v1-də Kafka yoxdur
 - [ ] **B239** Prompt-injection and AI-extraction tests <sub>master.txt:184</sub>
 - [ ] **B240** CSRF/XSS/SQLi protections <sub>master.txt:106</sub>
 - [ ] **B241** Upload validation and malware scanning <sub>master.txt:106</sub>
-- [ ] **B242** Secrets and dependency scanning <sub>master.txt:106</sub>
+- [x] **B242** Secrets and dependency scanning (#50: gitleaks + npm audit in CI, Dependabot) <sub>master.txt:106</sub>
 - [ ] **B243** Accessibility (keyboard, focus, contrast, mobile) <sub>master.txt:173, 184, 200</sub>
 - [ ] **B244** Playwright E2E incl. critical scenario (register → consent → chat dialysis → confirm → alert → family/doctor see → ack → revoke → denied; no log leakage) <sub>master.txt:102, 173, 186</sub>
 - [ ] **P010** AI advisor (Gemini) with verified knowledge base, 103 on emergency, fallback model <sub>PLAN.md 1b</sub>
