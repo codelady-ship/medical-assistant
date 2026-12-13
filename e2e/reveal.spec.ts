@@ -37,14 +37,14 @@ test.describe('scroll reveal and icon layout', () => {
       const r = await c.boundingBox()
       if (r && r.y + r.height > 0 && r.y < (page.viewportSize()?.height ?? 0)) await expect.poll(() => opacity(c), { timeout: 2500 }).toBe('1')
     }
-    // A focusable control inside a card that is still hidden: focusing it reveals the card.
-    const hidden = page.locator('main .card.rv:not(.is-in)').filter({ has: page.locator('button, a[href], input, select, textarea') }).last()
-    if (await hidden.count()) {
-      await hidden.evaluate((el) => el.setAttribute('data-test-focus', ''))
-      const pinned = page.locator('[data-test-focus]')
-      await pinned.locator('button, a[href], input, select, textarea').first().focus()
-      await expect(pinned).toHaveClass(/\bis-in\b/)
-    }
+    // Focus (without scrolling) a control inside a card that is still hidden: focusin alone reveals it.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    const target = page.locator('main .card.rv:not(.is-in)').filter({ has: page.locator('button, a[href], input, select, textarea') }).last()
+    await expect(target).toHaveCount(1)
+    await target.evaluate((el) => el.setAttribute('data-test-focus', ''))
+    const pinned = page.locator('[data-test-focus]')
+    await pinned.evaluate((el) => (el.querySelector('button, a[href], input, select, textarea') as HTMLElement).focus({ preventScroll: true }))
+    await expect(pinned).toHaveClass(/\bis-in\b/)
     for (const c of await cards.all()) {
       await c.scrollIntoViewIfNeeded()
       await expect.poll(() => opacity(c), { timeout: 3000 }).toBe('1')

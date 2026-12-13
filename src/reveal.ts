@@ -53,7 +53,10 @@ export function useReveal(): void {
     })
     mo.observe(document.body, { childList: true, subtree: true })
     // Keyboard / screen-reader focus inside a card that is not revealed yet: show it now.
-    const onFocus = (e: FocusEvent) => { (e.target as Element | null)?.closest?.('.rv')?.classList.add('is-in') }
+    const onFocus = (e: FocusEvent) => {
+      // Reveal every hidden ancestor (e.g. a member row and the card around it).
+      for (let el = (e.target as Element | null)?.closest?.('.rv'); el; el = el.parentElement?.closest('.rv') ?? null) el.classList.add('is-in')
+    }
     document.addEventListener('focusin', onFocus)
     return () => { mo.disconnect(); io.disconnect(); document.removeEventListener('focusin', onFocus); root.classList.remove('reveal-on') }
   }, [])
