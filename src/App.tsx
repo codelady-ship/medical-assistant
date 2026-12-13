@@ -12,6 +12,7 @@ import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import Advisor from './Advisor'
 import Hero from './Hero'
+import { useReveal } from './reveal'
 import Research from './Research'
 import { AlertList, Contacts, NoticeBanner } from './Alarm'
 import { History, RxCheck } from './Rx'
@@ -44,6 +45,7 @@ const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət
 
 export default function App() {
   const { t, lang, setLang } = useI18n()
+  useReveal()
   const [db, setDb] = useState(load)
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
