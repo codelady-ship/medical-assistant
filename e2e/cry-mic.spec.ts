@@ -31,7 +31,7 @@ test('record → stop → decoded and analysed on device; mic closed; nothing up
   await instrument(page)
   await open(page)
   const sent: string[] = []
-  page.on('request', (r) => { if (!r.url().startsWith('http://localhost')) sent.push(`${r.method()} ${r.url()}`) })
+  page.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !/^GET https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(`${r.method()} ${r.url()}`)) sent.push(`${r.method()} ${r.url()}`) })
   await page.getByRole('button', { name: '🎙️ 10 saniyə yaz' }).click()
   await expect(page.getByText(/Yazılır… \d+ san/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nəticəni göstər' })).toBeDisabled()
@@ -61,5 +61,14 @@ test('leaving while the permission prompt is pending: the late stream is closed 
   await page.getByRole('button', { name: '🎙️ 10 saniyə yaz' }).click()
   await expect(page.getByRole('button', { name: '🎙️ 10 saniyə yaz' })).toBeDisabled() // no double start
   await page.getByRole('button', { name: '← Geri' }).click()
+  await expect.poll(() => trackStates(page), { timeout: 5000 }).toEqual(['ended'])
+})
+
+test('an unanswered permission prompt never blocks the questions-only result', async ({ page }) => {
+  await instrument(page, 1500)
+  await open(page)
+  await page.getByRole('button', { name: '🎙️ 10 saniyə yaz' }).click()
+  await page.getByRole('button', { name: 'Nəticəni göstər' }).click()
+  await expect(page.locator('.cryreasons > li').first().getByRole('heading')).toHaveText('🤱 Yaxınlıq, qucaq istəyi')
   await expect.poll(() => trackStates(page), { timeout: 5000 }).toEqual(['ended'])
 })

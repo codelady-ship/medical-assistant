@@ -16,8 +16,8 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
   /** Səsin mənbəyi/vəziyyəti — testlər üçün də görünür (data-audio) */
   const [audio, setAudio] = useState<'decoded' | 'failed' | 'synthetic' | ''>('')
   const [rec, setRec] = useState<{ left: number } | null>(null)
-  /** Mikrofon icazəsi gözlənilir və ya səs təhlil olunur — bu vaxt başqa əməliyyat yoxdur */
-  const [busy, setBusy] = useState(false)
+  /** 'asking': mikrofon icazəsi gözlənilir (suallar işləyir); 'analysing': səs təhlil olunur */
+  const [phase, setPhase] = useState<'' | 'asking' | 'analysing'>('')
   const [micMsg, setMicMsg] = useState('')
   const [result, setResult] = useState<CryResult | null>(null)
   const stopRef = useRef<() => void>(() => {})
@@ -31,15 +31,15 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
   const runAnalysis = (samples: Float32Array, rate: number) => setHints(audioHints(analyzeCry(samples, rate)))
 
   const record = async () => {
-    if (rec || busy) return
+    if (rec || phase) return
     setMicMsg('')
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setMicMsg(tr(UI.micMissing)); return }
     const my = ++gen.current
-    setBusy(true)
+    setPhase('asking')
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-    } catch { if (my === gen.current) { setMicMsg(tr(UI.micDenied)); setBusy(false) } return }
+    } catch { if (my === gen.current) { setMicMsg(tr(UI.micDenied)); setPhase('') } return }
     const release = () => stream.getTracks().forEach((t) => t.stop())
     // İcazə gələnə qədər istifadəçi ekrandan çıxıb və ya yenidən başlayıbsa — mikrofonu dərhal bağla
     if (my !== gen.current) { release(); return }
@@ -51,6 +51,7 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
       mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
       mr.onstop = async () => {
         release()
+        if (my === gen.current) setPhase('analysing')
         try {
           const ac = new AudioContext()
           const buf = await ac.decodeAudioData(await new Blob(chunks).arrayBuffer())
@@ -59,13 +60,14 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
           if (my === gen.current) { setHints(h); setAudio('decoded') }
         } catch { if (my === gen.current) { setHints(['unclear']); setAudio('failed') } }
         chunks.length = 0 // səs yaddaşda saxlanmır
-        if (my === gen.current) setBusy(false)
+        if (my === gen.current) setPhase('')
       }
       mr.start()
-    } catch { release(); setMicMsg(tr(UI.micMissing)); setBusy(false); return }
+    } catch { release(); if (my === gen.current) { setMicMsg(tr(UI.micMissing)); setPhase('') } return }
     const end = () => { clearInterval(timer); stopRef.current = () => {}; if (mr.state !== 'inactive') mr.stop(); else release(); setRec(null) }
     stopRef.current = end
     let left = MAX_SEC
+    setPhase('')
     setRec({ left })
     timer = window.setInterval(() => { left -= 1; if (left <= 0) end(); else setRec({ left }) }, 1000)
   }
@@ -78,8 +80,10 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
       return { ...c, [key]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] }
     })
 
-  const reset = () => { gen.current++; stopRef.current(); setBusy(false); setRec(null); setCtx(EMPTY_CONTEXT); setHints([]); setAudio(''); setResult(null); setMicMsg('') }
-  const working = !!rec || busy
+  const reset = () => { gen.current++; stopRef.current(); setPhase(''); setRec(null); setCtx(EMPTY_CONTEXT); setHints([]); setAudio(''); setResult(null); setMicMsg('') }
+  const working = !!rec || phase !== ''
+  /** Nəticə: icazə gözlənilərkən də işləyir — gözlənilən yazı ləğv olunur (gec gələn axın dərhal bağlanır) */
+  const show = () => { if (phase === 'asking') { gen.current++; setPhase('') } setResult(assessCry(ctx, hints)) }
 
   return (
     <section className="cry">
@@ -96,7 +100,7 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
             <div className="row">
               {rec
                 ? <button className="primary big" onClick={() => stopRef.current()}>{tr(UI.stop)}</button>
-                : <button className="primary big" onClick={record} disabled={busy}>{tr(UI.record)}</button>}
+                : <button className="primary big" onClick={record} disabled={phase !== ''}>{tr(UI.record)}</button>}
               <button className="big" onClick={demo} disabled={working}>{tr(UI.demo)}</button>
             </div>
             <p aria-live="polite">{rec ? tr(UI.recording, { n: rec.left }) : micMsg}</p>
@@ -148,7 +152,7 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
                 </label>
               ))}
             </fieldset>
-            <button className="primary big" onClick={() => setResult(assessCry(ctx, hints))} disabled={working}>{tr(UI.show)}</button>
+            <button className="primary big" onClick={show} disabled={!!rec || phase === 'analysing'}>{tr(UI.show)}</button>
           </div>
         </>
       )}

@@ -14,7 +14,8 @@ async function open(page: Page) {
 /** Any request that does not go to the app itself. Audio never leaves the device; videos load only on click. */
 function watchUploads(page: Page) {
   const sent: string[] = []
-  page.on('request', (r) => { if (!r.url().startsWith('http://localhost')) sent.push(`${r.method()} ${r.url()}`) })
+  // page fonts (Google Fonts, GET) are the only allowed outside requests
+  page.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !/^GET https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(`${r.method()} ${r.url()}`)) sent.push(`${r.method()} ${r.url()}`) })
   return sent
 }
 
