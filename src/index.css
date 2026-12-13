@@ -551,13 +551,14 @@ table.changes td.changed { font-weight: 700; }
 /* Scroll reveal (src/reveal.ts): cards rise in as they enter the viewport. */
 .reveal-on .rv { opacity: 0; transform: translateY(28px) scale(.98); transition: opacity .6s ease, transform .7s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--rv-i, 0) * 90ms); }
 .reveal-on .rv.is-in { opacity: 1; transform: none; }
-.who article, .step { transition: transform .25s ease, box-shadow .25s ease; }
-.reveal-on .who article.rv.is-in, .reveal-on .step.rv.is-in { transition: opacity .6s ease, transform .25s ease, box-shadow .25s ease; }
-.who article:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(0, 0, 0, .25); }
-.step:hover { transform: translateY(-4px); box-shadow: rgba(0, 107, 255, .25) 0 26px 40px; }
+/* Hover lift uses the separate `translate` property so it never fights the reveal's `transform`. */
+.who article, .step { transition: translate .25s ease, box-shadow .25s ease; }
+.reveal-on .who article.rv, .reveal-on .step.rv { transition: opacity .6s ease, transform .7s cubic-bezier(.2, .7, .2, 1), translate .25s ease, box-shadow .25s ease; transition-delay: calc(var(--rv-i, 0) * 90ms), calc(var(--rv-i, 0) * 90ms), 0s, 0s; }
+.who article:hover { translate: 0 -4px; box-shadow: 0 16px 32px rgba(0, 30, 80, .35); }
+.step:hover { translate: 0 -4px; box-shadow: rgba(0, 107, 255, .25) 0 26px 40px; }
 @media (prefers-reduced-motion: reduce) {
   .rv { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .who article:hover, .step:hover { transform: none; }
+  .who article:hover, .step:hover { translate: none; }
 }
 @media print { .rv { opacity: 1 !important; transform: none !important; } }
 
@@ -571,7 +572,7 @@ table.changes td.changed { font-weight: 700; }
 .segment.roles .rico { flex: none; font-size: 1.15rem; line-height: 1; }
 .segment.roles .rlabel { min-width: 0; }
 @media (max-width: 440px) {
-  .segment.roles button { padding: .4rem .45rem; gap: .35rem; font-size: .78rem; }
+  .segment.roles button { padding: .45rem .5rem; gap: .4rem; }
   .segment.roles .rico { font-size: 1rem; }
 }
 @media (max-width: 520px) {

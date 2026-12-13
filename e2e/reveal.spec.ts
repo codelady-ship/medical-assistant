@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { enterPin } from './helpers'
+
+const opacity = (l: import('@playwright/test').Locator) => l.evaluate((el) => getComputedStyle(el).opacity)
 
 test.describe('scroll reveal and icon layout', () => {
   test('landing cards slide in on scroll and end fully visible', async ({ page }) => {
@@ -11,7 +14,40 @@ test.describe('scroll reveal and icon layout', () => {
     await page.locator('#login').scrollIntoViewIfNeeded()
     for (const el of await page.locator('.who article').all()) {
       await el.scrollIntoViewIfNeeded()
-      await expect(el).toHaveClass(/\bis-in\b/)
+      await expect.poll(() => opacity(el), { timeout: 3000 }).toBe('1')
+    }
+  })
+
+  test('logged-in dashboard with motion on: every card ends visible, focus reveals at once', async ({ page }) => {
+    // Same steps as helpers.login, but motion stays on (that helper forces reduced motion).
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await page.getByRole('tab', { name: 'Həkim' }).click()
+    await page.locator('#fin').fill('1DOC001')
+    await page.getByRole('button', { name: 'Davam et' }).click()
+    await enterPin(page, '2580')
+    await enterPin(page, '2580')
+    await expect(page.getByRole('button', { name: 'Çıxış' })).toBeVisible({ timeout: 15_000 })
+    const cards = page.locator('main .card')
+    await expect(cards.first()).toBeVisible()
+    // Every card inside the viewport right now is fully visible within the animation time.
+    for (const c of await cards.all()) {
+      const r = await c.boundingBox()
+      if (r && r.y + r.height > 0 && r.y < (page.viewportSize()?.height ?? 0)) await expect.poll(() => opacity(c), { timeout: 2500 }).toBe('1')
+    }
+    // A focusable control inside a card that is still hidden: focusing it reveals the card.
+    const hidden = page.locator('main .card.rv:not(.is-in)').filter({ has: page.locator('button, a[href], input, select, textarea') }).last()
+    if (await hidden.count()) {
+      await hidden.evaluate((el) => el.setAttribute('data-test-focus', ''))
+      const pinned = page.locator('[data-test-focus]')
+      await pinned.locator('button, a[href], input, select, textarea').first().focus()
+      await expect(pinned).toHaveClass(/\bis-in\b/)
+    }
+    for (const c of await cards.all()) {
+      await c.scrollIntoViewIfNeeded()
+      await expect.poll(() => opacity(c), { timeout: 3000 }).toBe('1')
     }
   })
 

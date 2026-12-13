@@ -19,6 +19,11 @@ export function staggerIndex(el: Element, cap = 5): number {
   return Math.min(Math.max(same.indexOf(el), 0), cap)
 }
 
+/** True when any part of the rect is inside the viewport height. */
+export function inView(r: Pick<DOMRect, 'top' | 'bottom'>, vh: number): boolean {
+  return r.bottom > 0 && r.top < vh
+}
+
 export function useReveal(): void {
   useEffect(() => {
     if (!revealEnabled()) return
@@ -28,20 +33,28 @@ export function useReveal(): void {
       for (const e of entries) {
         if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target) }
       }
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 })
+    }, { threshold: 0 })
     const seen = new WeakSet<Element>()
     const scan = () => {
+      const vh = window.innerHeight
       document.querySelectorAll(REVEAL_SELECTOR).forEach((el) => {
         if (seen.has(el)) return
         seen.add(el)
+        // Already on screen (first paint, tab switch): show at once — dashboards and alerts never wait.
+        if (inView(el.getBoundingClientRect(), vh)) return
         ;(el as HTMLElement).style.setProperty('--rv-i', String(staggerIndex(el)))
         el.classList.add('rv')
         io.observe(el)
       })
     }
     scan()
-    const mo = new MutationObserver(scan)
+    const mo = new MutationObserver((records) => {
+      if (records.some((r) => Array.from(r.addedNodes).some((n) => n.nodeType === 1))) scan()
+    })
     mo.observe(document.body, { childList: true, subtree: true })
-    return () => { mo.disconnect(); io.disconnect(); root.classList.remove('reveal-on') }
+    // Keyboard / screen-reader focus inside a card that is not revealed yet: show it now.
+    const onFocus = (e: FocusEvent) => { (e.target as Element | null)?.closest?.('.rv')?.classList.add('is-in') }
+    document.addEventListener('focusin', onFocus)
+    return () => { mo.disconnect(); io.disconnect(); document.removeEventListener('focusin', onFocus); root.classList.remove('reveal-on') }
   }, [])
 }
