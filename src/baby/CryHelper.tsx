@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import { analyzeCry, assessCry, audioHints, EMPTY_CONTEXT, syntheticCry, type AudioHint, type CryContext, type CryResult, type DoctorFlag, type Emergency, type Sign } from './cry'
-import { AGE_OPTS, DOCTOR, EMERGENCY, FEED_OPTS, REASON_TITLE, SIGNS, SOURCES, TIPS, UI, WHY, YN } from './cryContent'
+import { AGE_OPTS, type CryVideo, DOCTOR, EMERGENCY, FEED_OPTS, REASON_TITLE, SIGNS, SOURCES, TIPS, UI, WHY, YN } from './cryContent'
 
 const MAX_SEC = 10
 
@@ -13,46 +13,64 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
 
   const [ctx, setCtx] = useState<CryContext>(EMPTY_CONTEXT)
   const [hints, setHints] = useState<AudioHint[]>([])
+  /** Səsin mənbəyi/vəziyyəti — testlər üçün də görünür (data-audio) */
+  const [audio, setAudio] = useState<'decoded' | 'failed' | 'synthetic' | ''>('')
   const [rec, setRec] = useState<{ left: number } | null>(null)
+  /** Mikrofon icazəsi gözlənilir və ya səs təhlil olunur — bu vaxt başqa əməliyyat yoxdur */
+  const [busy, setBusy] = useState(false)
   const [micMsg, setMicMsg] = useState('')
   const [result, setResult] = useState<CryResult | null>(null)
   const stopRef = useRef<() => void>(() => {})
   const resultRef = useRef<HTMLDivElement>(null)
+  /** Hər yeni yazı / "yenidən başla" / ekrandan çıxış nəsli artırır; köhnə yazının gec gələn nəticəsi atılır */
+  const gen = useRef(0)
 
-  useEffect(() => () => stopRef.current(), [])
+  useEffect(() => () => { gen.current++; stopRef.current() }, [])
   useEffect(() => { if (result) resultRef.current?.focus() }, [result])
 
   const runAnalysis = (samples: Float32Array, rate: number) => setHints(audioHints(analyzeCry(samples, rate)))
 
   const record = async () => {
+    if (rec || busy) return
     setMicMsg('')
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setMicMsg(tr(UI.micMissing)); return }
+    const my = ++gen.current
+    setBusy(true)
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-    } catch { setMicMsg(tr(UI.micDenied)); return }
+    } catch { if (my === gen.current) { setMicMsg(tr(UI.micDenied)); setBusy(false) } return }
+    const release = () => stream.getTracks().forEach((t) => t.stop())
+    // İcazə gələnə qədər istifadəçi ekrandan çıxıb və ya yenidən başlayıbsa — mikrofonu dərhal bağla
+    if (my !== gen.current) { release(); return }
     const chunks: Blob[] = []
-    const mr = new MediaRecorder(stream)
-    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+    let mr: MediaRecorder
     let timer = 0
-    const end = () => { clearInterval(timer); if (mr.state !== 'inactive') mr.stop(); stream.getTracks().forEach((t) => t.stop()); setRec(null) }
+    try {
+      mr = new MediaRecorder(stream)
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+      mr.onstop = async () => {
+        release()
+        try {
+          const ac = new AudioContext()
+          const buf = await ac.decodeAudioData(await new Blob(chunks).arrayBuffer())
+          const h = audioHints(analyzeCry(buf.getChannelData(0), buf.sampleRate))
+          await ac.close()
+          if (my === gen.current) { setHints(h); setAudio('decoded') }
+        } catch { if (my === gen.current) { setHints(['unclear']); setAudio('failed') } }
+        chunks.length = 0 // səs yaddaşda saxlanmır
+        if (my === gen.current) setBusy(false)
+      }
+      mr.start()
+    } catch { release(); setMicMsg(tr(UI.micMissing)); setBusy(false); return }
+    const end = () => { clearInterval(timer); stopRef.current = () => {}; if (mr.state !== 'inactive') mr.stop(); else release(); setRec(null) }
     stopRef.current = end
-    mr.onstop = async () => {
-      try {
-        const ac = new AudioContext()
-        const buf = await ac.decodeAudioData(await new Blob(chunks).arrayBuffer())
-        runAnalysis(buf.getChannelData(0), buf.sampleRate)
-        await ac.close()
-      } catch { setHints(['unclear']) }
-      chunks.length = 0 // səs yaddaşda saxlanmır
-    }
-    mr.start()
     let left = MAX_SEC
     setRec({ left })
     timer = window.setInterval(() => { left -= 1; if (left <= 0) end(); else setRec({ left }) }, 1000)
   }
 
-  const demo = () => { const rate = 16000; runAnalysis(syntheticCry(rate), rate) }
+  const demo = () => { const rate = 16000; runAnalysis(syntheticCry(rate), rate); setAudio('synthetic') }
 
   const toggle = <K extends 'signs' | 'emergency' | 'doctor'>(key: K, v: CryContext[K][number]) =>
     setCtx((c) => {
@@ -60,7 +78,8 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
       return { ...c, [key]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] }
     })
 
-  const reset = () => { setCtx(EMPTY_CONTEXT); setHints([]); setResult(null); setMicMsg('') }
+  const reset = () => { gen.current++; stopRef.current(); setBusy(false); setRec(null); setCtx(EMPTY_CONTEXT); setHints([]); setAudio(''); setResult(null); setMicMsg('') }
+  const working = !!rec || busy
 
   return (
     <section className="cry">
@@ -77,25 +96,34 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
             <div className="row">
               {rec
                 ? <button className="primary big" onClick={() => stopRef.current()}>{tr(UI.stop)}</button>
-                : <button className="primary big" onClick={record}>{tr(UI.record)}</button>}
-              <button className="big" onClick={demo} disabled={!!rec}>{tr(UI.demo)}</button>
+                : <button className="primary big" onClick={record} disabled={busy}>{tr(UI.record)}</button>}
+              <button className="big" onClick={demo} disabled={working}>{tr(UI.demo)}</button>
             </div>
             <p aria-live="polite">{rec ? tr(UI.recording, { n: rec.left }) : micMsg}</p>
-            {hints.length > 0 && (
-              <div className="cryheard" aria-live="polite">
-                <b>{tr(UI.heard)}:</b> {hints.map((h) => tr(UI.hint[h])).join('; ')}
-              </div>
-            )}
+            <div className="cryheard-live" aria-live="polite">
+              {hints.length > 0 && (
+                <div className="cryheard" data-audio={audio}>
+                  <b>{tr(UI.heard)}:</b> {hints.map((h) => tr(UI.hint[h])).join('; ')}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="card section-danger">
-            <h3>{tr(UI.step2)}</h3>
+          <fieldset className="card section-danger">
+            <legend><h3>{tr(UI.step2)}</h3></legend>
             {(Object.keys(EMERGENCY) as Emergency[]).map((k) => (
               <label key={k} className="crycheck">
                 <input type="checkbox" checked={ctx.emergency.includes(k)} onChange={() => toggle('emergency', k)} />{tr(EMERGENCY[k])}
               </label>
             ))}
-          </div>
+            {ctx.emergency.length > 0 && (
+              <div className="alertbox danger" role="alert">
+                <h3>{tr(UI.emergencyTitle)}</h3>
+                <p>{tr(UI.emergencyNow)}</p>
+                <a className="primary big" href="tel:103">{tr(UI.call)}</a>
+              </div>
+            )}
+          </fieldset>
 
           <div className="card">
             <h3>{tr(UI.step3)}</h3>
@@ -120,7 +148,7 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
                 </label>
               ))}
             </fieldset>
-            <button className="primary big" onClick={() => setResult(assessCry(ctx, hints))}>{tr(UI.show)}</button>
+            <button className="primary big" onClick={() => setResult(assessCry(ctx, hints))} disabled={working}>{tr(UI.show)}</button>
           </div>
         </>
       )}
@@ -136,15 +164,13 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
             </div>
           ) : (
             <>
-              {(result.doctor.length > 0 || result.highPitch) && (
+              {result.doctor.length > 0 && (
                 <div className="alertbox warn" role="status">
                   <h3>{tr(UI.doctorTitle)}</h3>
-                  <ul>
-                    {result.doctor.map((d) => <li key={d}>{tr(DOCTOR[d])}</li>)}
-                    {result.highPitch && <li>{tr(UI.highPitchNote)}</li>}
-                  </ul>
+                  <ul>{result.doctor.map((d) => <li key={d}>{tr(DOCTOR[d])}</li>)}</ul>
                 </div>
               )}
+              {result.highPitch && <p className="alertbox warn">{tr(UI.highPitchNote)}</p>}
               <h3>{tr(UI.resultTitle)}</h3>
               {result.audioUsed && <p className="hint">{tr(UI.audioUsed)}</p>}
               <ol className="cryreasons">
@@ -157,15 +183,7 @@ export function CryHelper({ onBack }: { onBack: () => void }) {
                       <ul>{why.map((w) => <li key={w}>{tr(WHY[w])}</li>)}</ul>
                       <p><b>{tr(UI.tryThis)}:</b></p>
                       <ul>{tip.tips.map((t, i) => <li key={i}>{tr(t)}</li>)}</ul>
-                      {tip.video && (
-                        <figure className="video">
-                          <div className="frame">
-                            <iframe src={`https://www.youtube-nocookie.com/embed/${tip.video.id}?hl=${lang}&cc_load_policy=1&cc_lang_pref=${lang}&rel=0`}
-                              title={tr(tip.video.title)} loading="lazy" allowFullScreen allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" />
-                          </div>
-                          <figcaption><b>{tr(UI.video)}:</b> {tr(tip.video.title)} · <span className="msub">{tip.video.channel}</span></figcaption>
-                        </figure>
-                      )}
+                      {tip.video && <ClickVideo v={tip.video} lang={lang} tr={tr} />}
                     </li>
                   )
                 })}
@@ -200,5 +218,23 @@ function Radio<T extends string>({ name, label, opts, value, onPick, tr }: { nam
         ))}
       </div>
     </fieldset>
+  )
+}
+
+/** Video yalnız düyməni basanda yüklənir — əvvəlcədən YouTube-a heç bir sorğu getmir */
+function ClickVideo({ v, lang, tr }: { v: CryVideo; lang: 'az' | 'en'; tr: (l: L) => string }) {
+  const [on, setOn] = useState(false)
+  return (
+    <figure className="video">
+      {on ? (
+        <div className="frame">
+          <iframe src={`https://www.youtube-nocookie.com/embed/${v.id}?hl=${lang}&cc_load_policy=1&cc_lang_pref=${lang}&rel=0`}
+            title={tr(v.title)} allowFullScreen allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" />
+        </div>
+      ) : (
+        <button className="big" onClick={() => setOn(true)}>{tr(UI.loadVideo)}</button>
+      )}
+      <figcaption><b>{tr(UI.video)}:</b> {tr(v.title)} · <span className="msub">{v.channel}</span>{!on && <><br /><span className="msub">{tr(UI.videoPrivacy)}</span></>}</figcaption>
+    </figure>
   )
 }

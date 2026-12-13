@@ -23,7 +23,7 @@ export interface CryFeatures {
   /** Orta əsas ton (F0), Hz; tapılmadısa null */
   meanPitchHz: number | null
   firstBurstSec: number
-  /** İlk ağlama 0.1 san ərzində tam gücə çatırmı */
+  /** İlk ağlama ilk 3 kadrda (~0.12 san) gücünün 80%-inə çatırmı */
   suddenOnset: boolean
 }
 
@@ -79,7 +79,7 @@ export function analyzeCry(samples: Float32Array, sampleRate: number): CryFeatur
   const threshold = Math.max(0.01, peak * 0.2)
   const voiced = levels.map((l) => l > threshold)
 
-  // Ağlama parçaları (burst): ardıcıl səsli kadrlar; 2 kadrdan qısa fasilələr birləşdirilir
+  // Ağlama parçaları (burst): ardıcıl səsli kadrlar; ≤2 kadrlıq (~80 ms) fasilələr birləşdirilir
   const runs: { start: number; end: number }[] = []
   for (let f = 0; f < n; f++) {
     if (!voiced[f]) continue
@@ -159,8 +159,8 @@ export type Age = 'lt3m' | '3to6m' | 'gt6m'
 export type LastFeed = 'lt1' | '1to2' | '2to3' | 'gt3' | 'unknown'
 export type YesNo = 'yes' | 'no' | 'unknown'
 export type Sign = 'legsUp' | 'rooting' | 'yawning' | 'hotCold' | 'calmsHeld'
-export type Emergency = 'fever' | 'weakCry' | 'breathing' | 'floppy' | 'seizure' | 'blue' | 'greenVomit' | 'rash' | 'notFeeding'
-export type DoctorFlag = 'longCrying' | 'fewNappies' | 'vomitsFeeds' | 'injury'
+export type Emergency = 'fever' | 'cold' | 'weakCry' | 'breathing' | 'floppy' | 'seizure' | 'blue' | 'greenVomit' | 'rash' | 'mottled' | 'fontanelle' | 'stiffNeck' | 'notFeeding' | 'noWetNappy' | 'bloodPoo' | 'headInjury'
+export type DoctorFlag = 'longCrying' | 'feverOlder' | 'fewNappies' | 'vomitsFeeds'
 
 export interface CryContext {
   age: Age
@@ -229,9 +229,10 @@ export function assessCry(ctx: CryContext, hints: AudioHint[] = []): CryResult {
   if (has('calmsHeld')) why.closeness.push('calmsHeld')
 
   const weight = (ws: Why[]) => ws.reduce((a, w) => a + W[w], 0)
-  // Yalnız səs ipucu bir səbəbi siyahıya sala bilməz: ən azı bir valideyn cavabı (çəki ≥2) lazımdır
+  // Səs ipucu bir səbəbi siyahıya sala bilməz: valideyn cavablarının öz çəkisi ≥2 olmalıdır; səs yalnız sıranı dəyişə bilər
+  const parentWeight = (ws: Why[]) => weight(ws.filter((w) => !w.startsWith('audio')))
   const ranked = (Object.keys(why) as Reason[])
-    .filter((r) => why[r].some((w) => !w.startsWith('audio')) && weight(why[r]) >= 2)
+    .filter((r) => parentWeight(why[r]) >= 2)
     .sort((a, b) => weight(why[b]) - weight(why[a]))
     .slice(0, 3)
     .map((reason) => ({ reason, why: why[reason] }))

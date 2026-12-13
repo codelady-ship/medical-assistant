@@ -39,8 +39,8 @@ export const UI = {
   hint: {
     rhythmic: { az: 'ritmik, təkrarlanan ağlama', en: 'rhythmic, repeating cry' },
     suddenLong: { az: 'qəfil başlayan uzun ağlama', en: 'sudden, long cry' },
-    intermittent: { az: 'arabir, zəif ağlama', en: 'on-and-off, weaker cry' },
-    highPitch: { az: 'səs çox incə/yüksək idi', en: 'the sound was very high-pitched' },
+    intermittent: { az: 'fasilələrlə, arabir ağlama', en: 'on-and-off crying with pauses' },
+    highPitch: { az: 'səs çox incə idi', en: 'the sound was very high-pitched' },
     unclear: { az: 'səs aydın deyil — telefonu körpəyə yaxın tutub yenidən yazın və ya suallarla davam edin', en: 'sound unclear — hold the phone closer and record again, or continue with the questions' },
   },
   step2: { az: '2. Təcili əlamət varmı?', en: '2. Any urgent signs?' },
@@ -54,7 +54,7 @@ export const UI = {
   awake: { az: '1 saatdan çoxdur oyaqdırmı?', en: 'Awake for more than 1 hour?' },
   signs: { az: 'Nə görürsünüz? (bir neçəsini seçə bilərsiniz)', en: 'What do you notice? (choose any)' },
   doctorQ: { az: 'Bunlardan biri varmı?', en: 'Any of these?' },
-  emergencyTitle: { az: '🚨 Dərhal 103-ə zəng edin və ya təcili tibbi yardıma gedin', en: '🚨 Call 103 now or go to emergency care' },
+  emergencyTitle: { az: '🚨 Dərhal 103-ə zəng edin və ya təcili tibbi yardıma gedin', en: '🚨 Call 103 (emergency number in Azerbaijan) now or go to emergency care' },
   emergencyText: {
     az: 'Seçdiyiniz əlamət(lər) təcili ola bilər. Bu halda səbəb axtarmayın — körpəni həkim görməlidir.',
     en: 'The sign(s) you chose can be urgent. Do not look for a reason now — the baby needs to be seen by a doctor.',
@@ -64,10 +64,10 @@ export const UI = {
   why: { az: 'Niyə belə düşünürük', en: 'Why we think so' },
   tryThis: { az: 'Nə edə bilərsiniz', en: 'What you can try' },
   video: { az: 'Video', en: 'Video' },
-  doctorTitle: { az: '🩺 Həkimə (pediatra) müraciət edin', en: '🩺 Contact a doctor (paediatrician)' },
+  doctorTitle: { az: '🩺 Bu gün həkimə (pediatra) müraciət edin; vəziyyət pisləşərsə — 103', en: '🩺 Contact a doctor (paediatrician) today; if things get worse — 103' },
   highPitchNote: {
-    az: 'Yazıdakı səs çox incə/yüksək idi. Əgər körpənin ağlaması adətən belə deyilsə və ya zəif, incə, fasiləsiz ağlayırsa — həkimə müraciət edin.',
-    en: 'The recorded sound was very high-pitched. If this is not how your baby usually cries, or the cry is weak, high-pitched and continuous — contact a doctor.',
+    az: 'Yazıdakı səs çox incə idi. Bu səs ölçüsü təsdiqlənməyib və tək başına heç nə demir. Amma körpə zəif, incə və fasiləsiz, adi ağlamasından fərqli ağlayırsa — bu təcili əlamətdir: 103.',
+    en: 'The recorded sound was very high-pitched. This sound measure is not validated and means nothing on its own. But if the baby has a weak, high-pitched, continuous cry, unlike their usual cry — that is an urgent sign: 103.',
   },
   audioUsed: { az: 'Səs ipucu da nəzərə alındı (zəif çəki ilə).', en: 'The sound hint was also considered (low weight).' },
   neverShake: {
@@ -78,6 +78,9 @@ export const UI = {
     az: 'Körpə gündə 3 saatdan çox, həftədə 3 gündən çox ağlayırsa, amma başqa cəhətdən sağlamdırsa, bu kolik ola bilər. Kolik adətən 3–4 aylıqda keçir. Kolik üçün damcı və dərmanları yalnız həkimlə məsləhətləşərək istifadə edin.',
     en: 'If a baby cries more than 3 hours a day, on more than 3 days a week, but is otherwise healthy, it may be colic. Colic usually settles by 3–4 months. Use colic drops or medicines only after talking to a doctor.',
   },
+  emergencyNow: { az: 'Təcili əlamət seçdiniz — sualların qalanını gözləməyin.', en: 'You chose an urgent sign — do not wait to finish the questions.' },
+  loadVideo: { az: '▶ Videonu aç (YouTube)', en: '▶ Open video (YouTube)' },
+  videoPrivacy: { az: 'Video yalnız düyməni basanda yüklənir.', en: 'The video loads only when you press the button.' },
   sources: { az: 'Mənbələr', en: 'Sources' },
   pending: { az: 'Məzmun pediatr təsdiqini gözləyir (demo).', en: 'Content is awaiting paediatrician approval (demo).' },
 } satisfies Record<string, L | Record<string, L>>
@@ -111,21 +114,28 @@ export const SIGNS: Record<Sign, L> = {
 /** NHS: dərhal 103 — ilk sırada, hamısı açıq yazılır */
 export const EMERGENCY: Record<Emergency, L> = {
   fever: { az: 'Hərarət: 3 aydan kiçikdə 38°C və ya yuxarı; 3–6 ayda 39°C və ya yuxarı', en: 'Temperature: 38°C or higher under 3 months; 39°C or higher at 3–6 months' },
+  cold: { az: 'Hərarət 36°C-dən aşağı və ya bədəni soyuq və halsızdır', en: 'Temperature below 36°C, or the body feels cold and the baby is floppy' },
   weakCry: { az: 'Zəif, incə, fasiləsiz ağlama — adi ağlamasından fərqli', en: 'Weak, high-pitched, continuous cry — unlike their usual cry' },
   breathing: { az: 'Nəfəs almaqda çətinlik, xırıltı, döş qəfəsi içəri çəkilir', en: 'Difficulty breathing, grunting, chest sucking in' },
   floppy: { az: 'Çox halsız, yumşaq-boşalmış, oyatmaq çətindir', en: 'Very floppy, drowsy, hard to wake' },
   seizure: { az: 'Qıcolma (titrəmə, qolların-ayaqların ritmik hərəkəti)', en: 'Fit or seizure (shaking, rhythmic jerking of arms or legs)' },
   blue: { az: 'Dəri, dodaqlar və ya dil göyərib, boz və ya çox solğundur', en: 'Skin, lips or tongue blue, grey or very pale' },
   greenVomit: { az: 'Yaşıl qusma və ya qusmada qan', en: 'Green vomit or blood in vomit' },
-  rash: { az: 'Stəkanla basanda itməyən səpgi', en: 'A rash that does not fade when a glass is pressed on it' },
+  rash: { az: 'Stəkanla basanda itməyən səpgi (tünd dəridə ovuc, ayaqaltı, göz qapağının içinə baxın)', en: 'A rash that does not fade when a glass is pressed on it (on darker skin, check palms, soles and inside the eyelids)' },
+  mottled: { az: 'Dəri ləkəli-mərmər kimi görünür', en: 'Skin looks mottled or blotchy' },
+  fontanelle: { az: 'Başdakı yumşaq yer (əmgək) qabarıb', en: 'The soft spot on the head (fontanelle) is bulging' },
+  stiffNeck: { az: 'Boyun sərtdir, başını əyə bilmir', en: 'Stiff neck' },
   notFeeding: { az: 'Heç əmmir / içmir', en: 'Not feeding / drinking at all' },
+  noWetNappy: { az: '12 saatdır yaş bez yoxdur', en: 'No wet nappy for 12 hours' },
+  bloodPoo: { az: 'Nəcisdə qan', en: 'Blood in the poo' },
+  headInjury: { az: '1 yaşdan kiçik körpə başını vurub və ya zədədən sonra özünü qeyri-adi aparır', en: 'A baby under 1 has hit their head, or is acting unusually after an injury' },
 }
 
 export const DOCTOR: Record<DoctorFlag, L> = {
   longCrying: { az: 'Uzun müddət ağlayır və heç nə kömək etmir', en: 'Cries for a long time and nothing helps' },
+  feverOlder: { az: '6 aydan böyükdə hərarət 39°C və ya yuxarı', en: 'Temperature 39°C or higher over 6 months' },
   fewNappies: { az: 'Bezlər həmişəkindən az yaş olur', en: 'Fewer wet nappies than usual' },
-  vomitsFeeds: { az: 'Hər qidalanmadan sonra qusur', en: 'Vomits after every feed' },
-  injury: { az: 'Yıxılıb və ya zədələnib', en: 'Has had a fall or injury' },
+  vomitsFeeds: { az: 'Hər qidalanmadan sonra qusur (xüsusən fəvvarə kimi güclü)', en: 'Vomits after every feed (especially forceful, projectile vomiting)' },
 }
 
 export const REASON_TITLE: Record<Reason, L> = {
@@ -148,7 +158,7 @@ export const WHY: Record<Why, L> = {
   audioSudden: { az: 'Ağlama qəfil və uzun başladı (zəif ipucu)', en: 'The cry started suddenly and was long (weak hint)' },
   awakeLong: { az: '1 saatdan çoxdur oyaqdır — yeni doğulmuşlar tez yorulur', en: 'Awake for over an hour — newborns tire quickly' },
   yawning: { az: 'Əsnəyir, gözlərini ovuşdurur', en: 'Yawning, rubbing eyes' },
-  audioIntermittent: { az: 'Ağlama arabir və zəif idi (zəif ipucu)', en: 'The cry was on-and-off and weaker (weak hint)' },
+  audioIntermittent: { az: 'Ağlama fasilələrlə, arabir idi (zəif ipucu)', en: 'The crying came on and off with pauses (weak hint)' },
   wetNappy: { az: 'Bez yaş və ya çirklidir', en: 'Nappy is wet or dirty' },
   hotCold: { az: 'Çox isti və ya soyuq görünür', en: 'Seems too hot or cold' },
   calmsHeld: { az: 'Qucağa alanda sakitləşir', en: 'Calms down when held' },
@@ -185,7 +195,8 @@ export const TIPS: Record<Reason, { tips: L[]; video?: CryVideo }> = {
   discomfort: {
     tips: [
       { az: 'Bezi dəyişin, dərinin qızarmadığına baxın.', en: 'Change the nappy and check the skin for redness.' },
-      { az: 'İstiliyi boynunun arxasından və ya sinəsindən yoxlayın (əl-ayağı adətən soyuq olur). Paltar sizinkindən bir qat çox olsun, çox bükməyin.', en: 'Check warmth on the back of the neck or chest (hands and feet are usually cool). Dress the baby in one layer more than you, do not over-wrap.' },
+      { az: 'İstiliyi sinəsindən və ya boynunun arxasından yoxlayın (əl-ayağı adətən soyuq olur). Tərləyirsə bir qat çıxarın; otaq 16–20°C olsun, çox bükməyin.', en: 'Check warmth on the chest or back of the neck (hands and feet are usually cool). If sweaty, remove a layer; keep the room at 16–20°C and do not over-wrap.' },
+      { az: 'İsti və ya soyuq görünürsə, termometrlə hərarəti ölçün. Yuxarıdakı təcili hədlərə çatırsa və ya körpə soyuq və halsızdırsa — 103.', en: 'If the baby seems hot or cold, take their temperature with a thermometer. If it reaches the urgent limits above, or the baby is cold and floppy — 103.' },
       { az: 'Sıxan paltar, etiket və barmaqlara dolanmış tük olub-olmadığına baxın.', en: 'Look for tight clothing, labels, or a hair wrapped around a finger or toe.' },
     ],
   },

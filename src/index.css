@@ -559,3 +559,6 @@ table.changes td.changed { font-weight: 700; }
 .cry .cryreasons > li h4 { margin: 0 0 .5rem; font-size: 1.2rem; }
 .cry .cryresult:focus { outline: none; }
 .cry a.primary { display: inline-flex; align-items: center; text-decoration: none; }
+.cry fieldset.card > legend { float: left; width: 100%; padding: 0; }
+.cry fieldset.card > legend + * { clear: both; }
+.cry .video > button { width: 100%; }

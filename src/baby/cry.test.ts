@@ -72,6 +72,14 @@ describe('assessCry rules', () => {
     expect(r.audioUsed).toBe(true)
   })
 
+  it('audio cannot lift a weak parent answer (weight 1) onto the list', () => {
+    for (const [lastFeed, hint] of [['lt1', 'suddenLong'], ['1to2', 'rhythmic']] as const) {
+      const r = assessCry(ctx({ lastFeed }), [hint])
+      if (r.kind !== 'reasons') throw new Error()
+      expect(r.reasons, `${lastFeed}+${hint}`).toEqual([{ reason: 'closeness', why: ['always'] }])
+    }
+  })
+
   it('the audio hint only adds weight to a parent answer', () => {
     const r = assessCry(ctx({ lastFeed: '2to3' }), ['rhythmic'])
     if (r.kind !== 'reasons') throw new Error()
@@ -116,6 +124,17 @@ describe('content: AZ/EN complete, safe, official', () => {
     expect(UI.notDiagnosis.en).toMatch(/not scientifically validated/)
     expect(UI.neverShake.en).toMatch(/Never shake/)
     expect(UI.emergencyTitle.az).toMatch(/103/)
+  })
+  it('the audio-only hint never calls a cry "weak" (that word belongs to the 103 sign)', () => {
+    expect(UI.hint.intermittent.az).not.toMatch(/zəif/)
+    expect(UI.hint.intermittent.en).not.toMatch(/weak/)
+    expect(WHY.audioIntermittent.en.replace('(weak hint)', '')).not.toMatch(/weak/)
+    expect(WHY.audioIntermittent.az.replace('(zəif ipucu)', '')).not.toMatch(/zəif/)
+    expect(UI.highPitchNote.az).toMatch(/103/)
+    expect(UI.highPitchNote.en).toMatch(/103/)
+  })
+  it('urgent list covers the NHS serious-illness signs for babies', () => {
+    for (const k of ['fever', 'cold', 'weakCry', 'breathing', 'floppy', 'seizure', 'blue', 'mottled', 'fontanelle', 'stiffNeck', 'rash', 'greenVomit', 'bloodPoo', 'noWetNappy', 'notFeeding', 'headInjury']) expect(EMERGENCY).toHaveProperty(k)
   })
   it('no medicine dosing or prescribing in tips', () => {
     const text = JSON.stringify(TIPS)
