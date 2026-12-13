@@ -1,0 +1,39 @@
+# #50 B242: weekly dependency update PRs. Each PR still goes through the full CI
+# and review before merge (AGENTS.md "Live demo"); nothing auto-merges.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, timezone: Asia/Baku }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule: { interval: weekly, day: monday, timezone: Asia/Baku }
+    open-pull-requests-limit: 3
+    # Expo pins its own React Native/SDK set; majors move with an Expo SDK upgrade.
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: maven
+    directory: /backend
+    schedule: { interval: weekly, day: monday, timezone: Asia/Baku }
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /backend
+    schedule: { interval: weekly, day: monday, timezone: Asia/Baku }
+    # The architecture fixes Java 21 (AGENTS.md); no eclipse-temurin major jumps.
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, timezone: Asia/Baku }

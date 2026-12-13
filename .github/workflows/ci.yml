@@ -27,6 +27,27 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  security:
+    # #50 B242: secrets in the full git history, and high/critical advisories in
+    # production dependencies (web + mobile). Moderate build-tool advisories are
+    # left to Dependabot so they don't block unrelated work.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (full history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 git /repo --redact --no-banner -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: npm audit (web)
+        run: npm audit --omit=dev --audit-level=high
+      - name: npm audit (mobile)
+        working-directory: mobile
+        run: npm audit --omit=dev --audit-level=high
+
   mobile:
     # #24 Expo shell: install with the committed lock file, typecheck, Expo config health.
     runs-on: ubuntu-latest
