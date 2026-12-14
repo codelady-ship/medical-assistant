@@ -481,7 +481,7 @@ const FIELDS: [keyof typeof EMPTY, string][] = [
   ['weightBefore', 'Çəki dializdən ƏVVƏL (kq)'], ['weightAfter', 'Çəki dializdən SONRA (kq)'],
   ['sysBefore', 'Təzyiq əvvəl — yuxarı'], ['diaBefore', 'Təzyiq əvvəl — aşağı'],
   ['sysAfter', 'Təzyiq sonra — yuxarı'], ['diaAfter', 'Təzyiq sonra — aşağı'],
-  ['pulse', 'Nəbz'], ['ufLiters', 'Ölçülmüş maye çəkilməsi (L) — aparat/heyət göstərirsə, istəyə bağlı'],
+  ['pulse', 'Nəbz'], ['ufLiters', 'Ölçülmüş maye çəkilməsi (L), istəyə bağlı'],
 ]
 const PROBLEM_TEXT: Record<Problem['code'], string> = {
   required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
@@ -604,7 +604,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               <div key={k} className={(k === 'ufLiters' ? 'wide ' : '') + (copied.includes(k) ? 'copied' : '')}>
                 <label htmlFor={k}>{label}</label>
                 <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
-                  aria-describedby={copied.includes(k) ? 'copyhint' : undefined}
+                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : ''].filter(Boolean).join(' ') || undefined}
                   onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
@@ -613,6 +613,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
                     // after the last number go to "feels unwell" (it affects the alert), never straight to saving
                     document.getElementById(n ?? 'fb')?.focus()
                   }} />
+                {k === 'ufLiters' && <p className="hint" id="uf-hint">Aparat və ya heyət göstərirsə yazın; çəki fərqindən hesablanmır.</p>}
               </div>
             ))}
           </div>

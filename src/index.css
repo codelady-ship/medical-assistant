@@ -580,6 +580,9 @@ table.changes td.changed { font-weight: 700; }
 @media (max-width: 520px) {
   .memberrow { grid-template-columns: 1fr; }
   .memberrow .badge { grid-row: auto; grid-column: 1; justify-self: start; margin-top: .5rem; }
+  /* #69 at the largest text a long status ("Həkimə müraciət edin") would push the row past the screen */
+  .memberrow > * { min-width: 0; overflow-wrap: anywhere; }
+  .memberrow .badge { white-space: normal; max-width: 100%; }
 }
 
 /* #64 data note links: large enough touch target, underlined so it reads as a link */
