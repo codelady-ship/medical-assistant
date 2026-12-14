@@ -81,7 +81,7 @@ export function CoreLogin() {
               <h3>{t('core.sessions')}</h3>
               {sessions.length === 0 ? <p className="hint">{t('core.noSessions')}</p> : (
                 <ul>{sessions.slice(0, 10).map((s) => (
-                  <li key={s.id}>{s.date}: {s.weightBefore} → {s.weightAfter} kg · {t(SOURCE_KEY[s.source ?? 'PATIENT'])}</li>
+                  <li key={s.id}>{s.date}: {s.weightBefore} → {s.weightAfter} kg · {t(SOURCE_KEY[s.source ?? 'PATIENT'] ?? SOURCE_KEY.PATIENT)}</li>
                 ))}</ul>
               )}
             </>

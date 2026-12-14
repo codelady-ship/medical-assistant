@@ -84,7 +84,7 @@ flowchart LR
   V -->|AI / evidence| G[(Gemini, Europe PMC,<br/>openFDA — server-side)]
   U -->|Bearer JWT · CORS| C[Core API<br/>Java 21 · Spring Boot 3.5]
   M[Mobil<br/>Expo / React Native] -->|HTTPS| C
-  C --> D[(PostgreSQL<br/>Flyway V1–V14)]
+  C --> D[(PostgreSQL<br/>Flyway V1–V15)]
   C -.sandbox only.-> X[SMS · FHIR · myGov · ödəniş]
 ```
 
@@ -167,6 +167,10 @@ curl localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
   - Render generates the secrets (`MEDASSIST_JWT_SECRET`, `MEDASSIST_OTP_KEY`, `MEDASSIST_FIN_HMAC_KEY`).
   - CORS allows only the Vercel domain.
 - **Merge rule:** merge only when lint, unit, build, E2E, backend and Docker all pass. If production breaks, revert first.
+- **Database migrations (Flyway), rollback note (#68):**
+  - Seeds are numbered `V1000+`, so a new schema migration (`V15`, `V16`, …) sorts below the already applied seeds on the live Render database. `spring.flyway.out-of-order: true` in `application.yml` lets it apply. This flag is **permanent**: every future `V16+` also applies out of order. `FlywayUpgradePathTest` covers this upgrade path.
+  - Once `V15`/`V1002` are applied in production, **never revert the migration files or the out-of-order flag**. The previous build would fail Flyway validation on start-up ("applied migration not resolved locally"), and the backend would stay down.
+  - To roll back, revert only the Java/frontend code. If an older build must run against the upgraded database, set `SPRING_FLYWAY_IGNORE_MIGRATION_PATTERNS=*:missing,*:future` on Render (`V15` counts as *missing* and `V1002` as *future*; `*:missing` alone is not enough).
 
 ---
 

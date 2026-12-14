@@ -62,6 +62,7 @@ public class ConsentService {
         UUID patientId = ownPatientId(user)
             .orElseThrow(() -> new ForbiddenException("Only the patient can grant access to their record"));
         if (g.granteeId().equals(user.id())) throw new IllegalArgumentException("Cannot grant consent to yourself");
+        if (g.scopes() == null || g.scopes().isEmpty()) throw new IllegalArgumentException("At least one scope is required");
         if (g.scopes().stream().anyMatch(s -> !SCOPES.contains(s))) throw new IllegalArgumentException("Unknown scope");
         OffsetDateTime now = OffsetDateTime.now();
         if (!g.expiresAt().isAfter(now) || g.expiresAt().isAfter(now.plus(MAX_DURATION))) {

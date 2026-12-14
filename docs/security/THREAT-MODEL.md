@@ -8,7 +8,7 @@ FIN and identity data · health records (dialysis, labs, medications) · mental-
 genetic/family-tree data · consents · audit log · tokens and keys.
 
 ## Actors and trust boundaries
-Patient, caregiver/family, doctor, psychologist, pharmacy, lab, researcher, admin, auditor, anonymous internet.
+Patient, caregiver/family, doctor, psychologist, pharmacy, lab, researcher, admin, auditor, partner dialysis-centre staff (`centre_staff`, #68), anonymous internet.
 Boundaries: browser ↔ API · API ↔ DB · API ↔ external adapters (myGov ID, TRƏS, lab, pharmacy, AI provider).
 
 ## Threats and controls
@@ -29,6 +29,7 @@ Boundaries: browser ↔ API · API ↔ DB · API ↔ external adapters (myGov ID
 | D-1 | DoS | Lookup/OTP flooding | Rate limits, request size limits | #2 |
 | E-1 | Elevation | Revoked consent still grants access | Consent check on each request, no cached grants | #2 negative test |
 | E-2 | Elevation | Break-glass abuse | Justification, time limit, post-hoc review | #9 |
+| E-4 | Elevation | Partner dialysis-centre staff (`centre_staff`) read or write beyond their purpose | Write-only: dialysis sessions only, with an active patient `dialysis-entry` consent (re-checked per request, revocable); no read, export, alert or import access; consent API grants them only `dialysis-entry` for `care`; entries stored as source `CENTRE`, `UNVERIFIED`; allowed and refused attempts audited with `entry_source`; JWT role claim must be a known role | #68, `CentreStaffEntryTest` |
 | E-3 | Elevation | Unauthenticated endpoint added by mistake | Deny-by-default security chain | `SecurityConfig` (implemented) |
 | C-1 | Clinical safety | Software acts as diagnosis or controls a device | ADR-0004; no device writes; clinician-approved thresholds only | #6–#8 |
 

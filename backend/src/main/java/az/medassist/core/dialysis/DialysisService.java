@@ -156,7 +156,7 @@ public class DialysisService {
     @Transactional
     public List<Session> mockImport(CurrentUser user, UUID patientId, String batchLabel, List<Entry> entries) {
         Basis basis = access.canWrite(user, patientId).orElseThrow(() -> {
-            audit.record(user, "import", "dialysis_session", null, patientId, false, null);
+            audit.record(user, "import", "dialysis_session", null, patientId, false, null, centreSource(user));
             return new NotFoundException();
         });
         if (entries.isEmpty() || entries.size() > 50) throw new IllegalArgumentException("1–50 sessions per import");

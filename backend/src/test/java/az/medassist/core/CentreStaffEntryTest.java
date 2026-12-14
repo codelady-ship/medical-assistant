@@ -30,7 +30,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * consent; every attempt is audited with source CENTRE; revoking stops further writes. Synthetic data only.
  */
 @IntegrationTest
-@TestPropertySource(properties = {"medassist.features.flags.dialysis=true", "medassist.auth.demo-code=246810"})
+@TestPropertySource(properties = {"medassist.features.flags.dialysis=true", "medassist.auth.demo-code=246810",
+    "medassist.features.flags.fhir=true", "medassist.features.flags.clinical-alerts=true"})
 class CentreStaffEntryTest {
 
     static final String TODAY = LocalDate.now(ZoneId.of("Asia/Baku")).toString();
@@ -151,8 +152,66 @@ class CentreStaffEntryTest {
         // A centre consent is not a device/clinic import right either.
         postJson(url(p.patientId()) + "/mock-import", staff.auth(), "{\"batch\":\"x1\",\"sessions\":[" + session() + "]}")
             .andExpect(status().isNotFound());
+        assertThat(audit(staff.userId())).filteredOn(r -> "import".equals(r.get("action"))).singleElement()
+            .satisfies(r -> assertThat(r).containsEntry("outcome", "denied").containsEntry("entry_source", "CENTRE"));
         assertThat(jdbc.sql("select count(*) from dialysis_session where patient_id = ?").param(p.patientId())
             .query(Integer.class).single()).isZero();
+    }
+
+    String create(Person p, RequestPostProcessor who) throws Exception {
+        return JsonPath.read(postJson(url(p.patientId()), who, session()).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    ResultActions edit(Person p, RequestPostProcessor who, String id, int version) throws Exception {
+        return mvc.perform(put(url(p.patientId()) + "/" + id).with(who).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"version\":" + version + ",\"session\":" + session().replace("64.2", "64.8") + "}"));
+    }
+
+    @Test
+    void centreStaffEditOnlyTheirOwnUnverifiedEntries() throws Exception {
+        Person p = newPatient(), staff = newUser("centre_staff"), otherStaff = newUser("centre_staff");
+        grantEntry(p, staff);
+        grantEntry(p, otherStaff);
+        String own = create(p, staff.auth()), patients = create(p, p.auth()), others = create(p, otherStaff.auth());
+
+        edit(p, staff.auth(), own, 0).andExpect(status().isOk())
+            .andExpect(jsonPath("$.preWeightKg").value(64.8)).andExpect(jsonPath("$.source").value("CENTRE"))
+            .andExpect(jsonPath("$.version").value(1));
+        edit(p, staff.auth(), patients, 0).andExpect(status().isForbidden());
+        edit(p, staff.auth(), others, 0).andExpect(status().isForbidden());
+
+        var updates = audit(staff.userId()).stream().filter(r -> "update".equals(r.get("action"))).toList();
+        assertThat(updates).extracting(r -> r.get("outcome")).containsExactly("allowed", "denied", "denied");
+        assertThat(updates).allSatisfy(r -> assertThat(r).containsEntry("entry_source", "CENTRE"));
+        assertThat(updates.get(1)).containsEntry("resource_id", UUID.fromString(patients));
+        assertThat(updates.get(2)).containsEntry("resource_id", UUID.fromString(others));
+    }
+
+    @Test
+    void anExpiredConsentIsRefused() throws Exception {
+        Person p = newPatient(), staff = newUser("centre_staff");
+        jdbc.sql("""
+            insert into consent (id, patient_id, grantee_id, scopes, purpose, expires_at, granted_by, created_at)
+            values (?, ?, ?, array['dialysis-entry'], 'care', now() - interval '1 minute', ?, now() - interval '2 days')""")
+            .params(UUID.randomUUID(), p.patientId(), staff.userId(), p.userId()).update();
+        postJson(url(p.patientId()), staff.auth(), session()).andExpect(status().isNotFound());
+        assertThat(audit(staff.userId())).singleElement()
+            .satisfies(r -> assertThat(r).containsEntry("outcome", "denied").containsEntry("entry_source", "CENTRE"));
+    }
+
+    @Test
+    void centreStaffCannotExportFhirOrSeeAlerts() throws Exception {
+        Person p = newPatient(), staff = newUser("centre_staff");
+        grantEntry(p, staff);
+        mvc.perform(get("/api/v1/patients/" + p.patientId() + "/fhir-bundle").with(p.auth())).andExpect(status().isOk());
+        for (String path : List.of("/fhir-bundle", "/alerts", "/alert-rules")) {
+            mvc.perform(get("/api/v1/patients/" + p.patientId() + path).with(staff.auth()))
+                .andExpect(r -> assertThat(r.getResponse().getStatus()).as(path).isIn(403, 404));
+        }
+        postJson("/api/v1/consents", p.auth(), """
+            {"granteeId":"%s","scopes":[],"purpose":"care","expiresAt":"%s"}""".formatted(staff.userId(), OffsetDateTime.now().plusDays(1)))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

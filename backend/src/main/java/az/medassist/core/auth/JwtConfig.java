@@ -29,6 +29,10 @@ public class JwtConfig {
 
     public static final String ISSUER = "medassist-core";
 
+    /** Known roles (app_user.role check, V15). Any other role claim yields no authority. */
+    static final java.util.Set<String> ROLES = java.util.Set.of("patient", "caregiver", "doctor", "psychologist", "pharmacist",
+        "lab", "researcher", "admin", "auditor", "centre_staff");
+
     private final SecretKey key;
 
     public JwtConfig(@Value("${medassist.auth.jwt-secret}") String secret) {
@@ -51,7 +55,7 @@ public class JwtConfig {
         JwtAuthenticationConverter c = new JwtAuthenticationConverter();
         c.setJwtGrantedAuthoritiesConverter(jwt -> {
             String role = jwt.getClaimAsString("role");
-            return role == null || !role.matches("[a-z][a-z_]{1,31}") ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
+            return role == null || !ROLES.contains(role) ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
         });
         return c;
     }
