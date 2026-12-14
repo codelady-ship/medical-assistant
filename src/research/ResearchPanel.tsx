@@ -45,7 +45,7 @@ export function ResearchConsent({ members, optedIn, onChange, onDataNote }: { me
             onChange={(e) => onChange(e.target.checked ? [...optedIn, m.id] : optedIn.filter((x) => x !== m.id))} /> {m.name}
         </label>
       ))}
-      {onDataNote && <p><button className="linkbtn note" onClick={onDataNote}>{t('dataNote.link')}</button></p>}
+      {onDataNote && <p><button id="dn-link-research" className="linkbtn note" onClick={onDataNote}>{t('dataNote.link')}</button></p>}
     </section>
   )
 }

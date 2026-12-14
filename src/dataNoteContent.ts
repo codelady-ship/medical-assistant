@@ -1,7 +1,8 @@
 // #64 One-page data note (AZ/EN): who sees what, where it is stored, how consent is withdrawn,
 // how deletion is requested. Plain-language explanation, NOT a legal text: legal review is the
 // owner's separate task. Every statement must match what the app actually does today
-// (AccessPolicy.java on the server, cloud.ts encrypted backup, Alarm.tsx contacts, ResearchConsent).
+// (AccessPolicy.java on the server, cloud.ts encrypted backup, server/gemini.mjs AI calls, Alarm.tsx contacts,
+// PsychCards.tsx grants/revoke, ResearchConsent, App.tsx DoctorSearch). Demo and server rules differ: say which.
 import type { Lang } from './i18n/strings'
 
 export interface NoteSection { id: string; title: string; items: string[] }
@@ -10,18 +11,19 @@ export interface DataNote { title: string; intro: string; sections: NoteSection[
 export const DATA_NOTE: Record<Lang, DataNote> = {
   az: {
     title: 'Məlumatlarınız: kim görür, harada saxlanır',
-    intro: 'Bu səhifə məlumatlarınızla nə baş verdiyini sadə dildə izah edir.',
+    intro: 'Bu səhifə məlumatlarınızla nə baş verdiyini sadə dildə izah edir. "Bu demoda" indi açdığınız sayta, "Server versiyasında (pilot)" isə pilot üçün hazırlanan serverə aiddir.',
     sections: [
       {
         id: 'who',
         title: 'Kim nəyi görür',
         items: [
-          'Ailə: hesab sahibi, pasiyentin özü və sizin əlavə etdiyiniz yaxınlar həmin üzvün məlumatını görür.',
-          'Həkim: yalnız müalicə əlaqəsi olduqda və ya pasiyent razılıq verdikdə görür, həm də yalnız razılıq verilən hissəni.',
-          'Psixoloji qeydlər ayrıca saxlanılır. Onları yalnız pasiyentin açıq razılığı ilə görmək olar; həkim əlaqəsi bunun üçün kifayət deyil.',
-          'Admin tibbi qeydləri görmür. Admin yalnız planları, mütəxəssis yoxlamasını və sistem ayarlarını idarə edir.',
+          'Bu demoda: hesab sahibi, pasiyentin özü və əlavə etdiyiniz yaxınlar həmin üzvün məlumatını görür.',
+          'Bu demoda: həkim rolu həkim ekranını göstərmək üçün uydurma pasiyenti FİN ilə aça bilir. Bu, real razılıq yoxlaması deyil.',
+          'Server versiyasında (pilot): həkim yalnız müalicə əlaqəsi və ya pasiyentin razılığı ilə görür. Yaxınlar da yalnız pasiyentin razılığı ilə görür; ailə üzvü olmaq kifayət deyil.',
+          'Psixoloq seanslarının qeydləri ayrıca saxlanılır və yalnız pasiyentin açıq razılığı ilə görünür.',
+          'Admin tibbi qeydləri görmür. Admin hesabları, planları, mütəxəssis yoxlamasını və tədqiqat təsdiqlərini idarə edir.',
           'Abunə və ödəniş heç kimə tibbi məlumata giriş vermir.',
-          'Tədqiqat: yalnız könüllü qoşulanlar, yalnız anonim say kimi; ad və FİN göstərilmir.',
+          'Tədqiqat: yalnız könüllü qoşulanlar, yalnız qrup cəmi kimi. Kiçik qruplar gizlədilir, ad və FİN göstərilmir.',
         ],
       },
       {
@@ -29,27 +31,29 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         title: 'Harada saxlanır',
         items: [
           'Bu demo: bütün adlar və rəqəmlər uydurmadır (sintetik). Real FİN və ya tibbi məlumat daxil etməyin.',
-          'Məlumat əvvəlcə bu cihazda, brauzerinizdə saxlanılır.',
-          'Serverə yalnız şifrəli ehtiyat nüsxə gedir. Açar FİN və PIN-dən yalnız sizin cihazınızda yaranır, server onu aça bilmir.',
-          'Server versiyasında (pilot) məlumat qorunan bazada saxlanılır və hər baxış kimin, nə vaxt baxdığı ilə audit jurnalına yazılır.',
+          'Məlumat bu cihazda, brauzerinizdə saxlanılır.',
+          'Serverə şifrəli ehtiyat nüsxə göndərilir. Açar FİN və PIN-dən sizin cihazınızda yaranır və serverə göndərilmir; server yalnız şifrəli nüsxəni saxlayır.',
+          'AI köməkçiləri (AI məsləhət, elmi analiz, AI psixoloq, kamera, fayl oxuma, səsləndirmə, dərman yoxlaması) yazdığınızı və ya göstərdiyinizi cavab almaq üçün serverimizə və xarici AI xidmətinə (Google Gemini) göndərir. Orada şəxsi məlumat yazmayın.',
+          'Server versiyasında (pilot): məlumat qorunan bazada saxlanılır. Pasiyent qeydinə hər müraciət (icazə verilən və ya rədd edilən) kim tərəfindən və nə vaxt olduğu ilə audit jurnalına yazılır.',
         ],
       },
       {
         id: 'withdraw',
         title: 'Razılığı necə geri götürmək olar',
         items: [
+          'Psixoloqa və ya həkimə verilən giriş: üzvün səhifəsində "Psixoloji dəstək (məxfi)" bölməsində "Ləğv et" düyməsi.',
           'Yaxını siyahıdan çıxarmaq: üzvün səhifəsində "Təhlükədə xəbər veriləcək yaxınlar" bölməsində "Sil" düyməsi.',
           'Tədqiqatdan çıxmaq: ana səhifədə "Tədqiqatda iştirak" bölməsində işarəni götürün.',
-          'Server versiyasında həkimə və ya yaxına verilən razılıq istənilən vaxt geri götürülür. Giriş dərhal dayanır, çünki razılıq hər sorğuda yenidən yoxlanılır.',
+          'Server versiyasında razılıq istənilən vaxt geri götürülür. Yeni giriş dərhal dayanır, çünki razılıq hər sorğuda yenidən yoxlanılır. Artıq baxılmış və ya yüklənmiş nüsxəni geri almaq mümkün deyil.',
         ],
       },
       {
         id: 'delete',
         title: 'Silmə tələbi',
         items: [
-          'Bu cihazdakı nüsxəni silmək üçün brauzer ayarlarında bu saytın məlumatlarını təmizləyin.',
-          'Serverdəki şifrəli nüsxənin və pilot hesabının silinməsi üçün xidmət operatoruna yazılı tələb göndərilir.',
-          'Demoda silmə üçün avtomatik düymə hələ yoxdur. Qayda hüquqi yoxlamadan sonra rəsmiləşəcək.',
+          'Bu demoda real məlumat yoxdur. Bu cihazdakı nüsxəni silmək üçün brauzer ayarlarında bu saytın məlumatlarını təmizləyin.',
+          'Serverdəki şifrəli nüsxəni və pilot hesabını silmək üçün avtomatik düymə hələ yoxdur.',
+          'Silmə tələbinin kanalı (e-poçt və ya forma) pilot başlamazdan əvvəl bu səhifədə yazılacaq. Qayda hüquqi yoxlamadan sonra rəsmiləşəcək.',
         ],
       },
     ],
@@ -58,18 +62,19 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
   },
   en: {
     title: 'Your data: who sees it, where it is stored',
-    intro: 'This page explains in plain words what happens to your data.',
+    intro: 'This page explains in plain words what happens to your data. "In this demo" means the site you have open now; "In the server version (pilot)" means the server being prepared for the pilot.',
     sections: [
       {
         id: 'who',
         title: 'Who sees what',
         items: [
-          'Family: the account owner, the patient and the close contacts you add see that member\'s data.',
-          'Doctor: sees it only with a treatment relationship or the patient\'s consent, and only the part that was consented to.',
-          'Mental health notes are kept separately. They can be seen only with the patient\'s explicit consent; a doctor relationship is not enough.',
-          'Admins do not see medical records. Admins only manage plans, specialist checks and system settings.',
+          'In this demo: the account owner, the patient and the close contacts you add see that member\'s data.',
+          'In this demo: the doctor role can open a made-up patient by FIN to show the doctor screen. This is not a real consent check.',
+          'In the server version (pilot): a doctor sees data only with a treatment relationship or the patient\'s consent. Close contacts also see it only with the patient\'s consent; being a family member is not enough.',
+          'Notes from psychologist sessions are kept separately and can be seen only with the patient\'s explicit consent.',
+          'Admins do not see medical records. Admins manage accounts, plans, specialist checks and study approvals.',
           'A subscription or payment gives no one access to medical data.',
-          'Research: only people who opt in, and only as anonymous counts; names and FINs are not shown.',
+          'Research: only people who opt in, and only as group totals. Small groups are hidden; names and FINs are not shown.',
         ],
       },
       {
@@ -77,27 +82,29 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         title: 'Where it is stored',
         items: [
           'This demo: all names and numbers are made up (synthetic). Do not enter a real FIN or real health data.',
-          'Data is stored first on this device, in your browser.',
-          'Only an encrypted backup goes to the server. The key is made from your FIN and PIN on your device only; the server cannot open it.',
-          'In the server version (pilot), data is kept in a protected database and every view is written to an audit log with who looked and when.',
+          'Data is stored on this device, in your browser.',
+          'An encrypted backup is sent to the server. The key is made from your FIN and PIN on your device and is not sent to the server; the server stores only the encrypted copy.',
+          'The AI helpers (AI advice, evidence search, AI psychologist, camera, file reading, read-aloud, medicine check) send what you type or show to our server and to an external AI service (Google Gemini) to get an answer. Do not type personal details there.',
+          'In the server version (pilot): data is kept in a protected database. Every access to a patient record (allowed or refused) is written to an audit log with who and when.',
         ],
       },
       {
         id: 'withdraw',
         title: 'How to withdraw consent',
         items: [
+          'Access given to a psychologist or doctor: on the member\'s page, in the section "Psixoloji dəstək (məxfi)" (confidential psychological support), press "Ləğv et" (Revoke).',
           'Remove a close contact: on the member\'s page, in the section "Təhlükədə xəbər veriləcək yaxınlar" (close contacts to alert), press "Sil" (Remove).',
           'Leave research: on the home page, untick the box in "Tədqiqatda iştirak" (research participation).',
-          'In the server version, consent given to a doctor or a contact can be withdrawn at any time. Access stops at once, because consent is checked again on every request.',
+          'In the server version, consent can be withdrawn at any time. New access stops at once, because consent is checked again on every request. A copy that was already viewed or downloaded cannot be taken back.',
         ],
       },
       {
         id: 'delete',
         title: 'Asking for deletion',
         items: [
-          'To delete the copy on this device, clear this site\'s data in your browser settings.',
-          'To delete the encrypted copy on the server and your pilot account, send a written request to the service operator.',
-          'The demo has no automatic delete button yet. The procedure will be set after legal review.',
+          'This demo holds no real data. To delete the copy on this device, clear this site\'s data in your browser settings.',
+          'There is no automatic button yet to delete the encrypted copy on the server or a pilot account.',
+          'The channel for deletion requests (email or form) will be written on this page before the pilot starts. The procedure will be set after legal review.',
         ],
       },
     ],

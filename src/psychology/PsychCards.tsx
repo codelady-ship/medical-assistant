@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../i18n/I18n'
 import type { DialysisReading, Member, Pro } from '../types'
 import { CALCULATORS, CRISIS_CONTACTS, METRIC, crisisCheck, TEMPLATES, grant, latest, revoke, visibleNotes, type PsychData, type TemplateKey, type Tier, type Viewer } from './psych'
 
@@ -61,9 +62,10 @@ export function PsychWorkspace({ fin, members, data, today, onChange }: {
 }
 
 /** #12 patient side: who may see psychological data (explicit grants), shared notes and homework. */
-export function PsychPatientCard({ member, viewer, pros, data, today, onChange }: {
-  member: Member; viewer: Viewer; pros: Pro[]; data: PsychData; today: string; onChange: (d: PsychData) => void
+export function PsychPatientCard({ member, viewer, pros, data, today, onChange, onDataNote }: {
+  member: Member; viewer: Viewer; pros: Pro[]; data: PsychData; today: string; onChange: (d: PsychData) => void; onDataNote?: () => void
 }) {
+  const { t } = useI18n()
   const [fin, setFin] = useState('')
   const [err, setErr] = useState('')
   const notes = visibleNotes(data, member.id, viewer)
@@ -96,6 +98,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange }
                 <button onClick={() => onChange(revoke(data, member.id, g.granteeFin, g.scope))}>Ləğv et</button></li>
             ))}
           </ul>
+          {onDataNote && <p><button id="dn-link-psych" className="linkbtn note" onClick={onDataNote}>{t('dataNote.link')}</button></p>}
         </>
       )}
       <ul aria-label="Paylaşılan psixoloji qeydlər" className="list">
