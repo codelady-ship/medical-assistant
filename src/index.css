@@ -549,3 +549,35 @@ table.changes td.changed { font-weight: 700; }
 .core-login { margin-top: 1.5rem; }
 .core-login form { display: grid; gap: .5rem; max-width: 22rem; }
 .core-login ul { padding-left: 1.2rem; }
+
+/* Scroll reveal (src/reveal.ts): cards rise in as they enter the viewport. */
+.reveal-on .rv { opacity: 0; transform: translateY(28px) scale(.98); transition: opacity .6s ease, transform .7s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--rv-i, 0) * 90ms); }
+.reveal-on .rv.is-in { opacity: 1; transform: none; }
+/* Hover lift uses the separate `translate` property so it never fights the reveal's `transform`. */
+.who article, .step { transition: translate .25s ease, box-shadow .25s ease; }
+.reveal-on .who article.rv, .reveal-on .step.rv { transition: opacity .6s ease, transform .7s cubic-bezier(.2, .7, .2, 1), translate .25s ease, box-shadow .25s ease; transition-delay: calc(var(--rv-i, 0) * 90ms), calc(var(--rv-i, 0) * 90ms), 0s, 0s; }
+.who article:hover { translate: 0 -4px; box-shadow: 0 16px 32px rgba(0, 30, 80, .35); }
+.step:hover { translate: 0 -4px; box-shadow: rgba(0, 107, 255, .25) 0 26px 40px; }
+@media (prefers-reduced-motion: reduce) {
+  .rv { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .who article:hover, .step:hover { translate: none; }
+}
+@media print { .rv { opacity: 1 !important; transform: none !important; } }
+
+/* Icons sit beside their text, never above it, and words never break mid-word. */
+.who article { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; align-content: start; }
+.who article .wico { font-size: 28px; line-height: 1.2; }
+.who article h3 { margin: 0; }
+.who article p { grid-column: 1 / -1; margin-top: 12px; }
+.segment.roles { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.segment.roles button { flex-direction: row; justify-content: flex-start; text-align: left; gap: .5rem; min-height: 52px; padding: .4rem .75rem; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.segment.roles .rico { flex: none; font-size: 1.15rem; line-height: 1; }
+.segment.roles .rlabel { min-width: 0; }
+@media (max-width: 440px) {
+  .segment.roles button { padding: .45rem .5rem; gap: .4rem; }
+  .segment.roles .rico { font-size: 1rem; }
+}
+@media (max-width: 520px) {
+  .memberrow { grid-template-columns: 1fr; }
+  .memberrow .badge { grid-row: auto; grid-column: 1; justify-self: start; margin-top: .5rem; }
+}

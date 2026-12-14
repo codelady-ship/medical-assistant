@@ -97,7 +97,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
         <>
           <h2>{t('login.title')}</h2>
           <div className="segment roles" role="tablist" aria-label={t('login.who')}>
-            {ROLES.map((x) => <button key={x.r} role="tab" aria-selected={role === x.r} className={role === x.r ? 'on' : ''} onClick={() => setRole(x.r)}><span aria-hidden>{x.i}</span> {t(`login.role.${x.r}`)}</button>)}
+            {ROLES.map((x) => <button key={x.r} role="tab" aria-selected={role === x.r} className={role === x.r ? 'on' : ''} onClick={() => setRole(x.r)}><span className="rico" aria-hidden>{x.i}</span><span className="rlabel">{t(`login.role.${x.r}`)}</span></button>)}
           </div>
           <label htmlFor="fin">{t('login.fin')}</label>
           <input id="fin" className="finbox" value={fin} maxLength={7} autoComplete="off" autoCapitalize="characters"
