@@ -26,9 +26,10 @@ test('danger alert is in-app by default; SMS sandbox only after opting in', asyn
   await expect(contacts).toContainText('Demo Yaxın')
 
   const form = page.locator('.card', { has: page.getByRole('heading', { name: 'Bugünkü dializ nəticəsini yaz' }) })
-  const enter = async (date: string) => {
+  // #67 refuses a session identical to the last one, so each entry gets its own pulse
+  const enter = async (date: string, pulse = '80') => {
     await page.locator('#d').fill(date)
-    for (const [id, v] of Object.entries(values)) await page.locator('#' + id).fill(v)
+    for (const [id, v] of Object.entries({ ...values, pulse })) await page.locator('#' + id).fill(v)
     await form.getByRole('button', { name: 'Yadda saxla' }).click()
   }
   await enter('2026-12-01')
@@ -39,7 +40,7 @@ test('danger alert is in-app by default; SMS sandbox only after opting in', asyn
   await sms.check()
   // the already-shown confirmation keeps the status it was saved with
   await expect(box).toContainText('SMS göndərilmədi')
-  await enter('2026-12-02')
+  await enter('2026-12-02', '82')
   await expect(box).toContainText('sandbox rejimində qeyd olundu')
   // and the stored notice really carries it
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('medasist.v5') || '{}').notices?.map((n: { sms: string }) => n.sms))

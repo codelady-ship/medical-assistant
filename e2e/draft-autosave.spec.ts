@@ -28,6 +28,8 @@ const draftKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).
 const entryForm = (page: Page) => page.locator('.card', { has: page.getByRole('heading', { name: 'Bugünkü dializ nəticəsini yaz' }) })
 
 test('typed session survives a reload, stays on a failed save and is cleared after saving', async ({ page }) => {
+  // three reloads, each re-deriving keys from the PIN (PBKDF2): ~27 s on an idle machine, so 30 s flaked under load
+  test.setTimeout(60_000)
   const errors = collectErrors(page)
   await login(page, DEMO_OWNER)
   await openMember(page)

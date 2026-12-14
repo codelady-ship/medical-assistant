@@ -12,6 +12,8 @@ export type EntryDraft = {
   feelsBad: boolean
   note: string
   chat: string
+  /** #67 fields filled from the last session and not edited since (they need confirmation on save) */
+  copied?: FieldKey[]
   /** When the draft was last written (ms since epoch); drafts older than MAX_AGE_MS are dropped. */
   savedAt: number
 }
@@ -44,7 +46,8 @@ export function sanitizeDraft(raw: unknown): EntryDraft | null {
   for (const k of FIELD_KEYS) fields[k] = str(f[k])
   const date = typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : ''
   const savedAt = typeof r.savedAt === 'number' && Number.isFinite(r.savedAt) ? r.savedAt : 0
-  const d: EntryDraft = { fields, date, feelsBad: r.feelsBad === true, note: str(r.note), chat: str(r.chat), savedAt }
+  const copied = Array.isArray(r.copied) ? FIELD_KEYS.filter((k) => (r.copied as unknown[]).includes(k) && fields[k] !== '') : []
+  const d: EntryDraft = { fields, date, feelsBad: r.feelsBad === true, note: str(r.note), chat: str(r.chat), ...(copied.length ? { copied } : {}), savedAt }
   return isEmptyDraft(d) ? null : d
 }
 
