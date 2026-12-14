@@ -51,7 +51,7 @@ public class JwtConfig {
         JwtAuthenticationConverter c = new JwtAuthenticationConverter();
         c.setJwtGrantedAuthoritiesConverter(jwt -> {
             String role = jwt.getClaimAsString("role");
-            return role == null || !role.matches("[a-z]{2,32}") ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
+            return role == null || !role.matches("[a-z][a-z_]{1,31}") ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
         });
         return c;
     }

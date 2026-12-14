@@ -49,12 +49,14 @@ public class AccessPolicy {
     /**
      * Writing with a consent: a family member/caregiver may enter data on the patient's behalf only
      * when the patient granted a write scope such as "dialysis-entry" (B130). Clinicians and the
-     * patient use {@link #canWrite}.
+     * patient use {@link #canWrite}. #68: partner dialysis-centre staff may only write dialysis sessions,
+     * and only with the patient's separate "dialysis-entry" consent; they get no read access (canRead).
      */
     public Optional<Basis> canWriteFor(CurrentUser user, UUID patientId, String writeScope) {
         Optional<Basis> direct = canWrite(user, patientId);
         if (direct.isPresent()) return direct;
-        if ((user.is("caregiver") || user.is("patient") || (user.is("lab") && "lab-entry".equals(writeScope)))
+        if ((user.is("caregiver") || user.is("patient") || (user.is("lab") && "lab-entry".equals(writeScope))
+                || (user.is("centre_staff") && "dialysis-entry".equals(writeScope)))
             && hasActiveConsent(user, patientId, writeScope)) {
             return Optional.of(Basis.CONSENT);
         }

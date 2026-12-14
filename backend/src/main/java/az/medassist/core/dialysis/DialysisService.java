@@ -91,9 +91,10 @@ public class DialysisService {
         Validation.check(e);
         boolean clinician = basis == Basis.TREATMENT_RELATIONSHIP;
         UUID id = UUID.randomUUID();
-        insert(id, patientId, e, clinician ? "CLINIC" : "PATIENT", clinician ? "CLINICIAN_CONFIRMED" : "UNVERIFIED",
-            null, user.id());
-        audit.record(user, "create", "dialysis_session", id, patientId, true, basis.name());
+        // #68: centre staff entries are shown as "CENTRE" (AZ "mərkəz") and stay unverified until the treating team confirms.
+        String source = clinician ? "CLINIC" : user.is("centre_staff") ? "CENTRE" : "PATIENT";
+        insert(id, patientId, e, source, clinician ? "CLINICIAN_CONFIRMED" : "UNVERIFIED", null, user.id());
+        audit.record(user, "create", "dialysis_session", id, patientId, true, basis.name(), centreSource(user));
         evaluate(id);
         return get(id);
     }
@@ -110,7 +111,7 @@ public class DialysisService {
         if (basis != Basis.TREATMENT_RELATIONSHIP
             && (!user.id().equals(current.enteredBy()) || !"UNVERIFIED".equals(current.verification())
                 || "DEVICE".equals(current.source()))) {
-            audit.record(user, "update", "dialysis_session", sessionId, patientId, false, basis.name());
+            audit.record(user, "update", "dialysis_session", sessionId, patientId, false, basis.name(), centreSource(user));
             throw new ForbiddenException("Only the treating team can change this session");
         }
         Validation.check(e);
@@ -124,7 +125,7 @@ public class DialysisService {
                 e.durationMin(), symptoms(e), e.notes(), sessionId, expectedVersion)
             .update();
         if (n == 0) throw new ConflictException("The session was changed by someone else; reload it");
-        audit.record(user, "update", "dialysis_session", sessionId, patientId, true, basis.name());
+        audit.record(user, "update", "dialysis_session", sessionId, patientId, true, basis.name(), centreSource(user));
         evaluate(sessionId);
         return get(sessionId);
     }
@@ -182,9 +183,15 @@ public class DialysisService {
 
     private Basis write(CurrentUser user, UUID patientId, UUID sessionId) {
         return access.canWriteFor(user, patientId, "dialysis-entry").orElseThrow(() -> {
-            audit.record(user, sessionId == null ? "create" : "update", "dialysis_session", sessionId, patientId, false, null);
+            audit.record(user, sessionId == null ? "create" : "update", "dialysis_session", sessionId, patientId, false, null,
+                centreSource(user));
             return new NotFoundException();
         });
+    }
+
+    /** #68: the audit/entry source of a centre-staff write, or null for anyone else. */
+    private static String centreSource(CurrentUser user) {
+        return user.is("centre_staff") ? "CENTRE" : null;
     }
 
     private void insert(UUID id, UUID patientId, Entry e, String source, String verification, String deviceRef,

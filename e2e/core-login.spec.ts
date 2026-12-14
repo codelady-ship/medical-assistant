@@ -20,7 +20,10 @@ test('server sign-in: phone → demo code → JWT → own dialysis sessions; tok
     }
     if (path === '/api/v1/me') return body(200, { id: 'u-1', roles: ['patient'], displayName: 'Demo Pasiyent Bir', phoneMasked: '+994 ••• •• 001' })
     if (path === '/api/v1/patients/me') return body(200, { id: 'p-1' })
-    if (path === '/api/v1/patients/p-1/dialysis-sessions') return body(200, [{ id: 's1', patientId: 'p-1', date: '2026-12-09', preWeightKg: 64, postWeightKg: 62, symptoms: [], source: 'CLINIC', verification: 'UNVERIFIED', version: 0 }])
+    if (path === '/api/v1/patients/p-1/dialysis-sessions') return body(200, [
+      // #68: a session entered by partner dialysis-centre staff (with the patient's dialysis-entry consent)
+      { id: 's2', patientId: 'p-1', date: '2026-12-10', preWeightKg: 65, postWeightKg: 63, symptoms: [], source: 'CENTRE', verification: 'UNVERIFIED', version: 0 },
+      { id: 's1', patientId: 'p-1', date: '2026-12-09', preWeightKg: 64, postWeightKg: 62, symptoms: [], source: 'CLINIC', verification: 'UNVERIFIED', version: 0 }])
     return body(404, {})
   })
 
@@ -45,7 +48,11 @@ test('server sign-in: phone → demo code → JWT → own dialysis sessions; tok
   await panel.getByRole('button', { name: 'Təsdiqlə' }).click()
 
   await expect(panel.getByText('Demo Pasiyent Bir kimi daxil olmusunuz (patient)')).toBeVisible()
-  await expect(panel.getByText('2026-12-09: 64 → 62 kg')).toBeVisible()
+  await expect(panel.getByText('2026-12-09: 64 → 62 kg · klinika')).toBeVisible()
+  await expect(panel.getByText('2026-12-10: 65 → 63 kg · mərkəz')).toBeVisible()   // #68 source shown as centre
+  await page.getByRole('button', { name: /English/ }).click()
+  await expect(panel.getByText('2026-12-10: 65 → 63 kg · centre')).toBeVisible()
+  await page.getByRole('button', { name: /Azərbaycanca/ }).click()
   const authed = seen.filter((s) => s.auth)
   expect(authed.length).toBeGreaterThan(0)
   expect(authed.every((s) => s.auth === 'Bearer e2e.jwt.token')).toBe(true)

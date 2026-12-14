@@ -80,6 +80,11 @@ public class ConsentService {
         if (g.scopes().contains("mental-health-safety") && !("care".equals(g.purpose()) && "doctor".equals(granteeRole))) {
             throw new ForbiddenException("Mental-health safety information can only be shared with a doctor for care");
         }
+        // #68: partner dialysis-centre staff only ever enter sessions; they never read the record
+        if ("centre_staff".equals(granteeRole)
+            && !("care".equals(g.purpose()) && g.scopes().stream().allMatch("dialysis-entry"::equals))) {
+            throw new ForbiddenException("Dialysis-centre staff can only be given dialysis-entry for care");
+        }
         switch (g.purpose()) {
             case "family-monitoring" -> {
                 if (!shareFamily(user.id(), g.granteeId())) {
@@ -87,7 +92,7 @@ public class ConsentService {
                 }
             }
             case "care" -> {
-                if (!Set.of("doctor", "psychologist", "lab").contains(granteeRole)) {
+                if (!Set.of("doctor", "psychologist", "lab", "centre_staff").contains(granteeRole)) {
                     throw new ForbiddenException("Care consent is only for clinicians");
                 }
                 // #11: a laboratory may only push results; it never reads the record

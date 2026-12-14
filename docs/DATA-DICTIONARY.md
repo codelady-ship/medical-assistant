@@ -5,7 +5,7 @@ Schema source of truth: `backend/src/main/resources/db/migration/` (Flyway). See
 ## Provenance (on every clinical row)
 | Column | Meaning |
 |---|---|
-| `source` | `GOVERNMENT` · `CLINIC` · `PATIENT` · `DEVICE` · `MEDICAL_AI` — set by the server from the caller's role, never by the client |
+| `source` | `GOVERNMENT` · `CLINIC` · `PATIENT` · `DEVICE` · `MEDICAL_AI` · `CENTRE` (#68, partner dialysis-centre staff) — set by the server from the caller's role, never by the client |
 | `verification` | `UNVERIFIED` · `CLINICIAN_CONFIRMED` · `SOURCE_VERIFIED` |
 | `entered_by` / `author_id` | `app_user.id` of who entered it |
 | `created_at`, `updated_at`, `version` | `version` and `updated_at` are set by trigger on every update |

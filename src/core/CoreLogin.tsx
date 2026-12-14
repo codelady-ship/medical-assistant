@@ -7,6 +7,9 @@ import type { DialysisReading } from '../types'
 /** Published code of the SYNTHETIC demo backend (render.yaml MEDASSIST_AUTH_DEMO_CODE). */
 export const DEMO_CODE = '246810'
 
+/** #68: who entered each server session; centre staff entries read "mərkəz" / "centre". */
+const SOURCE_KEY = { PATIENT: 'core.src.PATIENT', CLINIC: 'core.src.CLINIC', DEVICE: 'core.src.DEVICE', CENTRE: 'core.src.CENTRE' } as const
+
 /** Day 8: sign in to the core API (OTP → JWT). Rendered only when VITE_CORE_API_URL is configured. */
 export function CoreLogin() {
   const { t } = useI18n()
@@ -77,7 +80,9 @@ export function CoreLogin() {
             <>
               <h3>{t('core.sessions')}</h3>
               {sessions.length === 0 ? <p className="hint">{t('core.noSessions')}</p> : (
-                <ul>{sessions.slice(0, 10).map((s) => <li key={s.id}>{s.date}: {s.weightBefore} → {s.weightAfter} kg</li>)}</ul>
+                <ul>{sessions.slice(0, 10).map((s) => (
+                  <li key={s.id}>{s.date}: {s.weightBefore} → {s.weightAfter} kg · {t(SOURCE_KEY[s.source ?? 'PATIENT'])}</li>
+                ))}</ul>
               )}
             </>
           )}
