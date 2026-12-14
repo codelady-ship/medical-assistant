@@ -18,7 +18,7 @@ test('family sees "no doctor" → doctor acknowledges → family sees "seen by d
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const gap = page.getByRole('note').filter({ hasText: 'Həkim hələ qoşulmayıb' })
   await expect(gap).toBeVisible()
-  await expect(gap).toContainText('DEMO hədlərdir')
+  await expect(gap).toContainText('yalnız sizə və yaxınlarınıza')
   await expect(gap.locator('a[href="tel:103"]')).toBeVisible()
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(a11y.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([])
