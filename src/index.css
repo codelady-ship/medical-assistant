@@ -581,3 +581,9 @@ table.changes td.changed { font-weight: 700; }
   .memberrow { grid-template-columns: 1fr; }
   .memberrow .badge { grid-row: auto; grid-column: 1; justify-self: start; margin-top: .5rem; }
 }
+
+/* #64 data note links: large enough touch target, underlined so it reads as a link */
+.datalink { text-align: center; padding: 0 1rem 2rem; }
+.linkbtn.note { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.datanote h2:focus { outline: none; }
+.datanote h2:focus-visible { outline: 3px solid var(--iris); outline-offset: 4px; }

@@ -11,6 +11,7 @@ import { checkReading, latestAlerts, worst, type Limits } from './rules'
 import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
+import DataNote from './DataNote'
 import Advisor from './Advisor'
 import Hero from './Hero'
 import { useReveal } from './reveal'
@@ -39,7 +40,7 @@ import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -150,8 +151,9 @@ export default function App() {
           <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
         )}
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
+        {screen.name === 'dataNote' && <DataNote onBack={() => setScreen({ name: 'home' })} />}
 
-        {!user && screen.name !== 'support' && (
+        {!user && screen.name !== 'support' && screen.name !== 'dataNote' && (
           <div className="landing">
             <Hero onStart={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}
               onHow={() => document.getElementById('nece')?.scrollIntoView({ behavior: 'smooth' })} />
@@ -183,6 +185,7 @@ export default function App() {
               </div>
             </section>
             <div id="login" className="landing-login"><PinLogin onLogin={login} /><CoreLogin /></div>
+            <p className="datalink"><button className="linkbtn note" onClick={() => setScreen({ name: 'dataNote' })}>{t('dataNote.link')}</button></p>
           </div>
         )}
 
@@ -221,7 +224,8 @@ export default function App() {
         )}
         {user?.role === 'family' && screen.name === 'home' && (
           <ResearchConsent members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)} optedIn={db.research.optedIn}
-            onChange={(optedIn) => update({ ...db, research: { ...db.research, optedIn } })} />
+            onChange={(optedIn) => update({ ...db, research: { ...db.research, optedIn } })}
+            onDataNote={() => setScreen({ name: 'dataNote' })} />
         )}
 
         {user?.role === 'family' && screen.name === 'addMember' && (
