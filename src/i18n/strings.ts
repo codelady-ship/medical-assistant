@@ -96,6 +96,7 @@ const az = {
   'login.role.pharmacist': 'Aptekçi (demo)',
   'login.fin': 'FİN kodunuz',
   'login.continue': 'Davam et',
+  'dataNote.link': 'Məlumatlarınız: kim görür, harada saxlanır?',
 } as const
 
 export type Key = keyof typeof az
@@ -194,6 +195,7 @@ const en: Record<Key, string> = {
   'login.role.pharmacist': 'Pharmacist (demo)',
   'login.fin': 'Your FIN (personal ID code)',
   'login.continue': 'Continue',
+  'dataNote.link': 'Your data: who sees it, where is it stored?',
 }
 
 export const STRINGS: Record<Lang, Record<Key, string>> = { az, en }

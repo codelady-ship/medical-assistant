@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18n'
 import { useState } from 'react'
 import type { Member, ResearchConfig } from '../types'
 import { aggregate, type Dimension } from './analytics'
@@ -31,7 +32,8 @@ export function ResearchPanel({ members, config, year }: { members: Member[]; co
 }
 
 /** The patient's own opt-in/withdrawal for the demo research cohort. */
-export function ResearchConsent({ members, optedIn, onChange }: { members: Member[]; optedIn: string[]; onChange: (ids: string[]) => void }) {
+export function ResearchConsent({ members, optedIn, onChange, onDataNote }: { members: Member[]; optedIn: string[]; onChange: (ids: string[]) => void; onDataNote?: () => void }) {
+  const { t } = useI18n()
   if (!members.length) return null
   return (
     <section className="card" aria-labelledby="rc-h">
@@ -43,6 +45,7 @@ export function ResearchConsent({ members, optedIn, onChange }: { members: Membe
             onChange={(e) => onChange(e.target.checked ? [...optedIn, m.id] : optedIn.filter((x) => x !== m.id))} /> {m.name}
         </label>
       ))}
+      {onDataNote && <p><button id="dn-link-research" className="linkbtn note" onClick={onDataNote}>{t('dataNote.link')}</button></p>}
     </section>
   )
 }
