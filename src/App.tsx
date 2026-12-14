@@ -497,7 +497,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   onResearch: (q: string) => void; onContacts: (c: NonNullable<Member['contacts']>) => void; onSms: (on: boolean) => void
   labReports: React.ReactNode
 }) {
-  const [sent, setSent] = useState<string | null>(null)
+  // #70: the SMS line is fixed at save time, from the same member state the notice was created with
+  const [sent, setSent] = useState<{ to: string; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
   const { t } = useI18n()
@@ -529,7 +530,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
     if (problems.length) return PROBLEM_TEXT[problems[0].code]
     const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
       ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
-    setSent(notified ? (notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib') : null)
+    const sms = smsStatus(member) === 'sandbox' ? 'sandbox' : member.smsSandbox ? 'noPhone' : 'off'
+    setSent(notified ? { to: notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib', sms } : null)
     return null
   }
   const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
@@ -620,8 +622,10 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {sent && (
         <div className="alertbox danger" role="alert">
           <h3>🚨 Təhlükəli nəticə — xəbərdarlıq göndərildi</h3>
-          <p>Kimə: {sent}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).</p>
-          <p className="smsnote">{smsStatus(member) === 'sandbox' ? 'SMS: sandbox-a yazıldı — demoda real SMS göndərilmir.' : 'SMS göndərilmədi: yalnız tətbiqdaxili bildiriş seçilib.'}</p>
+          <p>Kimə: {sent.to}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).</p>
+          <p className="smsnote">{sent.sms === 'sandbox' ? 'SMS sandbox rejimində qeyd olundu — demoda real SMS göndərilmir.'
+            : sent.sms === 'noPhone' ? 'SMS seçilib, amma yaxınların telefon nömrəsi yoxdur — yalnız tətbiqdaxili bildiriş.'
+            : 'SMS göndərilmədi: yalnız tətbiqdaxili bildiriş seçilib.'}</p>
           <a className="callbtn" href="tel:103">📞 103</a>
         </div>
       )}

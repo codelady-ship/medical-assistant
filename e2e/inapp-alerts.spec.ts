@@ -37,8 +37,13 @@ test('danger alert is in-app by default; SMS sandbox only after opting in', asyn
   await expect(box).toContainText('SMS göndərilmədi')
 
   await sms.check()
+  // the already-shown confirmation keeps the status it was saved with
+  await expect(box).toContainText('SMS göndərilmədi')
   await enter('2026-12-02')
-  await expect(box).toContainText('sandbox-a yazıldı')
+  await expect(box).toContainText('sandbox rejimində qeyd olundu')
+  // and the stored notice really carries it
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('medasist.v5') || '{}').notices?.map((n: { sms: string }) => n.sms))
+  expect(stored).toEqual(expect.arrayContaining(['qoşulmayıb', 'sandbox']))
   await expect(box).toContainText('real SMS göndərilmir')
   // the choice is saved with the member: leave and come back
   await page.getByRole('button', { name: '← Geri' }).first().click()
