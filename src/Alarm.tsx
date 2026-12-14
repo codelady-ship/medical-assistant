@@ -24,8 +24,8 @@ export function AlertList({ alerts, onResearch }: { alerts: Alert[]; onResearch:
 }
 
 /** Təhlükəli hal yazılanda yaxınlara gedən bildiriş — ekranın ən üstündə */
-export function NoticeBanner({ notices, members, onRead, onOpen }: {
-  notices: Notice[]; members: Member[]; onRead: (id: string) => void; onOpen: (memberId: string) => void
+export function NoticeBanner({ notices, members, onRead, onOpen, seen }: {
+  notices: Notice[]; members: Member[]; onRead: (id: string) => void; onOpen: (memberId: string) => void; seen?: (n: Notice) => React.ReactNode
 }) {
   if (!notices.length) return null
   return (
@@ -35,7 +35,7 @@ export function NoticeBanner({ notices, members, onRead, onOpen }: {
         return (
           <div key={n.id} className="alertbox danger alarm" role="alert">
             <h2>🚨 Təhlükəli vəziyyət: {m?.name ?? 'yaxınınız'}</h2>
-            <p className="msub">{n.date}</p>
+            <p className="msub">{n.date}{seen && <> · {seen(n)}</>}</p>
             <p><b>{n.text}</b></p>
             <div className="row">
               <a className="callbtn" href="tel:103">📞 103</a>

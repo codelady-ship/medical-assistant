@@ -12,8 +12,8 @@ const LEVEL = { ok: 'Normal', warn: 'Diqqət', danger: 'Təcili' }
  * #5 — family hub: profile switching (B118), family alerts (B119), shared calendar (B120),
  * shared documents (B121). Only members the user is authorized for are shown (B127: not the subscription).
  */
-export function FamilyHub({ fin, members, notices, calendar, docs, today, onBack, onOpen, onRead, onCalendar, onDocs }: {
-  fin: string; members: Member[]; notices: Notice[]; calendar: CalEvent[]; docs: FamilyDoc[]; today: string
+export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, onBack, onOpen, onRead, onCalendar, onDocs }: {
+  seen?: (n: Notice) => React.ReactNode; fin: string; members: Member[]; notices: Notice[]; calendar: CalEvent[]; docs: FamilyDoc[]; today: string
   onBack: () => void; onOpen: (id: string) => void; onRead: (id: string) => void
   onCalendar: (next: CalEvent[]) => void; onDocs: (next: FamilyDoc[]) => void
 }) {
@@ -68,7 +68,7 @@ export function FamilyHub({ fin, members, notices, calendar, docs, today, onBack
               const read = n.readBy.includes(fin)
               return (
                 <li key={n.id}>
-                  <span className={'badge ' + n.level}>{LEVEL[n.level]}</span> <b>{name(n.memberId)}</b> · {n.date} — {n.text}
+                  <span className={'badge ' + n.level}>{LEVEL[n.level]}</span> <b>{name(n.memberId)}</b> · {n.date} — {n.text}{seen && <> · {seen(n)}</>}
                   {read ? <span className="hint"> · oxunub</span> : <button onClick={() => onRead(n.id)}>Oxudum</button>}
                 </li>
               )

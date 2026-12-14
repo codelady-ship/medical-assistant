@@ -97,6 +97,14 @@ const az = {
   'login.fin': 'FİN kodunuz',
   'login.continue': 'Davam et',
   'dataNote.link': 'Məlumatlarınız: kim görür, harada saxlanır?',
+  'seen.yes': 'Həkim gördü ({when})',
+  'seen.no': 'Həkim hələ baxmayıb',
+  'seen.noDoctor': 'Həkim hələ qoşulmayıb',
+  'gap.noDoctor.t': 'Həkim hələ qoşulmayıb',
+  'gap.noDoctor.p': 'Bu xəbərdarlıqları hələ heç bir həkim görmür; onlar yalnız sizə və yaxınlarınıza göstərilir. Hədlər həkimin deyil, DEMO hədlərdir. Həkim qoşulanda burada "Həkim gördü" yazılacaq.',
+  'gap.noLimits.t': 'Həkim hələ hədd təyin etməyib',
+  'gap.noLimits.p': 'Həkim qoşulub, amma bu pasiyent üçün öz hədlərini hələ təsdiq etməyib. İndilik DEMO hədlər istifadə olunur.',
+  'gap.urgent': 'Pis hiss edirsə, gözləməyin — təcili yardım:',
 } as const
 
 export type Key = keyof typeof az
@@ -196,6 +204,14 @@ const en: Record<Key, string> = {
   'login.fin': 'Your FIN (personal ID code)',
   'login.continue': 'Continue',
   'dataNote.link': 'Your data: who sees it, where is it stored?',
+  'seen.yes': 'Seen by doctor ({when})',
+  'seen.no': 'Not yet seen by a doctor',
+  'seen.noDoctor': 'No doctor connected yet',
+  'gap.noDoctor.t': 'No doctor connected yet',
+  'gap.noDoctor.p': 'No doctor sees these alerts yet; they are shown only to you and your close contacts. The limits are DEMO limits, not a doctor\'s. When a doctor connects, "Seen by doctor" will appear here.',
+  'gap.noLimits.t': 'The doctor has not set limits yet',
+  'gap.noLimits.p': 'A doctor is connected but has not yet approved their own limits for this patient. DEMO limits are used for now.',
+  'gap.urgent': 'If they feel unwell, do not wait — emergency:',
 }
 
 export const STRINGS: Record<Lang, Record<Key, string>> = { az, en }

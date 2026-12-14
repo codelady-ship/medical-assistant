@@ -49,6 +49,8 @@ export interface Notice {
   phones: string[]
   sms: 'gözləyir' | 'göndərildi' | 'qoşulmayıb'
   readBy: string[]
+  /** #66 first doctor acknowledgement ("Qəbul etdim"), shown to the family as "Həkim gördü" */
+  doctorSeen?: { fin: string; at: string }
 }
 
 export interface DialysisReading {

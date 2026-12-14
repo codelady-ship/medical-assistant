@@ -30,6 +30,8 @@ import { AdminPlans } from './family/AdminPlans'
 import { planPrice } from './family/family'
 import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
 import { activeLimits } from './alerts/limits'
+import { ackByDoctor, careGap, doctorConnected, seenStatus } from './alerts/doctorSeen'
+import { CareGapCard, SeenBadge } from './alerts/SeenStatus'
 import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
 import { addToMyPatients } from './doctor/doctor'
 import { AdminSpecialists } from './directory/AdminSpecialists'
@@ -202,7 +204,7 @@ export default function App() {
           <NoticeBanner members={db.members}
             notices={db.notices.filter((n) => n.toFins.includes(user.fin) && !n.readBy.includes(user.fin))}
             onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
-            onOpen={(id) => setScreen({ name: 'member', id })} />
+            onOpen={(id) => setScreen({ name: 'member', id })} seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} />
         )}
         {user?.role === 'family' && screen.name === 'home' && (
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
@@ -212,7 +214,7 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'hub' && (
-          <FamilyHub fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
+          <FamilyHub seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
             onBack={() => setScreen({ name: 'home' })} onOpen={(id) => setScreen({ name: 'member', id })}
             onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
             onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} />
@@ -326,13 +328,14 @@ export default function App() {
               doctorTools={user.role === 'doctor' ? (
                 <>
                   <DoctorAlerts me={user.fin} notices={db.notices.filter((n) => n.memberId === m.id)}
-                    onAck={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })} />
+                    onAck={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? ackByDoctor(n, user.fin, new Date().toISOString()) : n)) })} />
                   <ThresholdEditor key={m.id} member={m} sets={db.limitSets} me={user.fin} today={today()}
                     onChange={(limitSets) => update({ ...db, limitSets })} />
                   <ClinicalNotes memberId={m.id} notes={db.clinicalNotes} me={user.fin} onChange={(clinicalNotes) => update({ ...db, clinicalNotes })} />
                 </>
               ) : null}
               limits={activeLimits(db.limitSets, m.id)}
+              careGap={user.role === 'family' ? <CareGapCard gap={careGap(db.myPatients, db.limitSets, m.id)} /> : null}
               labReports={<>{user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) ? (
                 <LabReports key={m.id} reports={m.labReports ?? []}
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
@@ -484,8 +487,8 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   future: 'Tarix gələcəkdə ola bilməz',
 }
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits }: {
-  doctorTools: React.ReactNode; limits: { L: Limits; source: string }
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits, careGap: gapCard }: {
+  doctorTools: React.ReactNode; careGap?: React.ReactNode; limits: { L: Limits; source: string }
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
   onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
@@ -547,6 +550,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 
       {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} limits={limits} />}
       {doctorTools}
+      {gapCard}
       {isDoctor && <RxCheck member={member} events={events} readings={readings} />}
       <History member={member} events={events} canEdit={canEdit} isDoctor={isDoctor} onAdd={onAddEvent} onRemove={onRemoveEvent} onMeds={onMeds} />
       {labReports}
