@@ -5,7 +5,7 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
-import { latest, nextField, prefillFrom, sameAsLast, type FormKey } from './dialysis/quick'
+import { latest, nextField, prefillInto, type FormKey } from './dialysis/quick'
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
@@ -489,7 +489,6 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
   future: 'Tarix gələcəkdə ola bilməz',
 }
-const SAME_AS_LAST = 'Rəqəmlər son seansla tam eynidir — bu seansın rəqəmlərini yazın'
 const NUMERIC_ONLY = new Set<FormKey>(['sysBefore', 'diaBefore', 'sysAfter', 'diaAfter', 'pulse'])
 
 function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, onSms, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits, careGap: gapCard }: {
@@ -514,31 +513,33 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const [feelsBad, setFeelsBad] = useState(restored?.feelsBad ?? false)
   const [note, setNote] = useState(restored?.note ?? '')
   const [chatText, setChatText] = useState(restored?.chat ?? '')
+  // #67 fields copied from the last session and not edited since; saving them needs a confirmation
+  const [copied, setCopied] = useState<FormKey[]>(restored?.copied ?? [])
+  const [confirmCopy, setConfirmCopy] = useState(false)
   const [err, setErr] = useState('')
-  useEffect(() => { if (canEdit) saveDraft(storage(), member.id, { fields: form, date, feelsBad, note, chat: chatText }) },
-    [canEdit, member.id, form, date, feelsBad, note, chatText])
+  useEffect(() => { if (canEdit) saveDraft(storage(), member.id, { fields: form, date, feelsBad, note, chat: chatText, copied }) },
+    [canEdit, member.id, form, date, feelsBad, note, chatText, copied])
   useEffect(() => {
     if (!restored) return
     const id = setTimeout(() => setAnnounce(true), 150)
     return () => clearTimeout(id)
   }, [restored])
   const resetEntry = () => {
-    setForm(EMPTY); setCopied(false); setDate(today()); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false); setConfirmClear(false)
+    setForm(EMPTY); setCopied([]); setConfirmCopy(false); setDate(today()); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false); setConfirmClear(false)
     clearDraft(storage(), member.id)
   }
   const discardDraft = () => (confirmClear ? resetEntry() : setConfirmClear(true))
 
   const last = latest(readings)
-  const [copied, setCopied] = useState(false)
   const copyLast = () => {
     if (!last) return
-    setForm(prefillFrom(last)); setCopied(true); setErr('')
-    document.getElementById('weightBefore')?.focus()
+    const p = prefillInto(form, last)
+    setForm(p.fields); setCopied([...new Set([...copied, ...p.copied])]); setConfirmCopy(false); setErr('')
+    document.getElementById(p.copied[0] ?? 'weightBefore')?.focus()
   }
   const save = (d: Draft, bad: boolean, text: string): string | null => {
     const problems = validate(d, date)
     if (problems.length) return PROBLEM_TEXT[problems[0].code]
-    if (sameAsLast(d, last)) return SAME_AS_LAST
     const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
       ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     const sms = smsStatus(member) === 'sandbox' ? 'sandbox' : member.smsSandbox ? 'noPhone' : 'off'
@@ -547,6 +548,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   }
   const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
   const submit = () => {
+    if (copied.length && !confirmCopy) { setErr(''); setConfirmCopy(true); return }
     const problem = save(draftFromForm(), feelsBad, note)
     if (problem) return setErr(problem)
     resetEntry()
@@ -594,21 +596,22 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           <label htmlFor="d">Tarix</label>
           <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           {last && (
-            <button type="button" className="big copylast" onClick={copyLast}>↺ Son seansın rəqəmlərini köçür ({last.date})</button>
+            <button type="button" className="big copylast" onClick={copyLast}>↺ Boş xanalara son seansın rəqəmlərini köçür ({last.date})</button>
           )}
-          <p className="hint copynote" aria-live="polite">{copied ? 'Köçürüldü — bu seansda fərqli olan rəqəmləri dəyişin.' : ''}</p>
+          <p className="hint copynote" id="copyhint" aria-live="polite">{copied.length ? `${last?.date ?? 'Son'} seansından köçürülüb (işarəli xanalar). Bu seansda fərqli olanları dəyişin.` : ''}</p>
           <div className="grid numgrid">
             {FIELDS.map(([k, label]) => (
-              <div key={k} className={k === 'ufLiters' ? 'wide' : undefined}>
+              <div key={k} className={(k === 'ufLiters' ? 'wide ' : '') + (copied.includes(k) ? 'copied' : '')}>
                 <label htmlFor={k}>{label}</label>
-                <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint={nextField(k) ? 'next' : 'done'} value={form[k]}
-                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
+                  aria-describedby={copied.includes(k) ? 'copyhint' : undefined}
+                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
                     const n = nextField(k)
-                    if (n) document.getElementById(n)?.focus()
-                    else submit()
+                    // after the last number go to "feels unwell" (it affects the alert), never straight to saving
+                    document.getElementById(n ?? 'fb')?.focus()
                   }} />
               </div>
             ))}
@@ -617,13 +620,19 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
             <p className="hint weightnote" aria-live="polite">Çəki fərqi: {formWeightChange} kq — bu, ölçülmüş maye çəkilməsi deyil.</p>
           )}
           <label className="check">
-            <input type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
+            <input id="fb" type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
             Özünü pis hiss edir
           </label>
           <label htmlFor="nt">Qeyd</label>
           <input id="nt" value={note} onChange={(e) => setNote(e.target.value)} />
           {err && <p className="error" role="alert">{err}</p>}
-          <button className="primary big" onClick={submit}>Yadda saxla</button>
+          {confirmCopy && copied.length > 0 && (
+            <div className="alertbox warn copyconfirm" role="alert">
+              <p><b>Bu rəqəmlər {last?.date ?? 'son'} seansından köçürülüb və dəyişdirilməyib:</b> {FIELDS.filter(([k]) => copied.includes(k)).map(([, l]) => l).join('; ')}.</p>
+              <p>Bugünkü seansda da eynidirsə, təsdiqləyin. Deyilsə, həmin xanaları düzəldin.</p>
+            </div>
+          )}
+          <button className="primary big" onClick={submit}>{confirmCopy && copied.length ? 'Bəli, bugünkü seansda da belədir — saxla' : 'Yadda saxla'}</button>
         </div>
       )}
 
@@ -636,6 +645,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           }}
           onEdit={(d) => {
             setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
+            setCopied([]); setConfirmCopy(false)
             setFeelsBad(!!d.feelsBad)
             document.getElementById('weightBefore')?.focus()
           }} />

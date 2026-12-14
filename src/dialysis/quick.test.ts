@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DialysisReading } from '../types'
-import { latest, nextField, ORDER, prefillFrom, sameAsLast } from './quick'
+import { emptyFields, sanitizeDraft } from './draft'
+import { latest, nextField, ORDER, prefillInto } from './quick'
 
 const r = (date: string, sys: number, uf?: number): DialysisReading => ({ id: date, memberId: 'm', date, weightBefore: 62, weightAfter: 60, sysBefore: sys, diaBefore: 90,
   sysAfter: 140, diaAfter: 85, pulse: 78, ufLiters: uf, feelsBad: false, note: '' } as DialysisReading)
@@ -10,23 +11,32 @@ describe('#67 quick session entry', () => {
     expect(latest([r('2026-12-03', 150), r('2026-12-10', 160), r('2026-12-07', 170)])?.date).toBe('2026-12-10')
     expect(latest([])).toBeUndefined()
   })
-  it('prefill copies numbers as strings; missing UF stays empty', () => {
-    const p = prefillFrom(r('2026-12-10', 160))
-    expect(p).toMatchObject({ weightBefore: '62', sysBefore: '160', pulse: '78', ufLiters: '' })
-    expect(prefillFrom(r('2026-12-10', 160, 2.5)).ufLiters).toBe('2.5')
+  it('fills only empty fields and reports exactly which were copied', () => {
+    const form = { ...emptyFields(), weightBefore: '63,5', pulse: '81' }
+    const { fields, copied } = prefillInto(form, r('2026-12-10', 160))
+    expect(fields.weightBefore).toBe('63,5') // typed value kept
+    expect(fields.pulse).toBe('81')
+    expect(fields.sysBefore).toBe('160')
+    expect(copied).toEqual(['weightAfter', 'sysBefore', 'diaBefore', 'sysAfter', 'diaAfter'])
   })
-  it('an unchanged copy is detected; one changed value is enough', () => {
-    const last = r('2026-12-10', 160)
-    const copy = { weightBefore: 62, weightAfter: 60, sysBefore: 160, diaBefore: 90, sysAfter: 140, diaAfter: 85, pulse: 78 }
-    expect(sameAsLast(copy, last)).toBe(true)
-    expect(sameAsLast({ ...copy, weightAfter: 59.6 }, last)).toBe(false)
-    expect(sameAsLast(copy, undefined)).toBe(false)
-    expect(sameAsLast({ ...copy, pulse: undefined }, last)).toBe(false)
+  it('missing or NaN values are never copied (no "NaN" text, no invented UF)', () => {
+    const bad = { ...r('2026-12-10', Number.NaN) } as DialysisReading
+    const { fields, copied } = prefillInto(emptyFields(), bad)
+    expect(fields.sysBefore).toBe('')
+    expect(fields.ufLiters).toBe('')
+    expect(copied).not.toContain('sysBefore')
+    expect(copied).not.toContain('ufLiters')
+    expect(prefillInto(emptyFields(), r('2026-12-10', 160, 2.5)).copied).toContain('ufLiters')
+  })
+  it('copied markers survive the draft round-trip, only for known non-empty fields', () => {
+    const d = sanitizeDraft({ fields: { ...emptyFields(), sysBefore: '160' }, date: '2026-12-10', feelsBad: false, note: '', chat: '', savedAt: 1,
+      copied: ['sysBefore', 'pulse', 'evil'] })
+    expect(d?.copied).toEqual(['sysBefore'])
   })
   it('Enter order walks every field once and ends after UF', () => {
-    const seen = ['weightBefore']
+    const seen: string[] = ['weightBefore']
     let k = nextField('weightBefore')
     while (k) { seen.push(k); k = nextField(k) }
-    expect(seen).toEqual(ORDER)
+    expect(seen).toEqual([...ORDER])
   })
 })

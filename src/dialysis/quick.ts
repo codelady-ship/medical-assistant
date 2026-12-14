@@ -1,35 +1,33 @@
 import type { DialysisReading } from '../types'
-import { REQUIRED, type Draft } from './entry'
+import { FIELD_KEYS, type FieldKey } from './draft'
 
 /**
- * #67 Faster session entry (data entry only, no clinical logic): copy the last session's numbers as a
- * starting point, then change what differs. A copy that is saved unchanged is refused, so a stale
- * session can never be recorded by one tap.
+ * #67 Faster session entry (data entry only, no clinical logic). The last session's numbers can fill
+ * the EMPTY fields as a starting point. Every copied field stays marked until the user edits it, and
+ * saving with any copied-but-untouched field needs an explicit confirmation listing those fields, so
+ * an old value is never recorded as today's without the user saying so.
  */
-export type FormKey = (typeof REQUIRED)[number] | 'ufLiters'
-export const ORDER: FormKey[] = ['weightBefore', 'weightAfter', 'sysBefore', 'diaBefore', 'sysAfter', 'diaAfter', 'pulse', 'ufLiters']
+export type FormKey = FieldKey
+export const ORDER: readonly FormKey[] = FIELD_KEYS
 
 export function latest(readings: DialysisReading[]): DialysisReading | undefined {
   return [...readings].sort((a, b) => a.date.localeCompare(b.date)).pop()
 }
 
-/** String form values from the last session (measured UF only if it was recorded). */
-export function prefillFrom(last: DialysisReading): Record<FormKey, string> {
-  const out = {} as Record<FormKey, string>
+const usable = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/** Fills only empty fields from the last session; returns the new fields and which ones were copied. */
+export function prefillInto(form: Record<FormKey, string>, last: DialysisReading): { fields: Record<FormKey, string>; copied: FormKey[] } {
+  const fields = { ...form }
+  const copied: FormKey[] = []
   for (const k of ORDER) {
     const v = last[k]
-    out[k] = v === undefined || v === null ? '' : String(v)
+    if (fields[k].trim() === '' && usable(v)) { fields[k] = String(v); copied.push(k) }
   }
-  return out
+  return { fields, copied }
 }
 
-/** True when every required value equals the last session: an untouched copy. */
-export function sameAsLast(d: Draft, last: DialysisReading | undefined): boolean {
-  if (!last) return false
-  return REQUIRED.every((k) => d[k] !== undefined && d[k] === last[k])
-}
-
-/** Enter moves to the next field; null after the last one (then the form is submitted). */
+/** Enter moves to the next field; null after the last one. */
 export function nextField(k: FormKey): FormKey | null {
   const i = ORDER.indexOf(k)
   return i >= 0 && i < ORDER.length - 1 ? ORDER[i + 1] : null
