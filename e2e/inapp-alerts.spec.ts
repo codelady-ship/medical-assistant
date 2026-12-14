@@ -26,7 +26,7 @@ test('danger alert is in-app by default; SMS sandbox only after opting in', asyn
   await expect(contacts).toContainText('Demo Yaxın')
 
   const form = page.locator('.card', { has: page.getByRole('heading', { name: 'Bugünkü dializ nəticəsini yaz' }) })
-  // #67 refuses a session identical to the last one, so each entry gets its own pulse
+  // two separate sessions with their own values (distinct pulse)
   const enter = async (date: string, pulse = '80') => {
     await page.locator('#d').fill(date)
     for (const [id, v] of Object.entries({ ...values, pulse })) await page.locator('#' + id).fill(v)
