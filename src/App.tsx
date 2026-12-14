@@ -5,6 +5,7 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
+import { latest, nextField, prefillFrom, sameAsLast, type FormKey } from './dialysis/quick'
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
@@ -488,6 +489,8 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
   future: 'Tarix gələcəkdə ola bilməz',
 }
+const SAME_AS_LAST = 'Rəqəmlər son seansla tam eynidir — bu seansın rəqəmlərini yazın'
+const NUMERIC_ONLY = new Set<FormKey>(['sysBefore', 'diaBefore', 'sysAfter', 'diaAfter', 'pulse'])
 
 function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, onSms, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits, careGap: gapCard }: {
   doctorTools: React.ReactNode; careGap?: React.ReactNode; limits: { L: Limits; source: string }
@@ -520,14 +523,22 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
     return () => clearTimeout(id)
   }, [restored])
   const resetEntry = () => {
-    setForm(EMPTY); setDate(today()); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false); setConfirmClear(false)
+    setForm(EMPTY); setCopied(false); setDate(today()); setFeelsBad(false); setNote(''); setChatText(''); setErr(''); setDraftNote(false); setConfirmClear(false)
     clearDraft(storage(), member.id)
   }
   const discardDraft = () => (confirmClear ? resetEntry() : setConfirmClear(true))
 
+  const last = latest(readings)
+  const [copied, setCopied] = useState(false)
+  const copyLast = () => {
+    if (!last) return
+    setForm(prefillFrom(last)); setCopied(true); setErr('')
+    document.getElementById('weightBefore')?.focus()
+  }
   const save = (d: Draft, bad: boolean, text: string): string | null => {
     const problems = validate(d, date)
     if (problems.length) return PROBLEM_TEXT[problems[0].code]
+    if (sameAsLast(d, last)) return SAME_AS_LAST
     const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
       ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     const sms = smsStatus(member) === 'sandbox' ? 'sandbox' : member.smsSandbox ? 'noPhone' : 'off'
@@ -582,12 +593,23 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           )}
           <label htmlFor="d">Tarix</label>
           <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <div className="grid">
+          {last && (
+            <button type="button" className="big copylast" onClick={copyLast}>↺ Son seansın rəqəmlərini köçür ({last.date})</button>
+          )}
+          <p className="hint copynote" aria-live="polite">{copied ? 'Köçürüldü — bu seansda fərqli olan rəqəmləri dəyişin.' : ''}</p>
+          <div className="grid numgrid">
             {FIELDS.map(([k, label]) => (
-              <div key={k}>
+              <div key={k} className={k === 'ufLiters' ? 'wide' : undefined}>
                 <label htmlFor={k}>{label}</label>
-                <input id={k} inputMode="decimal" value={form[k]}
-                  onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+                <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint={nextField(k) ? 'next' : 'done'} value={form[k]}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    const n = nextField(k)
+                    if (n) document.getElementById(n)?.focus()
+                    else submit()
+                  }} />
               </div>
             ))}
           </div>

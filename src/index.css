@@ -593,3 +593,8 @@ table.changes td.changed { font-weight: 700; }
 .seen.yes { color: var(--ok, #14632d); }
 .seen.no { color: var(--muted); }
 .caregap { border-left: 6px solid var(--iris); }
+
+/* #67 quick session entry: before/after pairs side by side, also on phones */
+.numgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.numgrid .wide { grid-column: 1 / -1; }
+.copylast { width: 100%; margin: .5rem 0 0; }
