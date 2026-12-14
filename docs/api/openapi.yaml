@@ -1742,7 +1742,7 @@ components:
       properties: { accessToken: { type: string }, tokenType: { type: string, enum: [Bearer] }, expiresIn: { type: integer } }
     Role:
       type: string
-      enum: [patient, caregiver, doctor, psychologist, pharmacist, lab, researcher, admin, auditor]
+      enum: [patient, caregiver, doctor, psychologist, pharmacist, lab, researcher, admin, auditor, centre_staff]
     Me:
       type: object
       properties:
@@ -1880,7 +1880,7 @@ components:
         sex: { type: string, enum: [F, M, X] }
         finMasked: { type: string }
         emergencyContactName: { type: [string, 'null'], description: Only when the patient consented }
-    Source: { type: string, enum: [GOVERNMENT, CLINIC, PATIENT, DEVICE, MEDICAL_AI] }
+    Source: { type: string, enum: [GOVERNMENT, CLINIC, PATIENT, DEVICE, MEDICAL_AI, CENTRE] }
     Verification: { type: string, enum: [UNVERIFIED, CLINICIAN_CONFIRMED, SOURCE_VERIFIED] }
     TimelineEvent:
       type: object

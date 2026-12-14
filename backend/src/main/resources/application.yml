@@ -14,6 +14,10 @@ spring:
   flyway:
     # db/seed holds SYNTHETIC demo data (ADR-0003); set MEDASSIST_SEED_LOCATION= (empty) to skip it.
     locations: classpath:db/migration,${MEDASSIST_SEED_LOCATION:classpath:db/seed}
+    # Seeds are numbered V1000+, so a new schema migration (e.g. V15) sorts below an already applied seed on an
+    # existing database (Render). Out-of-order lets it apply instead of failing validation at start-up.
+    # PERMANENT once V15/V1002 are applied: never revert it or the migration files (README "Deploy", rollback note).
+    out-of-order: true
 
 server:
   port: ${PORT:8080}

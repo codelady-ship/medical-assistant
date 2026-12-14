@@ -5,7 +5,7 @@ Schema source of truth: `backend/src/main/resources/db/migration/` (Flyway). See
 ## Provenance (on every clinical row)
 | Column | Meaning |
 |---|---|
-| `source` | `GOVERNMENT` · `CLINIC` · `PATIENT` · `DEVICE` · `MEDICAL_AI` — set by the server from the caller's role, never by the client |
+| `source` | `GOVERNMENT` · `CLINIC` · `PATIENT` · `DEVICE` · `MEDICAL_AI` · `CENTRE` (#68, partner dialysis-centre staff) — set by the server from the caller's role, never by the client |
 | `verification` | `UNVERIFIED` · `CLINICIAN_CONFIRMED` · `SOURCE_VERIFIED` |
 | `entered_by` / `author_id` | `app_user.id` of who entered it |
 | `created_at`, `updated_at`, `version` | `version` and `updated_at` are set by trigger on every update |
@@ -16,7 +16,7 @@ Patient-entered values are always `PATIENT/UNVERIFIED`. A patient-entered lab va
 ## Tables
 | Table | Purpose | Notes |
 |---|---|---|
-| `app_user` | Accounts and role | Login comes with #2; FIN is never a credential |
+| `app_user` | Accounts and role | Login comes with #2; FIN is never a credential. Roles include `centre_staff` (V15, #68): partner dialysis-centre staff, write-only with the patient's `dialysis-entry` consent |
 | `organization` | Clinic, hospital, lab, pharmacy, dialysis centre | |
 | `patient` | Unified profile | `fin_hmac` + `fin_ciphertext` (filled in #2), `fin_masked` for display; emergency contact only with consent (DB constraint) |
 | `care_relationship` | Doctor ↔ patient treatment relationship | Required for doctor access |
@@ -29,7 +29,7 @@ Patient-entered values are always `PATIENT/UNVERIFIED`. A patient-entered lab va
 | `clinical_note` | Encounter notes | Only the author edits (enforced in #3 follow-up / #12) |
 | `dialysis_session` | Manually entered sessions | API comes in #6 |
 | `medical_document` | Metadata for files in encrypted object storage | `encrypted` must be true |
-| `audit_event` | Append-only access log | UPDATE/DELETE blocked by trigger |
+| `audit_event` | Append-only access log | UPDATE/DELETE blocked by trigger. `entry_source` (V15, #68): source of a written entry, e.g. `CENTRE` for a centre-staff write, set on allowed **and** refused attempts; null for other events |
 | `mental_health.session_note` | Psychology notes, separate schema | Not in the general timeline |
 | `genetics.test_result` | Genetic results, separate schema | Not in the general timeline |
 | view `patient_timeline` | Union of clinical tables, newest first | |

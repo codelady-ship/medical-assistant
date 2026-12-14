@@ -8,7 +8,7 @@ export interface ApiSession {
   preWeightKg: number; postWeightKg: number; weightChangeKg?: number | null
   preSystolic?: number | null; preDiastolic?: number | null; postSystolic?: number | null; postDiastolic?: number | null
   prePulse?: number | null; postPulse?: number | null; measuredFluidRemovalMl?: number | null; durationMin?: number | null
-  symptoms: string[]; notes?: string | null; source: 'CLINIC' | 'PATIENT' | 'DEVICE'
+  symptoms: string[]; notes?: string | null; source: 'CLINIC' | 'PATIENT' | 'DEVICE' | 'CENTRE'
   verification: 'UNVERIFIED' | 'CLINICIAN_CONFIRMED' | 'SOURCE_VERIFIED'; version: number
 }
 
