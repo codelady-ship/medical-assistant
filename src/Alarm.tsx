@@ -50,7 +50,7 @@ export function NoticeBanner({ notices, members, onRead, onOpen, seen }: {
 }
 
 /** Yaxınlar: FİN + telefon — təhlükədə avtomatik xəbər alırlar */
-export function Contacts({ member, onSave }: { member: Member; onSave: (c: Contact[]) => void }) {
+export function Contacts({ member, onSave, onSms }: { member: Member; onSave: (c: Contact[]) => void; onSms?: (on: boolean) => void }) {
   const list = member.contacts ?? []
   const [f, setF] = useState({ name: '', relation: '', fin: '', phone: '' })
   const [err, setErr] = useState('')
@@ -66,7 +66,13 @@ export function Contacts({ member, onSave }: { member: Member; onSave: (c: Conta
   return (
     <div className="card">
       <h3>Təhlükədə xəbər veriləcək yaxınlar</h3>
-      <p className="hint">Qırmızı siqnal yazılanda bu insanlar FİN kodu ilə daxil olduqda ekranlarında dərhal görəcəklər. SMS hələ qoşulmayıb.</p>
+      <p className="hint">Qırmızı siqnal yazılanda bu insanlar FİN kodu ilə daxil olduqda ekranlarında dərhal görəcəklər. Bu, tətbiqdaxili bildirişdir və pulsuzdur.</p>
+      {onSms && (
+        <label className="check">
+          <input type="checkbox" checked={!!member.smsSandbox} onChange={(e) => onSms(e.target.checked)} />
+          SMS ilə də xəbər ver (sandbox: demoda real SMS göndərilmir)
+        </label>
+      )}
       {list.length > 0 && (
         <ul>
           {list.map((c) => (

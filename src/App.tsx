@@ -32,6 +32,7 @@ import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
 import { activeLimits } from './alerts/limits'
 import { ackByDoctor, careGap, doctorConnected, seenStatus } from './alerts/doctorSeen'
 import { CareGapCard, SeenBadge } from './alerts/SeenStatus'
+import { smsStatus } from './alerts/channels'
 import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
 import { addToMyPatients } from './doctor/doctor'
 import { AdminSpecialists } from './directory/AdminSpecialists'
@@ -115,7 +116,7 @@ export default function App() {
     if (m && danger.length) {
       const toFins = [...new Set([m.ownerFin, m.fin, ...(m.contacts ?? []).map((c) => c.fin)])]
       const n: Notice = { id: uid(), memberId: m.id, date: r.date, level: 'danger', text: danger.map((a) => a.text).join('; '),
-        toFins, phones: (m.contacts ?? []).map((c) => c.phone), sms: 'qoşulmayıb', readBy: user ? [user.fin] : [] }
+        toFins, phones: (m.contacts ?? []).map((c) => c.phone), sms: smsStatus(m), readBy: user ? [user.fin] : [] }
       notices = [...notices, n]
     }
     update({ ...db, readings: [...db.readings, r], notices })
@@ -358,7 +359,8 @@ export default function App() {
               onAddEvent={(e) => update({ ...db, history: [...db.history, e] })}
               onRemoveEvent={(id) => update({ ...db, history: db.history.filter((e) => e.id !== id) })}
               onMeds={(meds) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, meds } : x)) })}
-              onContacts={(c) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, contacts: c } : x)) })} />
+              onContacts={(c) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, contacts: c } : x)) })}
+              onSms={(on) => update({ ...db, members: db.members.map((x) => (x.id === m.id ? { ...x, smsSandbox: on } : x)) })} />
           )
         })()}
       </main>
@@ -487,12 +489,12 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   future: 'Tarix gələcəkdə ola bilməz',
 }
 
-function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits, careGap: gapCard }: {
+function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddReading, onAddPsych, onResearch, onContacts, onSms, events, onAddEvent, onRemoveEvent, onMeds, labReports, doctorTools, limits, careGap: gapCard }: {
   doctorTools: React.ReactNode; careGap?: React.ReactNode; limits: { L: Limits; source: string }
   events: MedEvent[]; onAddEvent: (e: MedEvent) => void; onRemoveEvent: (id: string) => void; onMeds: (m: string[]) => void
   member: Member; readings: DialysisReading[]; psych: PsychCheck[]; isDoctor: boolean; canEdit: boolean
   onBack: () => void; onAddReading: (r: DialysisReading) => Member['contacts'] | null; onAddPsych: (c: PsychCheck) => void
-  onResearch: (q: string) => void; onContacts: (c: NonNullable<Member['contacts']>) => void
+  onResearch: (q: string) => void; onContacts: (c: NonNullable<Member['contacts']>) => void; onSms: (on: boolean) => void
   labReports: React.ReactNode
 }) {
   const [sent, setSent] = useState<string | null>(null)
@@ -618,12 +620,13 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {sent && (
         <div className="alertbox danger" role="alert">
           <h3>🚨 Təhlükəli nəticə — xəbərdarlıq göndərildi</h3>
-          <p>Kimə: {sent}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər.</p>
+          <p>Kimə: {sent}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).</p>
+          <p className="smsnote">{smsStatus(member) === 'sandbox' ? 'SMS: sandbox-a yazıldı — demoda real SMS göndərilmir.' : 'SMS göndərilmədi: yalnız tətbiqdaxili bildiriş seçilib.'}</p>
           <a className="callbtn" href="tel:103">📞 103</a>
         </div>
       )}
 
-      {canEdit && <Contacts member={member} onSave={onContacts} />}
+      {canEdit && <Contacts member={member} onSave={onContacts} onSms={onSms} />}
 
       {canEdit && <PsychForm memberId={member.id} onSave={onAddPsych} />}
 

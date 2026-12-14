@@ -13,6 +13,8 @@ export interface Member {
   meds?: string[] // hazırda qəbul etdiyi dərmanlar
   sex?: string
   labReports?: LabReport[]
+  /** #70 family opted in to SMS as well (demo: sandbox only, nothing real is sent). Default: in-app only. */
+  smsSandbox?: boolean
 }
 
 export interface LabReport {
@@ -47,7 +49,7 @@ export interface Notice {
   text: string
   toFins: string[]
   phones: string[]
-  sms: 'gözləyir' | 'göndərildi' | 'qoşulmayıb'
+  sms: 'gözləyir' | 'göndərildi' | 'qoşulmayıb' | 'sandbox' // #70: 'qoşulmayıb' = in-app only
   readBy: string[]
   /** #66 first doctor acknowledgement ("Qəbul etdim"), shown to the family as "Həkim gördü" */
   doctorSeen?: { fin: string; at: string }
