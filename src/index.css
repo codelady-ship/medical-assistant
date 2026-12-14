@@ -587,3 +587,9 @@ table.changes td.changed { font-weight: 700; }
 .linkbtn.note { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .datanote h2:focus { outline: none; }
 .datanote h2:focus-visible { outline: 3px solid var(--iris); outline-offset: 4px; }
+
+/* #66 doctor-seen status + care-gap empty state */
+.seen { font-weight: 600; white-space: nowrap; }
+.seen.yes { color: var(--ok, #14632d); }
+.seen.no { color: var(--muted); }
+.caregap { border-left: 6px solid var(--iris); }
