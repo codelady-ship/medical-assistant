@@ -41,7 +41,7 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         id: 'withdraw',
         title: 'Razılığı necə geri götürmək olar',
         items: [
-          'Psixoloqa və ya həkimə verilən giriş: üzvün səhifəsində "Psixoloji dəstək (məxfi)" bölməsində "Ləğv et" düyməsi.',
+          'Psixoloqa və ya həkimə verilən giriş: üzvün səhifəsində "Psixoloji dəstək (məxfi)" bölməsində "Ləğv et" düyməsi (pasiyent öz FİN-i ilə daxil olduqda görünür).',
           'Yaxını siyahıdan çıxarmaq: üzvün səhifəsində "Təhlükədə xəbər veriləcək yaxınlar" bölməsində "Sil" düyməsi.',
           'Tədqiqatdan çıxmaq: ana səhifədə "Tədqiqatda iştirak" bölməsində işarəni götürün.',
           'Server versiyasında razılıq istənilən vaxt geri götürülür. Yeni giriş dərhal dayanır, çünki razılıq hər sorğuda yenidən yoxlanılır. Artıq baxılmış və ya yüklənmiş nüsxəni geri almaq mümkün deyil.',
@@ -92,7 +92,7 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         id: 'withdraw',
         title: 'How to withdraw consent',
         items: [
-          'Access given to a psychologist or doctor: on the member\'s page, in the section "Psixoloji dəstək (məxfi)" (confidential psychological support), press "Ləğv et" (Revoke).',
+          'Access given to a psychologist or doctor: on the member\'s page, in the section "Psixoloji dəstək (məxfi)" (confidential psychological support), press "Ləğv et" (Revoke). This shows when the patient signs in with their own FIN.',
           'Remove a close contact: on the member\'s page, in the section "Təhlükədə xəbər veriləcək yaxınlar" (close contacts to alert), press "Sil" (Remove).',
           'Leave research: on the home page, untick the box in "Tədqiqatda iştirak" (research participation).',
           'In the server version, consent can be withdrawn at any time. New access stops at once, because consent is checked again on every request. A copy that was already viewed or downloaded cannot be taken back.',
