@@ -177,7 +177,7 @@ export default function App() {
         )}
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
-          backup={user && keys ? {
+          keys={user ? keys : null} backup={user && keys ? {
             off: backupOff,
             onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setCloudAt('') } },
             onResume: async () => { const r = await uploadBackup(keys, db, true); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },

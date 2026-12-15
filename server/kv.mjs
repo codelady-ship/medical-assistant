@@ -34,6 +34,24 @@ export async function kvSet(key, value, ttlSec) {
   await writeFile(fileOf(key), JSON.stringify({ v: value, exp: ttlSec ? Date.now() + ttlSec * 1000 : 0 }))
 }
 
+/** Atomik sayğac; vaxt ilk artımda başlayır. Yerli fayl rejimində növbə ilə işləyir. */
+let queue = Promise.resolve()
+export async function kvIncr(key, ttlSec) {
+  if (URL_ && TOKEN) {
+    await redis(['SET', key, '0', 'EX', String(ttlSec), 'NX'])
+    return redis(['INCR', key])
+  }
+  if (process.env.VERCEL) throw Object.assign(new Error('Server yaddaşı hələ qoşulmayıb (Upstash Redis)'), { code: 503 })
+  const job = queue.then(async () => {
+    const cur = await kvGet(key)
+    const next = { n: (cur?.n ?? 0) + 1, until: cur?.until ?? Date.now() + ttlSec * 1000 }
+    await kvSet(key, next, Math.max(1, Math.ceil((next.until - Date.now()) / 1000)))
+    return next.n
+  })
+  queue = job.catch(() => {})
+  return job
+}
+
 export async function kvDel(key) {
   if (URL_ && TOKEN) return redis(['DEL', key])
   await rm(fileOf(key), { force: true })

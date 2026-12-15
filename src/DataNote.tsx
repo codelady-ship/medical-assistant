@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from './i18n/I18n'
 import { DATA_NOTE } from './dataNoteContent'
 import type { Key } from './i18n/strings'
+import type { CloudKeys } from './cloud'
+import { RecoverySettings } from './recovery/RecoverySettings'
 
 export interface BackupControl { off: boolean; onDelete: () => Promise<void>; onResume: () => Promise<void> }
 
@@ -43,7 +45,7 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
 }
 
 /** #64 In-app data note page (AZ/EN, follows the language switch). */
-export default function DataNote({ onBack, backup }: { onBack: () => void; backup?: BackupControl }) {
+export default function DataNote({ onBack, backup, keys }: { onBack: () => void; backup?: BackupControl; keys?: CloudKeys | null }) {
   const { lang } = useI18n()
   const n = DATA_NOTE[lang]
   const h = useRef<HTMLHeadingElement>(null)
@@ -58,6 +60,7 @@ export default function DataNote({ onBack, backup }: { onBack: () => void; backu
         <div key={s.id} className="card">
           <h3>{s.title}</h3>
           <ul>{s.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
+          {s.id === 'pin' && keys && <RecoverySettings keys={keys} />}
           {s.id === 'delete' && backup && <BackupDelete {...backup} />}
         </div>
       ))}

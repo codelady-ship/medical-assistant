@@ -32,9 +32,18 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         items: [
           'Bu demo: bütün adlar və rəqəmlər uydurmadır (sintetik). Real FİN və ya tibbi məlumat daxil etməyin.',
           'Məlumat bu cihazda, brauzerinizdə saxlanılır.',
-          'Serverə şifrəli ehtiyat nüsxə göndərilir. Açar FİN və PIN-dən sizin cihazınızda yaranır və serverə göndərilmir; server yalnız şifrəli nüsxəni saxlayır.',
+          'Serverə şifrəli ehtiyat nüsxə göndərilir. Açar FİN və PIN-dən sizin cihazınızda yaranır; PIN bərpasını qoşmamısınızsa, serverə göndərilmir və server yalnız şifrəli nüsxəni saxlayır.',
           'AI köməkçiləri (AI məsləhət, elmi analiz, AI psixoloq, kamera, fayl oxuma, səsləndirmə, dərman yoxlaması) yazdığınızı və ya göstərdiyinizi cavab almaq üçün serverimizə və xarici AI xidmətinə (Google Gemini) göndərir. Orada şəxsi məlumat yazmayın.',
           'Server versiyasında (pilot): məlumat qorunan bazada saxlanılır. Pasiyent qeydinə hər müraciət (icazə verilən və ya rədd edilən) kim tərəfindən və nə vaxt olduğu ilə audit jurnalına yazılır.',
+        ],
+      },
+      {
+        id: 'pin',
+        title: 'PIN-i unutsanız',
+        items: [
+          'PIN bərpasını özünüz qoşursunuz: daxil olandan sonra bu bölmədə e-poçt ünvanınızı yazıb kodla təsdiqləyirsiniz. Funksiya yalnız saytda e-poçt xidməti qoşulanda işləyir.',
+          'Qoşanda e-poçt ünvanınız və nüsxənizin açarı serverdə şifrəli saxlanılır. Yəni server texniki olaraq nüsxəni aça bilər. Kod göndərmək üçün ünvanınız xarici e-poçt xidmətinə (Resend) verilir; məktubda FİN və tibbi məlumat olmur.',
+          'Söndürəndə ünvan və açar serverdən silinir. Serverdəki nüsxəni silsəniz, saxlamanı yenidən aça bilməyiniz üçün onlar silinmə qeydində qalır; istəmirsinizsə, əvvəl PIN bərpasını söndürün.',
         ],
       },
       {
@@ -85,9 +94,18 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         items: [
           'This demo: all names and numbers are made up (synthetic). Do not enter a real FIN or real health data.',
           'Data is stored on this device, in your browser.',
-          'An encrypted backup is sent to the server. The key is made from your FIN and PIN on your device and is not sent to the server; the server stores only the encrypted copy.',
+          'An encrypted backup is sent to the server. The key is made from your FIN and PIN on your device. Unless you turn on PIN recovery, it is not sent to the server, and the server stores only the encrypted copy.',
           'The AI helpers (AI advice, evidence search, AI psychologist, camera, file reading, read-aloud, medicine check) send what you type or show to our server and to an external AI service (Google Gemini) to get an answer. Do not type personal details there.',
           'In the server version (pilot): data is kept in a protected database. Every access to a patient record (allowed or refused) is written to an audit log with who and when.',
+        ],
+      },
+      {
+        id: 'pin',
+        title: 'If you forget your PIN',
+        items: [
+          'You turn PIN recovery on yourself: after signing in, enter your email address in this section and confirm it with a code. It works only when an email service is connected to the site.',
+          'When it is on, your email address and the key of your copy are stored encrypted on the server. This means the server could technically open the copy. To send the code, your address is given to an external email service (Resend); the email contains no FIN and no health data.',
+          'When you turn it off, the address and the key are deleted from the server. If you delete the server copy, they stay in the deletion record so that you can turn saving back on; if you do not want that, turn PIN recovery off first.',
         ],
       },
       {
