@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { useI18n } from './i18n/I18n'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
@@ -24,7 +24,7 @@ import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
 import { PinLogin, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
-import { keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
+import { deleteBackup, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
@@ -59,16 +59,17 @@ export default function App() {
   const [aa, setAa] = useState(false)
   const [keys, setKeys] = useState<CloudKeys | null>(null)
   const [cloudAt, setCloudAt] = useState<string>('')
+  const [backupOff, setBackupOff] = useState(false) // #80: istifadəçi serverdəki nüsxəni silib
   const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
   const login = (fin: string, role: Role, k: CloudKeys, restored?: unknown) => {
     if (restored && typeof restored === 'object') { const d = load(JSON.stringify(restored)); save(d); setDb(d) }
-    setKeys(k); setUser({ fin, role })
+    setBackupOff(false); setCloudAt(''); setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
-  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
+  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); setBackupOff(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
 
   // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
   useEffect(() => {
@@ -78,16 +79,22 @@ export default function App() {
     keysFromRaw(fin, raw).then((k) => { setKeys(k); setUser({ fin, role }) })
   }, [])
 
+  // #80: silmə cavabı gələndə başqa istifadəçi daxil olubsa, onun vəziyyətinə toxunmasın
+  const liveKeys = useRef<CloudKeys | null>(null)
+  useEffect(() => { liveKeys.current = keys }, [keys])
+
   // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə
   useEffect(() => {
-    if (!keys) return
-    const t = setTimeout(() => uploadBackup(keys, db).then((r) => setCloudAt(r.savedAt)).catch(() => setCloudAt('xəta')), 2000)
-    return () => clearTimeout(t)
-  }, [db, keys])
+    if (!keys || backupOff) return
+    let stale = false // çıxış və ya silmədən sonra gələn cavab vəziyyəti dəyişməsin
+    const t = setTimeout(() => uploadBackup(keys, db).then((r) => { if (!stale) setCloudAt(r.savedAt) })
+      .catch((e) => { if (stale) return; if (isBackupOff(e)) setBackupOff(true); else setCloudAt('xəta') }), 2000)
+    return () => { stale = true; clearTimeout(t) }
+  }, [db, keys, backupOff])
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   // #64: the data note returns to the screen and link it was opened from (keyboard / elderly users keep their place)
   const [noteReturn, setNoteReturn] = useState<{ screen: Screen; focus: string } | null>(null)
-  const openNote = (focus: string) => { setNoteReturn({ screen, focus }); setScreen({ name: 'dataNote' }) }
+  const openNote = (focus: string) => { if (screen.name === 'dataNote') return; setNoteReturn({ screen, focus }); setScreen({ name: 'dataNote' }) }
   useEffect(() => {
     if (screen.name === 'dataNote' || !noteReturn) return
     const el = document.getElementById(noteReturn.focus)
@@ -124,6 +131,10 @@ export default function App() {
     return danger.length ? (m?.contacts ?? []) : null
   }
 
+  const cloudText = backupOff ? '☁️ –' : cloudAt === 'xəta' ? '☁️ ✕' : cloudAt
+    ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'
+  const cloudLabel = t(backupOff ? 'nav.cloudOff' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
+
   return (
     <div className="app">
       <header className="topbar">
@@ -138,7 +149,8 @@ export default function App() {
           {user && !linked && <button onClick={() => setScreen({ name: 'link' })}>{t('nav.web')}</button>}
         </nav>
         <div className="navright">
-          {user && <span className="cloud" title={t('nav.cloud')}>{cloudAt === 'xəta' ? '☁️ ✕' : cloudAt ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'}</span>}
+          {/* #80: opens the data note, where the server copy can be deleted. The visible text is part of the accessible name. */}
+          {user && <button id="dn-link-cloud" className="cloud" aria-label={`${cloudText} ${cloudLabel}`} title={cloudLabel} onClick={() => openNote('dn-link-cloud')}>{cloudText}</button>}
           {/* Visible text is the target language's own name (lang attribute set), so screen readers pronounce it correctly. */}
           <button className="langbtn" lang={lang === 'az' ? 'en' : 'az'} aria-label={t('lang.switch')} title={t('lang.switch')} onClick={() => setLang(lang === 'az' ? 'en' : 'az')}>{t('lang.code')}</button>
           <div className="aa">
@@ -164,7 +176,12 @@ export default function App() {
           <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
         )}
         {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
-        {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })} />}
+        {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
+          backup={user && keys ? {
+            off: backupOff,
+            onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setCloudAt('') } },
+            onResume: async () => { const r = await uploadBackup(keys, db, true); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
+          } : undefined} />}
 
         {!user && screen.name !== 'support' && screen.name !== 'dataNote' && (
           <div className="landing">

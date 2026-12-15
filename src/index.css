@@ -331,7 +331,7 @@ body { background: var(--bg); font-feature-settings: "ss01" on, "cv11" on; }
 .topbar button:hover { background: rgba(255,255,255,.08); }
 .topbar button.size { min-width: 44px; padding: 0; }
 .topbar button.size.active { background: var(--blue); border-color: var(--blue); }
-.topbar .cloud { color: rgba(255,255,255,.7); }
+.topbar .cloud { color: rgba(255,255,255,.85); background: none; border: 0; }
 main { max-width: 1200px; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 4rem; }
 .card { border-radius: var(--radius-card); border: 1px solid var(--hairline); box-shadow: var(--shadow); padding: 24px 28px; }
 input, select { border-radius: var(--radius-control); }
@@ -589,6 +589,8 @@ table.changes td.changed { font-weight: 700; }
 .datalink { text-align: center; padding: 0 1rem 2rem; }
 .linkbtn.note { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .datanote h2:focus { outline: none; }
+.backupdel { margin-top: 1rem; }
+.backupdel .row { flex-wrap: wrap; }
 .datanote h2:focus-visible { outline: 3px solid var(--iris); outline-offset: 4px; }
 
 /* #66 doctor-seen status + care-gap empty state */

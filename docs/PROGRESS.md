@@ -49,3 +49,8 @@
 
 ## 2026-12-10 — sprintdən sonra: #2 giriş (OTP → JWT)
 - Gün 1-in tamamlanmamış hissəsi: telefon kodu ilə giriş (yalnız sandbox SMS, +994000000xxx), 15 dəqiqəlik JWT, `/api/v1/me`, admin tərəfindən nömrə qeydiyyatı. Kod/nömrə yalnız HMAC kimi saxlanır; limit və kilid var; FİN qəbul edilmir. AuthTest 6/6, backend 139/139.
+
+## 2026-12-15 — #80 (bir hissəsi): serverdəki şifrəli nüsxənin silinməsi
+- İstifadəçi ☁️ işarəsindən "Məlumatlarınız" səhifəsinə keçib serverdəki nüsxəni özü silir (FİN+PIN açarı yoxlanılır, səhv cəhdlər eyni bloka düşür). Geri qaytarmaq yoxdur; bu cihazdakı məlumat qalır.
+- Silmədən sonra serverdə yalnız qeyd qalır (id heşi, vaxtlar, PIN yoxlama heşi): audit izi, həm də qoşulu başqa cihaz nüsxəni avtomatik yenidən yarada bilmir. Saxlamanı yalnız eyni FİN+PIN ilə yenidən açmaq olur (təhlükəsizlik skanının tapıntısı).
+- Açıq qalır (#80): silmə tələbinin kanalı (sahib, #76 ilə) və Core API-də pilot hesabının silinməsi (tibbi qeydlərin saxlanma müddəti hüquqi qərar tələb edir).
