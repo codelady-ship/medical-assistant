@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { useI18n } from './i18n/I18n'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
@@ -66,7 +66,7 @@ export default function App() {
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
   const login = (fin: string, role: Role, k: CloudKeys, restored?: unknown) => {
     if (restored && typeof restored === 'object') { const d = load(JSON.stringify(restored)); save(d); setDb(d) }
-    setKeys(k); setUser({ fin, role })
+    setBackupOff(false); setCloudAt(''); setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
   const logout = () => { setUser(null); setKeys(null); setCloudAt(''); setBackupOff(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
@@ -78,6 +78,10 @@ export default function App() {
     const { fin, raw, role } = JSON.parse(l)
     keysFromRaw(fin, raw).then((k) => { setKeys(k); setUser({ fin, role }) })
   }, [])
+
+  // #80: silmə cavabı gələndə başqa istifadəçi daxil olubsa, onun vəziyyətinə toxunmasın
+  const liveKeys = useRef<CloudKeys | null>(null)
+  useEffect(() => { liveKeys.current = keys }, [keys])
 
   // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə
   useEffect(() => {
@@ -175,8 +179,8 @@ export default function App() {
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           backup={user && keys ? {
             off: backupOff,
-            onDelete: async () => { await deleteBackup(keys); setBackupOff(true); setCloudAt('') },
-            onResume: async () => { const r = await uploadBackup(keys, db, true); setBackupOff(false); setCloudAt(r.savedAt) },
+            onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setCloudAt('') } },
+            onResume: async () => { const r = await uploadBackup(keys, db, true); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
           } : undefined} />}
 
         {!user && screen.name !== 'support' && screen.name !== 'dataNote' && (

@@ -9,8 +9,14 @@ const sha = (s) => createHash('sha256').update(String(s)).digest('hex')
 const err = (code, m) => Object.assign(new Error(m), { code })
 const idOk = (id) => { if (!/^[0-9a-f]{64}$/.test(String(id))) throw err(400, 'id səhvdir'); return String(id) }
 const B = (id) => `backup:${idOk(id)}`
-// Silinmə qeydi (#80): yalnız id heşi və vaxt. Audit izi + başqa qoşulu cihazın nüsxəni avtomatik yenidən yaratmasının qarşısı.
+// Silinmə jurnalı (#80): yalnız id heşi və vaxtlar, son 20 hadisə; yenidən açmaq onu silmir. Son hadisə açıq
+// silmədirsə, server nüsxəni vermir və yenisini qəbul etmir (başqa qoşulu cihaz onu avtomatik qaytarmasın).
+// PIN yoxlama heşi qəsdən saxlanmır: buna görə yenidən açmaq köhnə PIN tələb etmir, heç vaxt istifadə
+// olunmamış id ilə eynidir. Köhnə məlumata giriş vermir, çünki nüsxə artıq silinib.
 const D = (id) => `deleted:${idOk(id)}`
+const deletions = async (id) => (await kvGet(D(id)))?.log ?? []
+const isOff = (log) => log.length > 0 && !log.at(-1).resumedAt
+const gone = () => err(410, 'Serverdəki nüsxə silinib, avtomatik saxlama söndürülüb')
 const F = (id) => `fails:${id}`
 const L = (code) => `link:${String(code).replace(/\D/g, '').slice(0, 8)}`
 
@@ -29,36 +35,39 @@ export const cloudRoutes = {
   '/api/backup/put': async ({ id, auth, iv, blob, resume }) => {
     if (!auth || !iv || typeof blob !== 'string') throw err(400, 'məlumat natamamdır')
     if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
-    const gone = () => err(410, 'Serverdəki nüsxə silinib, avtomatik saxlama söndürülüb')
-    if (await kvGet(D(id))) {
+    const log = await deletions(id)
+    if (isOff(log)) {
+      await kvDel(B(id)) // yarımçıq qalmış silməni tamamla
       if (resume !== true) throw gone()
-      await kvDel(D(id)) // istifadəçi özü yenidən açdı
+      await kvSet(D(id), { log: [...log.slice(0, -1), { ...log.at(-1), resumedAt: new Date().toISOString() }] })
     }
     const rec = await kvGet(B(id))
     if (rec) await checkAuth(rec, id, auth) // başqası üzərinə yaza bilməz
     const savedAt = new Date().toISOString()
     await kvSet(B(id), { verifier: sha(auth), iv, blob, savedAt })
     // silmə ilə eyni anda gedən yazı nüsxəni geri gətirməsin
-    if (await kvGet(D(id))) { await kvDel(B(id)); throw gone() }
+    if (isOff(await deletions(id))) { await kvDel(B(id)); throw gone() }
     return { savedAt }
   },
   '/api/backup/delete': async ({ id, auth }) => {
+    const log = await deletions(id)
+    if (isOff(log)) { await kvDel(B(id)); return { deleted: true } } // təkrar cəhd yarımçıq silməni tamamlayır
     const rec = await kvGet(B(id))
     if (!rec) throw err(404, 'Serverdə silinəcək nüsxə tapılmadı')
     await checkAuth(rec, id, auth) // yalnız FİN+PIN sahibi; səhv cəhdlər eyni bloka düşür
-    const deletedAt = new Date().toISOString()
-    await kvSet(D(id), { deletedAt }) // əvvəl qeyd, sonra silmə: paralel yazı qeydi görür
+    // əvvəl qeyd, sonra silmə: paralel yazı qeydi görür, DEL alınmasa da nüsxə artıq verilmir
+    await kvSet(D(id), { log: [...log, { deletedAt: new Date().toISOString() }].slice(-20) })
     await kvDel(B(id))
-    return { deletedAt }
+    return { deleted: true }
   },
   '/api/backup/get': async ({ id, auth }) => {
-    const rec = await kvGet(B(id))
+    const rec = isOff(await deletions(id)) ? null : await kvGet(B(id))
     if (!rec) throw err(404, 'Bu FİN üçün serverdə ehtiyat nüsxə tapılmadı')
     await checkAuth(rec, id, auth)
     return { iv: rec.iv, blob: rec.blob, savedAt: rec.savedAt }
   },
   '/api/backup/exists': async ({ id }) => {
-    const rec = await kvGet(B(id))
+    const rec = isOff(await deletions(id)) ? null : await kvGet(B(id))
     return { exists: !!rec, savedAt: rec?.savedAt ?? null }
   },
 

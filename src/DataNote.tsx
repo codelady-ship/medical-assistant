@@ -9,6 +9,7 @@ export interface BackupControl { off: boolean; onDelete: () => Promise<void>; on
 function BackupDelete({ off, onDelete, onResume }: BackupControl) {
   const { t } = useI18n()
   const [asking, setAsking] = useState(false)
+  const [cancelled, setCancelled] = useState(false) // focus returns to the delete button
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<Key | ''>('')
   const [err, setErr] = useState<Key | ''>('')
@@ -17,7 +18,7 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
     setBusy(true); setErr(''); setMsg('')
     try { await job(); setMsg(done) } catch (e) {
       const s = (e as { status?: number }).status
-      setErr(s === 404 ? 'backup.none' : s === 429 ? 'backup.locked' : 'backup.error')
+      setErr(s === 403 ? 'backup.pin' : s === 429 ? 'backup.locked' : 'backup.error')
     } finally { setBusy(false); setAsking(false) }
   }
   // the pressed button disappears: keep keyboard and screen-reader users on the result
@@ -27,12 +28,12 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
       {err ? <p ref={status} tabIndex={-1} className="error" role="alert">{t(err)}</p>
         : (msg || off) && <p ref={status} tabIndex={-1} className="alertbox ok" role="status">{t(msg || 'backup.off')}</p>}
       {off ? <button className="big" disabled={busy} onClick={() => run(onResume, 'backup.on')}>{t(busy ? 'backup.busy' : 'backup.resume')}</button>
-        : !asking ? <button className="big" onClick={() => { setMsg(''); setErr(''); setAsking(true) }}>{t('backup.delete')}</button>
+        : !asking ? <button className="big" autoFocus={cancelled} onClick={() => { setCancelled(false); setMsg(''); setErr(''); setAsking(true) }}>{t('backup.delete')}</button>
           : (
             <div role="group" aria-labelledby="bd-warn">
               <p id="bd-warn">{t('backup.warn')}</p>
               <div className="row">
-                <button className="big" autoFocus disabled={busy} onClick={() => setAsking(false)}>{t('backup.cancel')}</button>
+                <button className="big" autoFocus disabled={busy} onClick={() => { setCancelled(true); setAsking(false) }}>{t('backup.cancel')}</button>
                 <button className="primary big" disabled={busy} onClick={() => run(onDelete, 'backup.off')}>{t(busy ? 'backup.busy' : 'backup.confirm')}</button>
               </div>
             </div>

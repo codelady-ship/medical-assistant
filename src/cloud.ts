@@ -40,7 +40,15 @@ export async function uploadBackup(k: CloudKeys, data: unknown, resume = false) 
 export const isBackupOff = (e: unknown) => (e as { status?: number } | null)?.status === 410
 
 /** Şifrəli nüsxəni serverdən silir. Bundan sonra server yeni nüsxəni yalnız `resume` ilə qəbul edir. */
-export const deleteBackup = async (k: CloudKeys) => post<{ deletedAt: string }>('/api/backup/delete', { id: await backupId(k.fin), auth: k.auth })
+export async function deleteBackup(k: CloudKeys) {
+  const del = async () => { await post('/api/backup/delete', { id: await backupId(k.fin), auth: k.auth }) }
+  try { await del() } catch (e) {
+    if ((e as { status?: number }).status !== 404) throw e
+    // Hələ nüsxə yoxdur, amma ilk avtomatik yazı yolda ola bilər: boş nüsxə yazıb silirik ki, server sonrakıları rədd etsin
+    await uploadBackup(k, null)
+    await del()
+  }
+}
 
 export async function downloadBackup<T>(k: CloudKeys): Promise<{ data: T; savedAt: string }> {
   const r = await post<{ iv: string; blob: string; savedAt: string }>('/api/backup/get', { id: await backupId(k.fin), auth: k.auth })

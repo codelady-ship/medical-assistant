@@ -81,21 +81,21 @@ describe('deleting the server copy (#80)', () => {
     const f = fin()
     const k = await deriveKeys(f, '4321')
     await uploadBackup(k, { v: 1 })
-    expect((await deleteBackup(k)).deletedAt).toMatch(/^\d{4}-/)
+    await deleteBackup(k)
     expect((await backupExists(f)).exists).toBe(false)
     await expect(downloadBackup(k)).rejects.toMatchObject({ status: 404 })
     const e = await uploadBackup(k, { v: 2 }).catch((x) => x)
     expect(isBackupOff(e)).toBe(true)
     expect((await backupExists(f)).exists).toBe(false)
-    await expect(deleteBackup(k)).rejects.toMatchObject({ status: 404 })
+    await deleteBackup(k) // repeating is harmless
   })
   it('keeps only the deletion time on the server (audit record without personal data)', async () => {
     const f = fin()
     const k = await deriveKeys(f, '4321')
     await uploadBackup(k, { v: 1 })
-    const { deletedAt } = await deleteBackup(k)
+    await deleteBackup(k)
     const id = await backupId(f)
-    expect(await kvGet(`deleted:${id}`)).toEqual({ deletedAt })
+    expect(await kvGet(`deleted:${id}`)).toEqual({ log: [{ deletedAt: expect.stringMatching(/^\d{4}-/) }] })
     expect(await kvGet(`backup:${id}`)).toBeNull()
   })
   it('wrong PIN cannot delete and counts towards the same lockout', async () => {
@@ -115,12 +115,21 @@ describe('deleting the server copy (#80)', () => {
     await uploadBackup(k, { v: 2 }, true)
     await uploadBackup(k, { v: 3 })
     expect((await downloadBackup(k)).data).toEqual({ v: 3 })
+    // the deletion stays in the log after resuming
+    const { log } = await kvGet(`deleted:${await backupId(f)}`)
+    expect(log).toEqual([{ deletedAt: expect.any(String), resumedAt: expect.any(String) }])
+  })
+  it('deleting before the first copy has arrived still blocks the later upload', async () => {
+    const f = fin()
+    const k = await deriveKeys(f, '4321')
+    await deleteBackup(k)
+    await expect(uploadBackup(k, { v: 1 })).rejects.toMatchObject({ status: 410 })
   })
   it('uploads racing with the deletion never leave a copy behind', async () => {
+    const f = fin()
+    const k = await deriveKeys(f, '4321')
     for (let i = 0; i < 5; i++) {
-      const f = fin()
-      const k = await deriveKeys(f, '4321')
-      await uploadBackup(k, { v: 1 })
+      await uploadBackup(k, { v: 1 }, true)
       await Promise.allSettled([uploadBackup(k, { v: 2 }), deleteBackup(k), uploadBackup(k, { v: 3 })])
       expect((await backupExists(f)).exists).toBe(false)
     }
