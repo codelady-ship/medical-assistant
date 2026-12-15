@@ -52,5 +52,5 @@
 
 ## 2026-12-15 — #80 (bir hissəsi): serverdəki şifrəli nüsxənin silinməsi
 - İstifadəçi ☁️ işarəsindən "Məlumatlarınız" səhifəsinə keçib serverdəki nüsxəni özü silir (FİN+PIN açarı yoxlanılır, səhv cəhdlər eyni bloka düşür). Geri qaytarmaq yoxdur; bu cihazdakı məlumat qalır.
-- Silmədən sonra serverdə yalnız qeyd qalır (id heşi + vaxt): audit izi, həm də qoşulu başqa cihaz nüsxəni avtomatik yenidən yarada bilmir. Saxlama yalnız istifadəçi özü açanda bərpa olunur.
+- Silmədən sonra serverdə yalnız qeyd qalır (id heşi, vaxtlar, PIN yoxlama heşi): audit izi, həm də qoşulu başqa cihaz nüsxəni avtomatik yenidən yarada bilmir. Saxlamanı yalnız eyni FİN+PIN ilə yenidən açmaq olur (təhlükəsizlik skanının tapıntısı).
 - Açıq qalır (#80): silmə tələbinin kanalı (sahib, #76 ilə) və Core API-də pilot hesabının silinməsi (tibbi qeydlərin saxlanma müddəti hüquqi qərar tələb edir).

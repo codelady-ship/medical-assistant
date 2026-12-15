@@ -38,8 +38,8 @@ describe('cloud input validation', () => {
   it('rejects malformed ids and incomplete bodies', async () => {
     expect((await post('/api/backup/exists', { id: 'not-a-hash' })).status).toBe(400)
     expect((await post('/api/backup/put', { id: 'a'.repeat(64) })).status).toBe(400)
-    expect((await post('/api/backup/delete', { id: 'not-a-hash' })).status).toBe(400)
-    expect((await post('/api/backup/delete', { id: 'c'.repeat(64) })).status).toBe(404)
+    expect((await post('/api/backup/delete', { id: 'not-a-hash', auth: 'a'.repeat(64) })).status).toBe(400)
+    expect((await post('/api/backup/delete', { id: 'c'.repeat(64) })).status).toBe(400)
     expect((await post('/api/link/new', { pub: 'x'.repeat(500) })).status).toBe(400)
   })
   it('unknown link code is 404/410', async () => {

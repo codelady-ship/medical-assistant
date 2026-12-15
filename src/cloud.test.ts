@@ -89,13 +89,13 @@ describe('deleting the server copy (#80)', () => {
     expect((await backupExists(f)).exists).toBe(false)
     await deleteBackup(k) // repeating is harmless
   })
-  it('keeps only the deletion time on the server (audit record without personal data)', async () => {
+  it('keeps only the deletion record on the server: time and PIN check hash, no data', async () => {
     const f = fin()
     const k = await deriveKeys(f, '4321')
     await uploadBackup(k, { v: 1 })
     await deleteBackup(k)
     const id = await backupId(f)
-    expect(await kvGet(`deleted:${id}`)).toEqual({ log: [{ deletedAt: expect.stringMatching(/^\d{4}-/) }] })
+    expect(await kvGet(`deleted:${id}`)).toEqual({ verifier: expect.stringMatching(/^[0-9a-f]{64}$/), log: [{ deletedAt: expect.stringMatching(/^\d{4}-/) }] })
     expect(await kvGet(`backup:${id}`)).toBeNull()
   })
   it('wrong PIN cannot delete and counts towards the same lockout', async () => {

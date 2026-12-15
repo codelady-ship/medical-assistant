@@ -103,7 +103,7 @@ test('linking a computer works while server saving is off and says the data did 
     return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw', k.publicKey))))
   })
   const { code } = await (await request.post('/api/link/new', { data: { pub } })).json()
-  await page.getByRole('button', { name: 'Web versiya' }).click()
+  await page.getByRole('navigation', { name: 'Menyu' }).getByRole('button', { name: '💻 Web' }).click()
   await page.locator('#lc').fill(code)
   await page.getByRole('button', { name: 'Təsdiqlə' }).click()
   await expect(page.getByText('məlumat kompüterə köçmədi', { exact: false })).toBeVisible()
