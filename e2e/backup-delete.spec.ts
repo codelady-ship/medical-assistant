@@ -22,6 +22,7 @@ test('delete the server copy, it stays deleted after a new sign-in, then turn sa
   // cancel changes nothing
   await page.getByRole('button', { name: 'Serverdəki nüsxəni sil' }).click()
   await expect(page.getByText('geri qaytarmaq olmayacaq', { exact: false })).toBeVisible()
+  await expect(page.getByText('indiki PIN lazım olacaq', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ləğv et' })).toBeFocused()
   await noSeriousA11y(page, 'delete confirmation')
   await page.getByRole('button', { name: 'Ləğv et' }).click()
