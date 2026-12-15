@@ -6,7 +6,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, post, uploadBackup, type CloudKeys } from '../cloud'
-import { confirmContact, recoveryContact, removeContact, setNewPin, startContact, startReset, verifyReset } from './recovery'
+import { confirmContact, recoveryContact as contact, removeContact, setNewPin, startContact, startRemove, startReset, verifyReset } from './recovery'
 // @ts-expect-error — plain JS module without types
 import { handle } from '../../server/index.mjs'
 // @ts-expect-error — plain JS module without types
@@ -28,12 +28,18 @@ const on = () => { vi.stubEnv('RECOVERY_KEY', KEY); vi.stubEnv('RECOVERY_OUTBOX'
 afterEach(on)
 afterAll(async () => { rmSync(dir, { recursive: true, force: true }); vi.unstubAllEnvs(); await new Promise<void>((r) => server.close(() => r())) })
 
+const recoveryContact = async (k: CloudKeys) => (await contact(k)).email
+async function turnOff(f: string, k: CloudKeys) { await startRemove(k); await removeContact(k, { code: await codeOf(f) }) }
 const fin = () => 'SYN' + Math.random().toString(36).slice(2, 9).toUpperCase()
-const MAIL = 'demo@example.test'
+// a new address per enrolment: the per-recipient limit is tested separately
+let MAIL = ''
+const newMail = () => { MAIL = `d${Math.random().toString(36).slice(2, 10)}@example.test` }
+newMail()
 const mail = async (f: string) => JSON.parse(readFileSync(path.join(dir, `${await backupId(f)}.json`), 'utf8')) as { to: string; text: string }
 const codeOf = async (f: string) => /\d{6}/.exec((await mail(f)).text)![0]
 const wrong = (c: string) => String((Number(c) + 1) % 1e6).padStart(6, '0')
 async function enrolled(data: unknown = { v: 1 }): Promise<{ f: string; k: CloudKeys }> {
+  newMail()
   const f = fin(), k = await deriveKeys(f, '1111')
   await uploadBackup(k, data)
   await startContact(k, ` ${MAIL.toUpperCase()} `)
@@ -102,12 +108,15 @@ describe('someone who only knows the FIN', () => {
     const r = await Promise.allSettled([1, 2, 3].map(() => verifyReset(f, code)))
     expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
   })
-  it('at most 3 codes an hour are sent; the answer does not change', async () => {
+  it('at most 3 codes an hour, with the same answer for every FIN', async () => {
     const { f } = await enrolled()
     for (let i = 0; i < 3; i++) await startReset(f)
     const third = await codeOf(f)
-    expect(await startReset(f)).toEqual({ sent: true })
+    await expect(startReset(f)).rejects.toMatchObject({ status: 429 })
     expect(await codeOf(f)).toBe(third)
+    const unknown = fin() // the same limit for a FIN without recovery
+    for (let i = 0; i < 3; i++) await startReset(unknown)
+    await expect(startReset(unknown)).rejects.toMatchObject({ status: 429 })
   })
   it('cannot set or read the address, or change the PIN', async () => {
     const { f } = await enrolled()
@@ -115,22 +124,115 @@ describe('someone who only knows the FIN', () => {
     await expect(recoveryContact(bad)).rejects.toMatchObject({ status: 403 })
     await expect(startContact(bad, MAIL)).rejects.toMatchObject({ status: 403 })
     await expect(confirmContact(bad, '123456')).rejects.toMatchObject({ status: 403 })
-    await expect(removeContact(bad)).rejects.toMatchObject({ status: 403 })
+    await expect(removeContact(bad, { later: true })).rejects.toMatchObject({ status: 403 })
     await expect(post('/api/recovery/rekey', { id: await backupId(f), auth: bad.auth, raw: bad.raw, iv: 'x', blob: 'x' })).rejects.toMatchObject({ status: 403 })
   })
+})
+
+describe('changes that overlap with saves', () => {
+  it('a save during turning on or off neither loses nor restores recovery', async () => {
+    const { f, k } = await enrolled()
+    await startRemove(k)
+    const off = await codeOf(f)
+    await Promise.all([removeContact(k, { code: off }), uploadBackup(k, { v: 2 }), uploadBackup(k, { v: 3 })])
+    expect(await recoveryContact(k)).toBeNull()
+    newMail()
+    await startContact(k, MAIL)
+    const code = await codeOf(f)
+    await Promise.all([confirmContact(k, code), uploadBackup(k, { v: 4 })])
+    expect(await recoveryContact(k)).toContain('@example.test')
+    expect((await downloadBackup(k)).data).toEqual({ v: 4 })
+  })
+  it('an old device saving during the PIN change cannot bring the old PIN back', async () => {
+    const { f, k } = await enrolled()
+    await startReset(f)
+    const found = await verifyReset(f, await codeOf(f))
+    const [r] = await Promise.all([setNewPin(found, '2222'), ...[1, 2, 3].map((v) => uploadBackup(k, { v }).catch(() => {}))])
+    await downloadBackup(r.keys)
+    await expect(uploadBackup(k, { v: 9 })).rejects.toMatchObject({ status: 403 })
+  })
+  it('the owner is told by e-mail and the time is recorded', async () => {
+    const { f } = await enrolled()
+    await startReset(f)
+    await setNewPin(await verifyReset(f, await codeOf(f)), '2222')
+    expect((await mail(f)).text).toMatch(/PIN was changed/)
+    expect((await kvGet(`recovery:${await backupId(f)}`)).log).toEqual([{ resetAt: expect.any(String) }])
+  })
+})
+
+it('one address cannot be flooded through many accounts', async () => {
+  newMail()
+  const r = []
+  for (let i = 0; i < 4; i++) {
+    const k = await deriveKeys(fin(), '1111')
+    await uploadBackup(k, {})
+    r.push(await startContact(k, MAIL).then(() => 200, (e) => e.status))
+  }
+  expect(r).toEqual([200, 200, 200, 429])
+})
+
+describe('someone who has the old PIN or a linked computer (security scan of #87)', () => {
+  it('cannot change the PIN without the e-mailed code', async () => {
+    const { f, k } = await enrolled()
+    const mine = await deriveKeys(f, '6666')
+    for (const token of [undefined, '', 'a'.repeat(48), { a: 1 }]) await expect(post('/api/recovery/rekey', { id: await backupId(f), auth: k.auth, raw: mine.raw, iv: 'x', blob: 'x', token })).rejects.toMatchObject({ status: 403 })
+    expect((await downloadBackup(k)).data).toEqual({ v: 1 })
+  })
+  it('cannot swap the address; turning off needs the code from the old address', async () => {
+    const { f, k } = await enrolled()
+    const old = MAIL
+    await expect(startContact(k, 'attacker@example.test')).rejects.toMatchObject({ status: 409 })
+    await expect(removeContact(k, { code: '000000' })).rejects.toMatchObject({ status: 403 })
+    await startRemove(k)
+    expect((await mail(f)).to).toBe(old)
+    expect(await recoveryContact(k)).toContain('@example.test')
+  })
+  it('delayed turning off tells the owner, waits 7 days, and a reset cancels it', async () => {
+    const { f, k } = await enrolled()
+    const { removeAt } = await removeContact(k, { later: true })
+    expect(Date.parse(removeAt!) - Date.now()).toBeGreaterThan(6.9 * 86_400_000)
+    expect((await mail(f)).text).toMatch(/turned off in 7 days/)
+    await expect(startContact(k, 'attacker@example.test')).rejects.toMatchObject({ status: 409 })
+    await startReset(f)
+    const r = await setNewPin(await verifyReset(f, await codeOf(f)), '2222')
+    expect(await contact(r.keys)).toMatchObject({ removeAt: null })
+  })
+  it('a reset ticket works once', async () => {
+    const { f } = await enrolled()
+    await startReset(f)
+    const found = await verifyReset(f, await codeOf(f))
+    const r = await setNewPin(found, '2222')
+    await expect(setNewPin({ ...found, keys: r.keys }, '3333')).rejects.toMatchObject({ status: 403 })
+  })
+  it('parallel PIN guesses are counted before they are checked', async () => {
+    const f = fin(), right = await deriveKeys(f, '1111'), bad = await deriveKeys(f, '9999')
+    await uploadBackup(right, {})
+    const r = await Promise.allSettled([...Array.from({ length: 20 }, () => downloadBackup(bad)), downloadBackup(right)])
+    expect(r.filter((x) => x.status === 'rejected' && (x.reason as { status: number }).status === 403).length).toBeLessThanOrEqual(5)
+    await expect(downloadBackup(right)).rejects.toMatchObject({ status: 429 })
+  })
+})
+
+it('asking again re-sends the same valid code instead of cancelling it', async () => {
+  const { f } = await enrolled()
+  await startReset(f)
+  const code = await codeOf(f)
+  await startReset(f)
+  expect(await codeOf(f)).toBe(code)
+  expect((await verifyReset(f, code)).off).toBe(false)
 })
 
 describe('turning recovery on and off', () => {
   it('stores the address and key encrypted only; off removes both and the reset stops', async () => {
     const { f, k } = await enrolled()
-    const rec = JSON.stringify(await kvGet(`backup:${await backupId(f)}`))
+    const rec = JSON.stringify(await kvGet(`recovery:${await backupId(f)}`))
     expect(rec).not.toContain(MAIL)
     expect(rec).not.toContain(k.raw)
     await startReset(f)
     const code = await codeOf(f)
-    await removeContact(k)
+    await turnOff(f, k)
     expect(await recoveryContact(k)).toBeNull()
-    expect(await kvGet(`backup:${await backupId(f)}`)).not.toHaveProperty('recovery')
+    expect(await kvGet(`recovery:${await backupId(f)}`)).toBeNull()
     await expect(verifyReset(f, code)).rejects.toMatchObject({ status: 403 })
   })
   it('needs the right code and a valid address; a reset code is not accepted here', async () => {
@@ -150,10 +252,15 @@ describe('turning recovery on and off', () => {
       expect(await post('/api/recovery/status', {})).toEqual({ enabled: false })
       await expect(startReset(f)).rejects.toMatchObject({ status: 503 })
       await expect(verifyReset(f, '123456')).rejects.toMatchObject({ status: 503 })
-      await expect(recoveryContact(k)).rejects.toMatchObject({ status: 503 })
+      await expect(startContact(k, MAIL)).rejects.toMatchObject({ status: 503 })
     }
     vi.stubEnv('RECOVERY_KEY', 'short'); await expectOff(); on()
-    vi.stubEnv('VERCEL', '1'); await expectOff()
+    vi.stubEnv('VERCEL', '1')
+    expect(await post('/api/recovery/status', {})).toEqual({ enabled: false })
+    on(); vi.stubEnv('RECOVERY_KEY', '')
+    expect(await recoveryContact(k)).toBe('•••') // still visible and removable without the provider
+    await removeContact(k, { code: '' })
+    expect(await recoveryContact(k)).toBeNull()
   })
 })
 

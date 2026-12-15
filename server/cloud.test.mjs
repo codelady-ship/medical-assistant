@@ -7,6 +7,13 @@ let failSet = 0
 vi.mock('./kv.mjs', () => ({
   kvGet: async (k) => structuredClone(store.get(k) ?? null),
   kvSet: async (k, v) => { if (failSet > 0) { failSet--; throw new Error('KV timeout') } store.set(k, structuredClone(v)) },
+  kvIncr: async (k, ttl, by = 1) => { const n = (store.get(k) ?? 0) + by; store.set(k, n); return n },
+  kvSetIf: async (k, v, prefix) => {
+    const cur = store.get(k)
+    if (prefix == null ? cur : !cur || !JSON.stringify(cur).startsWith(prefix)) return false
+    if (failSet > 0) { failSet--; throw new Error('KV timeout') }
+    store.set(k, structuredClone(v)); return true
+  },
   kvDel: async (k) => { if (failDel > 0) { failDel--; throw new Error('KV timeout') } store.delete(k) },
 }))
 const { cloudRoutes: r } = await import('./cloud.mjs')
@@ -63,7 +70,7 @@ describe('someone who only knows the FIN cannot undo a deletion (security scan o
   it('resume with another PIN is refused, changes nothing and counts towards the lockout', async () => {
     await expect(put(OTHER, { resume: true })).rejects.toMatchObject({ code: 403 })
     await stillOff()
-    for (let i = 0; i < 5; i++) await expect(put(OTHER, { resume: true })).rejects.toMatchObject({ code: 403 })
+    for (let i = 0; i < 4; i++) await expect(put(OTHER, { resume: true })).rejects.toMatchObject({ code: 403 })
     await expect(put(OTHER, { resume: true })).rejects.toMatchObject({ code: 429 })
   })
   it('malformed auth or iv is refused before anything is written', async () => {

@@ -112,7 +112,7 @@ export async function handle(req, res) {
   let body = ''
   for await (const chunk of req) { body += chunk; if (body.length > 12_000_000) return send(413, { error: 'Fayl çox böyükdür (maks. ~8 MB)' }) }
   try {
-    send(200, await handler(JSON.parse(body || '{}')))
+    send(200, await handler(JSON.parse(body || '{}'), { ip: String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-real-ip'] ?? '').split(',')[0].trim() }))
   } catch (e) {
     console.error(url, e.message)
     const ok = Number.isInteger(e.code) && e.code >= 400 && e.code < 600

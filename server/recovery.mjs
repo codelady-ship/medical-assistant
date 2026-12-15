@@ -5,8 +5,8 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { authOk, checkAuth, err, holder, idOk, sha, unlock } from './cloud.mjs'
-import { kvDel, kvGet, kvIncr, kvSet } from './kv.mjs'
+import { authOk, checkAuth, err, holder, idOk, same as unchanged, sha, unlock } from './cloud.mjs'
+import { kvDel, kvGet, kvIncr, kvSet, kvSetIf } from './kv.mjs'
 
 const env = process.env
 const secret = () => (env.RECOVERY_KEY && env.RECOVERY_KEY.length >= 32 ? env.RECOVERY_KEY : null)
@@ -15,7 +15,13 @@ export const recoveryReady = () => !!(secret() && (outbox() || (env.RESEND_API_K
 const need = () => { if (!recoveryReady()) throw err(503, 'PIN bərpası hələ qoşulmayıb') }
 
 const CODE_TTL = 600, HOUR = 3600, DAY = 86_400
-const MAX_TRIES = 5, STARTS_PER_HOUR = 3, STARTS_PER_DAY = 6, MAILS_PER_DAY = 90
+const MAX_TRIES = 5, STARTS_PER_HOUR = 3, STARTS_PER_DAY = 6, IP_PER_HOUR = 10
+// Gündəlik məktub büdcəsi ayrıdır: qoşma sorğuları PIN-i unudanların payını tükədə bilmir
+const MAILS_PER_DAY = { link: 50, pin: 40 }
+// Bərpa qeydi ayrıca açardadır: adi saxlama ona toxunmur, söndürmə onu həqiqətən silir.
+// { box: şifrəli {email, raw, old?}, log: PIN dəyişmə vaxtları (son 20), removeAt?: gecikmiş söndürmə }
+const R = (id) => `recovery:${idOk(id)}`
+const mark = (rec) => JSON.stringify(rec).slice(0, 60) // box təsadüfi iv ilə başlayır
 
 const aesKey = () => createHash('sha256').update('medasist-recovery:' + secret()).digest()
 function seal(id, obj) {
@@ -44,12 +50,12 @@ function emailOk(e) {
 }
 const mask = (e) => e.replace(/^(.)[^@]*/, '$1•••')
 
-async function send(id, to, subject, text) {
+async function send(kind, id, to, subject, text) {
   const dir = outbox()
   if (dir) { await mkdir(dir, { recursive: true }); return writeFile(path.join(dir, `${id}.json`), JSON.stringify({ to, subject, text })) }
-  if (await kvIncr(`rmail:${new Date().toISOString().slice(0, 10)}`, DAY) > MAILS_PER_DAY) throw err(503, 'Bu gün üçün məktub limiti dolub')
+  if (await kvIncr(`rmail:${kind}:${new Date().toISOString().slice(0, 10)}`, DAY) > MAILS_PER_DAY[kind]) throw err(503, 'Bu gün üçün məktub limiti dolub')
   const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST', signal: AbortSignal.timeout(8000),
+    method: 'POST', signal: AbortSignal.timeout(3500),
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: env.RECOVERY_FROM, to: [to], subject, text }),
   })
@@ -62,95 +68,159 @@ async function underLimit(kind, id) {
   return h <= STARTS_PER_HOUR && d <= STARTS_PER_DAY
 }
 async function issue(kind, id, to, extra = {}) {
-  const code = String(randomInt(0, 1e6)).padStart(6, '0'), n = randomBytes(12).toString('hex')
-  await kvSet(`rc:${kind}:${id}`, { n, code: mac(kind, id, n, code), ...extra }, CODE_TTL)
-  await send(id, to, 'MedAssist: kod / code',
+  // Etibarlı kod varsa, eynisi yenidən göndərilir: başqasının sorğusu sahibin aldığı kodu ləğv etmir
+  const key = `rc:${kind}:${id}`, cur = kind === 'link' ? null : await kvGet(key)
+  const code = cur ? open(id, cur.sealed).code : String(randomInt(0, 1e6)).padStart(6, '0')
+  const n = cur?.n ?? randomBytes(12).toString('hex')
+  await kvSet(key, { n, code: mac(kind, id, n, code), sealed: seal(id, { code }), ...extra }, CODE_TTL)
+  await send(kind, id, to, 'MedAssist: kod / code',
     `Kod: ${code}\n10 dəqiqə etibarlıdır. Kodu heç kimə deməyin. Siz istəməmisinizsə, bu məktuba məhəl qoymayın.\n\nCode: ${code}\nValid for 10 minutes. Do not share it. If you did not ask for it, ignore this email.`)
 }
 /** Cəhd sayğacı atomikdir: paralel sorğular 5-dən çox cəhd edə bilmir; düz kod bir dəfəlikdir */
 async function redeem(kind, id, code) {
   const bad = () => err(403, 'Kod səhvdir və ya vaxtı bitib')
   const c = await kvGet(`rc:${kind}:${id}`)
-  if (!c || await kvIncr(`rt:${c.n}`, CODE_TTL) > MAX_TRIES) throw bad()
-  if (typeof code !== 'string' || !/^\d{6}$/.test(code) || !same(c.code, mac(kind, id, c.n, code))) throw bad()
-  if (await kvIncr(`ru:${c.n}`, CODE_TTL) !== 1) throw bad()
+  const tries = c ? await kvIncr(`rt:${c.n}`, DAY) : 0
+  if (!c || tries > MAX_TRIES) throw bad()
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code) || !same(c.code, mac(kind, id, c.n, code))) {
+    if (tries === MAX_TRIES) await kvDel(`rc:${kind}:${id}`) // yanmış kod yenidən göndərilməsin
+    throw bad()
+  }
+  if (await kvIncr(`ru:${c.n}`, DAY) !== 1) throw bad()
   await kvDel(`rc:${kind}:${id}`)
   return c
 }
 
 const owned = async (id, auth) => {
-  need(); idOk(id); authOk(auth)
+  idOk(id); authOk(auth)
   const h = await holder(id)
   if (!h) throw err(404, 'Serverdə nüsxə tapılmadı')
   await checkAuth(h.rec, id, auth)
   return h
 }
 
+/** Bərpa qeydini açır; yalnız hazırkı PIN-ə uyğun açar etibarlıdır (yarımçıq PIN dəyişməsində köhnəsi qalır) */
+async function escrow(id, holderRec) {
+  const rec = await kvGet(R(id))
+  if (!rec || !holderRec) return null
+  const { email, raw, old } = open(id, rec.box)
+  const live = [raw, old].find((x) => x && sha(rawOk(x).auth) === holderRec.verifier)
+  return live ? { rec, email, raw: live } : null
+}
+
 export const recoveryRoutes = {
   '/api/recovery/status': async () => ({ enabled: recoveryReady() }),
 
-  /* ---- Daxil olmuş istifadəçi (açarı var) ---- */
+  /* ---- Daxil olmuş istifadəçi (açarı var). Baxmaq və söndürmək e-poçt xidməti olmadan da işləyir. ---- */
   '/api/recovery/contact': async ({ id, auth }) => {
-    const { rec } = await owned(id, auth)
-    return { email: rec.recovery ? mask(open(id, rec.recovery).email) : null }
+    await owned(id, auth)
+    const rec = await kvGet(R(id))
+    if (!rec) return { email: null }
+    const removeAt = rec.removeAt ?? null
+    try { return { email: mask(open(id, rec.box).email), removeAt } } catch { return { email: '•••', removeAt } } // RECOVERY_KEY yoxdur/dəyişib
   },
-  '/api/recovery/contact/start': async ({ id, auth, email }) => {
+  '/api/recovery/contact/start': async ({ id, auth, email }, { ip } = {}) => {
+    need()
     const to = emailOk(email)
     await owned(id, auth)
-    if (!await underLimit('link', id)) throw err(429, 'Çox kod istənilib. Sonra yenidən yoxlayın.')
+    // Ünvanı birbaşa dəyişmək olmaz: əvvəl köhnə ünvandakı kodla söndürülür. Yoxsa PIN-i bilən sahibi həmişəlik çıxara bilərdi
+    if (await kvGet(R(id))) throw err(409, 'PIN bərpası artıq qoşuludur')
+    const many = () => err(429, 'Çox kod istənilib. Sonra yenidən yoxlayın.')
+    if (ip && await kvIncr(`rip:${mac('ip', ip)}`, HOUR) > IP_PER_HOUR) throw many()
+    if (!await underLimit('link', id) || !await underLimit('to', mac('to', to))) throw many() // ünvan üzrə də: spam olmasın
     await issue('link', id, to, { to: seal(id, { email: to }) })
     return { sent: true }
   },
   '/api/recovery/contact/confirm': async ({ id, raw, code }) => {
+    need()
     const k = rawOk(raw)
     await owned(id, k.auth) // açar həqiqətən bu nüsxənin açarıdır
-    const c = await redeem('link', id, code)
-    const { email } = open(id, c.to)
-    const h = await owned(id, k.auth) // ən son nüsxə ilə birgə yazılır
-    await kvSet(h.key, { ...h.rec, recovery: seal(id, { email, raw: k.raw }) })
+    const { email } = open(id, (await redeem('link', id, code)).to)
+    if (!await kvSetIf(R(id), { box: seal(id, { email, raw: k.raw }), log: [] }, null)) throw err(409, 'PIN bərpası artıq qoşuludur')
     return { email: mask(email) }
   },
-  '/api/recovery/contact/remove': async ({ id, auth }) => {
-    const { key, rec } = await owned(id, auth)
-    const { recovery: _, ...rest } = rec
-    await kvSet(key, rest)
-    await kvDel(`rc:pin:${idOk(id)}`)
-    return { email: null }
+  '/api/recovery/contact/remove/start': async ({ id, auth }) => {
+    need()
+    await owned(id, auth)
+    const rec = await kvGet(R(id))
+    if (!rec) throw err(404, 'PIN bərpası qoşulmayıb')
+    if (!await underLimit('off', id)) throw err(429, 'Çox kod istənilib. Sonra yenidən yoxlayın.')
+    await issue('off', id, open(id, rec.box).email)
+    return { sent: true }
+  },
+  /** Söndürmə: köhnə ünvandakı kodla dərhal, `later` ilə 7 gündən sonra (poçta giriş itibsə; sahibə xəbər gedir) */
+  '/api/recovery/contact/remove': async ({ id, auth, code, later }) => {
+    await owned(id, auth)
+    const rec = await kvGet(R(id))
+    if (rec && recoveryReady()) { // xidmət söndürülübsə, kod göndərmək olmur və bərpa onsuz da işləmir: dərhal silinir
+      if (later === true) {
+        if (rec.removeAt) return { email: null, removeAt: rec.removeAt }
+        const removeAt = new Date(Date.now() + 7 * DAY * 1000).toISOString()
+        if (!await kvSetIf(R(id), { ...rec, removeAt }, mark(rec), 7 * DAY)) throw err(409, 'Yenidən cəhd edin.')
+        await send('pin', id, open(id, rec.box).email, 'MedAssist: PIN bərpası söndürülür / PIN recovery is being turned off',
+          'MedAssist-də PIN bərpası 7 gündən sonra söndürüləcək. Siz istəməmisinizsə, "PIN-i unutmusunuz?" ilə yeni PIN qoyun: söndürmə ləğv olunacaq.\n\nPIN recovery in MedAssist will be turned off in 7 days. If you did not ask for this, set a new PIN with "Forgot your PIN?": that cancels it.').catch(() => {})
+        return { email: null, removeAt }
+      }
+      await redeem('off', id, code)
+    }
+    await kvDel(R(id))
+    await kvDel(`rc:pin:${id}`)
+    await kvDel(`rc:link:${id}`)
+    await kvDel(`rk:${id}`)
+    return { email: null, removeAt: null }
   },
 
   /* ---- PIN-i unudan (yalnız FİN-i var) ---- */
   '/api/recovery/start': async ({ id }) => {
     need(); idOk(id)
-    // Cavab və müddət həmişə eynidir: bu FİN-in qoşulub-qoşulmadığı bilinmir
-    const wait = new Promise((r) => setTimeout(r, outbox() ? 50 : 2500))
+    // Limit hər FİN üçün eyni sayılır, ona görə 429 qoşulmanı göstərmir
+    if (!await underLimit('pin', id)) throw err(429, 'Çox kod istənilib. Sonra yenidən yoxlayın.')
+    // Cavab və müddət həmişə eynidir: bu FİN-in qoşulub-qoşulmadığı bilinmir (məktub ≤3.5 san, cavab 5 san)
     const job = (async () => {
-      if (!await underLimit('pin', id)) return
-      const h = await holder(id)
-      if (h?.rec.recovery) await issue('pin', id, open(id, h.rec.recovery).email)
+      const e = await escrow(id, (await holder(id))?.rec)
+      if (e) await issue('pin', id, e.email)
     })().catch((e) => console.error('recovery/start', e.code ?? 'xəta'))
-    await Promise.all([wait, Promise.race([job, new Promise((r) => setTimeout(r, 9000).unref())])])
+    await Promise.all([job, new Promise((r) => setTimeout(r, outbox() ? 50 : 5000))])
     return { sent: true }
   },
   '/api/recovery/verify': async ({ id, code }) => {
     need(); idOk(id)
     await redeem('pin', id, code)
     const h = await holder(id)
-    if (!h?.rec.recovery) throw err(403, 'Kod səhvdir və ya vaxtı bitib')
+    const e = await escrow(id, h?.rec)
+    if (!e) throw err(403, 'Kod səhvdir və ya vaxtı bitib')
     await unlock(id) // səhv PIN bloku sahibə mane olmasın
-    return { raw: open(id, h.rec.recovery).raw, off: h.off }
+    const token = randomBytes(24).toString('hex')
+    await kvSet(`rk:${id}`, { token: mac('rekey', id, token) }, 900)
+    return { raw: e.raw, off: h.off, token }
   },
-  /** Yeni PIN: yoxlama heşi, nüsxə və ehtiyat açar bir yazıda dəyişir; köhnə PIN və qoşulu cihazlar dayanır */
-  '/api/recovery/rekey': async ({ id, auth, raw, iv, blob }) => {
+  /** Yeni PIN: köhnə PIN və qoşulu cihazlar dayanır. Əvvəl bərpa qeydi (iki açarla), sonra nüsxə: yarıda qalsa, biri işləyir */
+  '/api/recovery/rekey': async ({ id, auth, raw, iv, blob, token }) => {
+    need()
     const k = rawOk(raw)
     const { key, rec, off } = await owned(id, auth)
-    if (!rec.recovery) throw err(403, 'PIN bərpası qoşulmayıb')
-    const recovery = seal(id, { email: open(id, rec.recovery).email, raw: k.raw })
-    if (off) await kvSet(key, { ...rec, verifier: sha(k.auth), recovery })
-    else {
+    // Yalnız e-poçt kodundan sonra verilən bilet ilə: köhnə PIN-i və ya qoşulu kompüteri olan PIN-i dəyişə bilmir
+    const t = await kvGet(`rk:${id}`)
+    if (!t || typeof token !== 'string' || !same(t.token, mac('rekey', id, token))) throw err(403, 'Kod səhvdir və ya vaxtı bitib')
+    const e = await escrow(id, rec)
+    if (!e) throw err(403, 'PIN bərpası qoşulmayıb')
+    if (!off) {
       if (typeof iv !== 'string' || !iv || iv.length > 64 || typeof blob !== 'string' || !blob) throw err(400, 'məlumat natamamdır')
       if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
-      await kvSet(key, { verifier: sha(k.auth), iv, blob, savedAt: new Date().toISOString(), recovery })
     }
+    const busy = () => err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
+    const at = new Date().toISOString()
+    const entry = (keys) => ({ box: seal(id, { email: e.email, ...keys }), log: [...e.rec.log, { resetAt: at }].slice(-20) })
+    const both = entry({ raw: k.raw, old: e.raw })
+    if (!await kvSetIf(R(id), both, mark(e.rec))) throw busy()
+    const next = off ? { ...rec, verifier: sha(k.auth) } : { verifier: sha(k.auth), iv, blob, savedAt: at }
+    if (!await kvSetIf(key, next, unchanged(rec))) throw busy()
+    // eyni anda nüsxə silinibsə, köhnə PIN qüvvədə qalıb: hər iki açar saxlanılır, istifadəçi təkrar edir
+    if ((await holder(id))?.rec.verifier !== sha(k.auth)) throw busy()
+    await kvSetIf(R(id), entry({ raw: k.raw }), mark(both))
+    await kvDel(`rk:${id}`)
+    await send('pin', id, e.email, 'MedAssist: PIN dəyişdi / PIN changed',
+      'MedAssist PIN-iniz e-poçt kodu ilə dəyişdirildi. Siz etməmisinizsə, e-poçtunuzun parolunu dəyişin və PIN-i yenidən bərpa edin.\n\nYour MedAssist PIN was changed with an emailed code. If this was not you, change your email password and reset the PIN again.').catch(() => {})
     return { ok: true }
   },
 }

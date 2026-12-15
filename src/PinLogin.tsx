@@ -98,11 +98,9 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
         <button role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>{t('login.web')}</button>
       </div>
       {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'forgot' ? (
-        <ForgotPin fin={fin} onBack={() => { setStep('fin'); setPin(''); setErr('') }} onDone={async (p, keys, data) => {
-          // bu cihazda FİN artıq varsa, buradakı məlumat ən yenisidir; yoxdursa serverdəki qayıdır
-          const local = !!loadPins()[fin]
+        <ForgotPin fin={fin} local={!!loadPins()[fin]} onBack={() => { setStep('fin'); setPin(''); setErr('') }} onDone={async (p, keys, data) => {
           await rememberPin(fin, p)
-          onLogin(fin, role, keys, local ? undefined : data)
+          onLogin(fin, role, keys, data)
         }} />
       ) : step === 'fin' ? (
         <>

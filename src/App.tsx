@@ -60,16 +60,17 @@ export default function App() {
   const [keys, setKeys] = useState<CloudKeys | null>(null)
   const [cloudAt, setCloudAt] = useState<string>('')
   const [backupOff, setBackupOff] = useState(false) // #80: istifadəçi serverdəki nüsxəni silib
+  const [pinChanged, setPinChanged] = useState(false) // server bu PIN-i qəbul etmir: təkrar cəhd sahibi bloklayardı
   const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
   const login = (fin: string, role: Role, k: CloudKeys, restored?: unknown) => {
     if (restored && typeof restored === 'object') { const d = load(JSON.stringify(restored)); save(d); setDb(d) }
-    setBackupOff(false); setCloudAt(''); setKeys(k); setUser({ fin, role })
+    setBackupOff(false); setPinChanged(false); setCloudAt(''); setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
-  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); setBackupOff(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
+  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
 
   // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
   useEffect(() => {
@@ -85,12 +86,12 @@ export default function App() {
 
   // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə
   useEffect(() => {
-    if (!keys || backupOff) return
+    if (!keys || backupOff || pinChanged) return
     let stale = false // çıxış və ya silmədən sonra gələn cavab vəziyyəti dəyişməsin
     const t = setTimeout(() => uploadBackup(keys, db).then((r) => { if (!stale) setCloudAt(r.savedAt) })
-      .catch((e) => { if (stale) return; if (isBackupOff(e)) setBackupOff(true); else setCloudAt('xəta') }), 2000)
+      .catch((e) => { if (stale) return; if (isBackupOff(e)) setBackupOff(true); else { setCloudAt('xəta'); if ((e as { status?: number }).status === 403) setPinChanged(true) } }), 2000)
     return () => { stale = true; clearTimeout(t) }
-  }, [db, keys, backupOff])
+  }, [db, keys, backupOff, pinChanged])
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   // #64: the data note returns to the screen and link it was opened from (keyboard / elderly users keep their place)
   const [noteReturn, setNoteReturn] = useState<{ screen: Screen; focus: string } | null>(null)
@@ -133,7 +134,7 @@ export default function App() {
 
   const cloudText = backupOff ? '☁️ –' : cloudAt === 'xəta' ? '☁️ ✕' : cloudAt
     ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'
-  const cloudLabel = t(backupOff ? 'nav.cloudOff' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
+  const cloudLabel = t(backupOff ? 'nav.cloudOff' : pinChanged ? 'nav.cloudPin' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
 
   return (
     <div className="app">
