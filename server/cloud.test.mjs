@@ -11,7 +11,7 @@ vi.mock('./kv.mjs', () => ({
 const { cloudRoutes: r } = await import('./cloud.mjs')
 
 const id = 'a'.repeat(64)
-const put = (auth = 'x', extra = {}) => r['/api/backup/put']({ id, auth, iv: 'iv', blob: 'cipher', ...extra })
+const put = (auth = 'x', extra = {}) => r['/api/backup/put']({ id, auth, iv: 'iv', blob: `cipher-${auth}`, ...extra })
 const del = (auth = 'x') => r['/api/backup/delete']({ id, auth })
 const log = () => store.get(`deleted:${id}`)?.log
 beforeEach(() => { store.clear(); failDel = 0 })
@@ -45,7 +45,7 @@ describe('deletion log', () => {
   it('resume by someone who only knows the id gets no old data and leaves the log', async () => {
     await put('owner'); await del('owner')
     await put('stranger', { resume: true })
-    expect(store.get(`backup:${id}`).blob).toBe('cipher')
+    expect(store.get(`backup:${id}`).blob).toBe('cipher-stranger')
     expect(log()).toHaveLength(1)
     await expect(del('owner')).rejects.toMatchObject({ code: 403 })
   })
