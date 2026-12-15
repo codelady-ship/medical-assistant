@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { approveLink, uploadBackup, type CloudKeys } from './cloud'
+import { approveLink, isBackupOff, uploadBackup, type CloudKeys } from './cloud'
 
 /** Telefon: kompüterdəki kodu təsdiqləyir (WhatsApp → Bağlı cihazlar kimi) */
 export function LinkDevice({ keys, role, db, initialCode = '', onBack }: { keys: CloudKeys; role: string; db: unknown; initialCode?: string; onBack: () => void }) {
@@ -10,9 +10,10 @@ export function LinkDevice({ keys, role, db, initialCode = '', onBack }: { keys:
   const go = async () => {
     setBusy(true); setErr(''); setMsg('')
     try {
-      await uploadBackup(keys, db) // kompüter ən son məlumatı görsün
+      // kompüter ən son məlumatı görsün; nüsxə söndürülübsə qoşulma yenə işləyir, sadəcə məlumat köçmür
+      const off = await uploadBackup(keys, db).then(() => false, (e) => { if (isBackupOff(e)) return true; throw e })
       await approveLink(code.replace(/\D/g, ''), keys, role)
-      setMsg('✓ Kompüter qoşuldu. Ekranında tətbiq açılacaq.')
+      setMsg('✓ Kompüter qoşuldu. Ekranında tətbiq açılacaq.' + (off ? ' Serverdəki nüsxə söndürüldüyü üçün bu cihazdakı məlumat kompüterə köçmədi.' : ''))
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
   return (

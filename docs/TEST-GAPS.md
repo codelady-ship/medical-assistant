@@ -15,6 +15,7 @@ A row leaves "Not yet tested" only when an automated test for it has run in a Co
 | Prototype store: FIN format, subscriptions, visibility, load/save | `src/store.test.ts` | unit |
 | Link-code parsing (bug fixed: `/D/g` → `/\D/g`) | `src/linkCode.test.ts` | unit |
 | Client-side encryption ↔ prototype server: backup round trip, server never sees plaintext/FIN, PIN lockout, overwrite protection, one-time ECDH link | `src/cloud.test.ts` | integration |
+| Deleting the encrypted server copy (#80): PIN check and lockout, no silent re-creation by linked devices, upload/delete race, explicit resume, two-step UI, failure message | `src/cloud.test.ts`, `server/index.test.mjs`, `e2e/backup-delete.spec.ts` | unit, E2E |
 | Prototype server routing, AI-unavailable 503, input validation, verbatim-quote check, test isolation from real keys | `server/index.test.mjs` | integration |
 | Rx reminders keep only verbatim label quotes; unmapped/unlabelled drugs never "verified"; evidence synthesis drops uncited claims | `server/ai-safety.test.mjs` (Gemini + APIs mocked) | unit |
 | Landing/hero: no console errors, scroll-scrubbed video, reduced motion, keyboard, text size/contrast persistence, no horizontal overflow | `e2e/landing.spec.ts` (desktop + mobile) | E2E |

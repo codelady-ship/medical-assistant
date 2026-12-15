@@ -50,8 +50,12 @@ describe('#64 data note', () => {
     expect(DATA_NOTE.en.notLegal).toMatch(/not a legal document/)
     for (const lang of ['az', 'en'] as const) expect(all(lang)).not.toMatch(/GDPR|HIPAA|compliant|certified|sertifikat|uyğundur/i)
   })
-  it('does not promise a delete button that the demo does not have', () => {
-    expect(all('az')).toMatch(/avtomatik düymə hələ yoxdur/)
-    expect(all('en')).toMatch(/no automatic button yet/)
+  it('describes server-copy deletion, the record that stays, and that pilot accounts have no button yet (#80)', () => {
+    expect(all('az')).toMatch(/Serverdəki nüsxəni sil/)
+    expect(all('en')).toMatch(/Delete the server copy/)
+    expect(all('az')).toMatch(/yalnız silinmə qeydi qalır/)
+    expect(all('en')).toMatch(/only a deletion record stays/)
+    expect(all('az')).toMatch(/Pilot hesabını silmək üçün avtomatik düymə hələ yoxdur/)
+    expect(all('en')).toMatch(/no automatic button yet to delete a pilot account/)
   })
 })

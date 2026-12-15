@@ -3,9 +3,11 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { approveLink, backupExists, backupId, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, uploadBackup } from './cloud'
+import { approveLink, backupExists, backupId, deleteBackup, deriveKeys, isBackupOff, downloadBackup, keysFromRaw, pollLink, startLink, uploadBackup } from './cloud'
 // @ts-expect-error — plain JS module without types
 import { handle } from '../server/index.mjs'
+// @ts-expect-error — plain JS module without types
+import { kvGet } from '../server/kv.mjs'
 
 let server: http.Server
 const seen: string[] = []
@@ -71,6 +73,57 @@ describe('encrypted backup', () => {
     const f = fin()
     await uploadBackup(await deriveKeys(f, '1111'), { v: 1 })
     await expect(uploadBackup(await deriveKeys(f, '9999'), { v: 2 })).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('deleting the server copy (#80)', () => {
+  it('removes the copy; a device that still has the keys cannot silently bring it back', async () => {
+    const f = fin()
+    const k = await deriveKeys(f, '4321')
+    await uploadBackup(k, { v: 1 })
+    expect((await deleteBackup(k)).deletedAt).toMatch(/^\d{4}-/)
+    expect((await backupExists(f)).exists).toBe(false)
+    await expect(downloadBackup(k)).rejects.toMatchObject({ status: 404 })
+    const e = await uploadBackup(k, { v: 2 }).catch((x) => x)
+    expect(isBackupOff(e)).toBe(true)
+    expect((await backupExists(f)).exists).toBe(false)
+    await expect(deleteBackup(k)).rejects.toMatchObject({ status: 404 })
+  })
+  it('keeps only the deletion time on the server (audit record without personal data)', async () => {
+    const f = fin()
+    const k = await deriveKeys(f, '4321')
+    await uploadBackup(k, { v: 1 })
+    const { deletedAt } = await deleteBackup(k)
+    const id = await backupId(f)
+    expect(await kvGet(`deleted:${id}`)).toEqual({ deletedAt })
+    expect(await kvGet(`backup:${id}`)).toBeNull()
+  })
+  it('wrong PIN cannot delete and counts towards the same lockout', async () => {
+    const f = fin()
+    const right = await deriveKeys(f, '1111')
+    await uploadBackup(right, { v: 1 })
+    const wrong = await deriveKeys(f, '2222')
+    for (let i = 0; i < 5; i++) await expect(deleteBackup(wrong)).rejects.toMatchObject({ status: 403 })
+    await expect(deleteBackup(right)).rejects.toMatchObject({ status: 429 })
+    expect((await backupExists(f)).exists).toBe(true)
+  })
+  it('saving restarts only on an explicit request, then works normally', async () => {
+    const f = fin()
+    const k = await deriveKeys(f, '4321')
+    await uploadBackup(k, { v: 1 })
+    await deleteBackup(k)
+    await uploadBackup(k, { v: 2 }, true)
+    await uploadBackup(k, { v: 3 })
+    expect((await downloadBackup(k)).data).toEqual({ v: 3 })
+  })
+  it('uploads racing with the deletion never leave a copy behind', async () => {
+    for (let i = 0; i < 5; i++) {
+      const f = fin()
+      const k = await deriveKeys(f, '4321')
+      await uploadBackup(k, { v: 1 })
+      await Promise.allSettled([uploadBackup(k, { v: 2 }), deleteBackup(k), uploadBackup(k, { v: 3 })])
+      expect((await backupExists(f)).exists).toBe(false)
+    }
   })
 })
 

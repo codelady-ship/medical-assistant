@@ -30,11 +30,17 @@ export async function deriveKeys(fin: string, pin: string): Promise<CloudKeys> {
 }
 export const keysFromRaw = (fin: string, raw: string) => fromRaw(fin, unb64(raw))
 
-export async function uploadBackup(k: CloudKeys, data: unknown) {
+export async function uploadBackup(k: CloudKeys, data: unknown, resume = false) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, enc.encode(JSON.stringify(data)))
-  return post<{ savedAt: string }>('/api/backup/put', { id: await backupId(k.fin), auth: k.auth, iv: b64(iv), blob: b64(ct) })
+  return post<{ savedAt: string }>('/api/backup/put', { id: await backupId(k.fin), auth: k.auth, iv: b64(iv), blob: b64(ct), ...(resume && { resume }) })
 }
+
+/** Serverdəki nüsxə silinib və saxlama söndürülüb (#80): xəta deyil, istifadəçinin seçimidir */
+export const isBackupOff = (e: unknown) => (e as { status?: number } | null)?.status === 410
+
+/** Şifrəli nüsxəni serverdən silir. Bundan sonra server yeni nüsxəni yalnız `resume` ilə qəbul edir. */
+export const deleteBackup = async (k: CloudKeys) => post<{ deletedAt: string }>('/api/backup/delete', { id: await backupId(k.fin), auth: k.auth })
 
 export async function downloadBackup<T>(k: CloudKeys): Promise<{ data: T; savedAt: string }> {
   const r = await post<{ iv: string; blob: string; savedAt: string }>('/api/backup/get', { id: await backupId(k.fin), auth: k.auth })

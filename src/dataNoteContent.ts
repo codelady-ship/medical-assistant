@@ -52,7 +52,9 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         title: 'Silmə tələbi',
         items: [
           'Bu demoda real məlumat yoxdur. Bu cihazdakı nüsxəni silmək üçün brauzer ayarlarında bu saytın məlumatlarını təmizləyin.',
-          'Serverdəki şifrəli nüsxəni və pilot hesabını silmək üçün avtomatik düymə hələ yoxdur.',
+          'Serverdəki şifrəli nüsxəni özünüz silə bilərsiniz: daxil olun, yuxarıdakı ☁️ işarəsinə basın və bu bölmədəki "Serverdəki nüsxəni sil" düyməsini seçin.',
+          'Silmədən sonra serverdə yalnız silinmə qeydi qalır: kodlaşdırılmış nömrə və vaxt. O, başqa qoşulu cihazın nüsxəni yenidən yaratmasının qarşısını alır.',
+          'Pilot hesabını silmək üçün avtomatik düymə hələ yoxdur.',
           'Silmə tələbinin kanalı (e-poçt və ya forma) pilot başlamazdan əvvəl bu səhifədə yazılacaq. Qayda hüquqi yoxlamadan sonra rəsmiləşəcək.',
         ],
       },
@@ -103,7 +105,9 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         title: 'Asking for deletion',
         items: [
           'This demo holds no real data. To delete the copy on this device, clear this site\'s data in your browser settings.',
-          'There is no automatic button yet to delete the encrypted copy on the server or a pilot account.',
+          'You can delete the encrypted copy on the server yourself: sign in, press the ☁️ sign at the top and choose "Delete the server copy" in this section.',
+          'After deletion only a deletion record stays on the server: an encoded number and the time. It stops another linked device from creating the copy again.',
+          'There is no automatic button yet to delete a pilot account.',
           'The channel for deletion requests (email or form) will be written on this page before the pilot starts. The procedure will be set after legal review.',
         ],
       },

@@ -9,6 +9,8 @@ const sha = (s) => createHash('sha256').update(String(s)).digest('hex')
 const err = (code, m) => Object.assign(new Error(m), { code })
 const idOk = (id) => { if (!/^[0-9a-f]{64}$/.test(String(id))) throw err(400, 'id səhvdir'); return String(id) }
 const B = (id) => `backup:${idOk(id)}`
+// Silinmə qeydi (#80): yalnız id heşi və vaxt. Audit izi + başqa qoşulu cihazın nüsxəni avtomatik yenidən yaratmasının qarşısı.
+const D = (id) => `deleted:${idOk(id)}`
 const F = (id) => `fails:${id}`
 const L = (code) => `link:${String(code).replace(/\D/g, '').slice(0, 8)}`
 
@@ -24,14 +26,30 @@ async function checkAuth(rec, id, auth) {
 }
 
 export const cloudRoutes = {
-  '/api/backup/put': async ({ id, auth, iv, blob }) => {
+  '/api/backup/put': async ({ id, auth, iv, blob, resume }) => {
     if (!auth || !iv || typeof blob !== 'string') throw err(400, 'məlumat natamamdır')
     if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
+    const gone = () => err(410, 'Serverdəki nüsxə silinib, avtomatik saxlama söndürülüb')
+    if (await kvGet(D(id))) {
+      if (resume !== true) throw gone()
+      await kvDel(D(id)) // istifadəçi özü yenidən açdı
+    }
     const rec = await kvGet(B(id))
     if (rec) await checkAuth(rec, id, auth) // başqası üzərinə yaza bilməz
     const savedAt = new Date().toISOString()
     await kvSet(B(id), { verifier: sha(auth), iv, blob, savedAt })
+    // silmə ilə eyni anda gedən yazı nüsxəni geri gətirməsin
+    if (await kvGet(D(id))) { await kvDel(B(id)); throw gone() }
     return { savedAt }
+  },
+  '/api/backup/delete': async ({ id, auth }) => {
+    const rec = await kvGet(B(id))
+    if (!rec) throw err(404, 'Serverdə silinəcək nüsxə tapılmadı')
+    await checkAuth(rec, id, auth) // yalnız FİN+PIN sahibi; səhv cəhdlər eyni bloka düşür
+    const deletedAt = new Date().toISOString()
+    await kvSet(D(id), { deletedAt }) // əvvəl qeyd, sonra silmə: paralel yazı qeydi görür
+    await kvDel(B(id))
+    return { deletedAt }
   },
   '/api/backup/get': async ({ id, auth }) => {
     const rec = await kvGet(B(id))
