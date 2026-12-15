@@ -34,7 +34,10 @@ export const unlock = (id) => kvDel(F(id))
  *  Düz PIN yalnız öz cəhdini geri qaytarır, yəni sahibin adi yazıları başqasının səhvlərini silmir. */
 export async function checkAuth(rec, id, auth) {
   const n = await kvIncr(F(id), 900)
-  if (n > 5) throw err(429, 'Çox səhv cəhd. 15 dəqiqə sonra yenidən yoxlayın.')
+  if (n > 5) {
+    await kvIncr(F(id), 900, -1) // PIN yoxlanmadı, cəhd sayılmır: düz PIN-in paralel sorğuları özünü bloklamasın
+    throw err(429, 'Çox səhv cəhd. 15 dəqiqə sonra yenidən yoxlayın.')
+  }
   if (rec.verifier !== sha(auth)) throw err(403, n === 5 ? 'Çox səhv cəhd. 15 dəqiqə gözləyin.' : `PIN səhvdir (qalan cəhd: ${5 - n})`)
   await kvIncr(F(id), 900, -1)
 }
@@ -62,7 +65,10 @@ async function put({ id, auth, iv, blob, resume }, tries = 3) {
   }
   if (d.verifier) {
     // yalnız yeni nüsxə yazılandan sonra açılır: yazı alınmasa, saxlama söndürülü qalır
-    await kvSet(D(id), { log: [...d.log.slice(0, -1), { ...d.log.at(-1), resumedAt: savedAt }] })
+    if (!await kvSetIf(D(id), { log: [...d.log.slice(0, -1), { ...d.log.at(-1), resumedAt: savedAt }] }, same(d))) {
+      await kvDel(B(id)) // arada yeni PIN qoyulub: köhnə PIN-lə yazılan nüsxə qalmasın
+      throw err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
+    }
   } else if ((await deletion(id)).verifier) { // silmə ilə eyni anda gedən yazı nüsxəni geri gətirməsin
     await kvDel(B(id)); throw gone()
   }
@@ -78,7 +84,14 @@ export const cloudRoutes = {
     if (rec) await checkAuth(rec, id, auth) // yalnız FİN+PIN sahibi; səhv cəhdlər eyni bloka düşür
     // Əvvəl qeyd, sonra silmə: paralel yazı qeydi görür, DEL alınmasa da nüsxə artıq verilmir.
     // Nüsxə hələ yoxdursa da qeyd yazılır: yolda olan ilk avtomatik yazı silmədən sonra qalmasın.
-    if (!d.verifier) await kvSet(D(id), { verifier: sha(auth), log: [...d.log, { deletedAt: new Date().toISOString() }].slice(-20) })
+    if (!d.verifier) {
+      await kvSet(D(id), { verifier: sha(auth), log: [...d.log, { deletedAt: new Date().toISOString() }].slice(-20) })
+      const now = await kvGet(B(id))
+      if (now && now.verifier !== sha(auth)) { // yoxlamadan sonra PIN dəyişib: köhnə PIN qüvvəyə qayıtmasın
+        await kvSet(D(id), { log: d.log })
+        throw err(409, 'PIN bu anda dəyişdirilib. Yeni PIN ilə daxil olun.')
+      }
+    }
     await kvDel(B(id)) // təkrar cəhd yarımçıq silməni tamamlayır
     return { deleted: true }
   },

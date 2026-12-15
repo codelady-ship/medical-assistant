@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, post, uploadBackup, type CloudKeys } from '../cloud'
+import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, encryptBackup, post, uploadBackup, type CloudKeys } from '../cloud'
 import { confirmContact, recoveryContact as contact, removeContact, setNewPin, startContact, startRemove, startReset, verifyReset } from './recovery'
 // @ts-expect-error — plain JS module without types
 import { handle } from '../../server/index.mjs'
@@ -160,13 +160,24 @@ describe('changes that overlap with saves', () => {
   })
 })
 
+it('five wrong PINs sent by someone else do not stop a reset that has the code', async () => {
+  const { f } = await enrolled()
+  await startReset(f)
+  const found = await verifyReset(f, await codeOf(f))
+  const bad = await deriveKeys(f, '9999')
+  // the copy is read first, then the flood arrives, then the new PIN is saved
+  for (let i = 0; i < 5; i++) await downloadBackup(bad).catch(() => {})
+  const next = await deriveKeys(f, '2222')
+  await post('/api/recovery/rekey', { id: await backupId(f), auth: found.keys.auth, raw: next.raw, token: found.token, ...(await encryptBackup(next, { v: 1 })) })
+})
+
 it('one address cannot be flooded through many accounts', async () => {
   newMail()
   const r = []
   for (let i = 0; i < 4; i++) {
     const k = await deriveKeys(fin(), '1111')
     await uploadBackup(k, {})
-    r.push(await startContact(k, MAIL).then(() => 200, (e) => e.status))
+    r.push(await startContact(k, MAIL.replace('@', `+${i}@`)).then(() => 200, (e) => e.status))
   }
   expect(r).toEqual([200, 200, 200, 429])
 })
@@ -203,6 +214,12 @@ describe('someone who has the old PIN or a linked computer (security scan of #87
     const found = await verifyReset(f, await codeOf(f))
     const r = await setNewPin(found, '2222')
     await expect(setNewPin({ ...found, keys: r.keys }, '3333')).rejects.toMatchObject({ status: 403 })
+  })
+  it('parallel requests with the right PIN do not lock the owner out', async () => {
+    const f = fin(), k = await deriveKeys(f, '1111')
+    await uploadBackup(k, {})
+    await Promise.allSettled(Array.from({ length: 12 }, () => downloadBackup(k)))
+    expect((await downloadBackup(k)).data).toEqual({})
   })
   it('parallel PIN guesses are counted before they are checked', async () => {
     const f = fin(), right = await deriveKeys(f, '1111'), bad = await deriveKeys(f, '9999')

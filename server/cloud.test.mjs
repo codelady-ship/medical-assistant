@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const store = new Map()
 let failDel = 0
 let failSet = 0
+let onSet = null // runs once, just after a write to the given key prefix
 vi.mock('./kv.mjs', () => ({
   kvGet: async (k) => structuredClone(store.get(k) ?? null),
-  kvSet: async (k, v) => { if (failSet > 0) { failSet--; throw new Error('KV timeout') } store.set(k, structuredClone(v)) },
+  kvSet: async (k, v) => { if (failSet > 0) { failSet--; throw new Error('KV timeout') } store.set(k, structuredClone(v)); if (onSet && k.startsWith(onSet[0])) { const f = onSet[1]; onSet = null; f() } },
   kvIncr: async (k, ttl, by = 1) => { const n = (store.get(k) ?? 0) + by; store.set(k, n); return n },
   kvSetIf: async (k, v, prefix) => {
     const cur = store.get(k)
@@ -42,6 +43,23 @@ describe('deletion interrupted between the record and the removal', () => {
     await del()
     expect(store.has(`backup:${id}`)).toBe(false)
     expect(log()).toHaveLength(1)
+  })
+})
+
+describe('a PIN change that overlaps (security re-scan of #87)', () => {
+  it('a deletion checked with the old PIN does not put the old PIN back in charge', async () => {
+    await put()
+    onSet = ['deleted:', () => store.set(`backup:${id}`, { ...store.get(`backup:${id}`), verifier: 'f'.repeat(64) })]
+    await expect(del()).rejects.toMatchObject({ code: 409 })
+    expect(store.get(`deleted:${id}`)).toEqual({ log: [] })
+    expect(store.get(`backup:${id}`).verifier).toBe('f'.repeat(64))
+  })
+  it('turning saving back on with the old PIN does not either', async () => {
+    await put(); await del()
+    onSet = ['backup:', () => store.set(`deleted:${id}`, { ...store.get(`deleted:${id}`), verifier: 'f'.repeat(64) })]
+    await expect(put(OWNER, { resume: true })).rejects.toMatchObject({ code: 409 })
+    expect(store.get(`deleted:${id}`).verifier).toBe('f'.repeat(64))
+    expect(store.has(`backup:${id}`)).toBe(false)
   })
 })
 
