@@ -46,28 +46,43 @@ describe.skipIf(!port)('kv.mjs on real Redis', () => {
   afterAll(async () => { vi.unstubAllEnvs(); await new Promise((r) => rest.close(r)) })
   const key = () => 'test:' + Math.random().toString(36).slice(2)
 
-  it('counts in parallel, always with an expiry, and can count back', async () => {
+  it('counts in parallel, always with an expiry', async () => {
     const k = key()
     const n = await Promise.all(Array.from({ length: 10 }, () => kv.kvIncr(k, 60)))
     expect([...n].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    expect(await kv.kvIncr(k, 60, -1)).toBe(9)
     expect(await command(['TTL', k])).toBeGreaterThan(50)
     await command(['PERSIST', k])
     await kv.kvIncr(k, 60)
     expect(await command(['TTL', k])).toBeGreaterThan(50)
   })
 
-  it('writes only when the record is still the one that was read', async () => {
-    const k = key(), p = (v) => `{"verifier":"${v}"`
-    expect(await kv.kvSetIf(k, { verifier: 'a' }, p('a'))).toBe(false)
-    expect(await kv.kvSetIf(k, { verifier: 'a', blob: 'ə'.repeat(1000) }, null)).toBe(true)
-    expect(await kv.kvSetIf(k, { verifier: 'b' }, null)).toBe(false)
-    expect(await kv.kvSetIf(k, { verifier: 'b' }, p('x'))).toBe(false)
-    expect(await kv.kvSetIf(k, { verifier: 'b' }, p('a'), 60)).toBe(true)
-    expect(await kv.kvGet(k)).toEqual({ verifier: 'b' })
+  it('attempts stop at the limit without counting on, and a refund never goes below zero', async () => {
+    const k = key()
+    const n = await Promise.all(Array.from({ length: 50 }, () => kv.kvTry(k, 60, 5)))
+    expect(n.filter(Boolean).sort()).toEqual([1, 2, 3, 4, 5])
+    expect(await command(['GET', k])).toBe('5')
     expect(await command(['TTL', k])).toBeGreaterThan(50)
-    expect(await kv.kvSetIf(k, { verifier: 'b' }, p('b'))).toBe(true)
-    expect(await command(['TTL', k])).toBe(-1)
+    await command(['DEL', k]) // the window ends while refunds are still on their way
+    await Promise.all(Array.from({ length: 10 }, () => kv.kvRefund(k)))
+    expect(await command(['GET', k])).toBeNull()
+    expect(await kv.kvTry(k, 60, 5)).toBe(1)
+    await kv.kvRefund(k); await kv.kvRefund(k)
+    expect(await command(['GET', k])).toBe('0')
+  })
+
+  it('a swap writes everything or nothing', async () => {
+    const a = key(), b = key(), p = (v) => `{"verifier":"${v}"`
+    expect(await kv.kvSwap([[a, p('x')]], [[a, { verifier: 'y' }]])).toBe(false)
+    expect(await kv.kvSwap([[a, null], [b, null]], [[a, { verifier: 'x', blob: 'ə'.repeat(1000) }], [b, { log: [] }, 60]])).toBe(true)
+    expect(await command(['TTL', a])).toBe(-1)
+    expect(await command(['TTL', b])).toBeGreaterThan(50)
+    // the second check fails: the first key is untouched
+    expect(await kv.kvSwap([[a, p('x')], [b, p('x')]], [[a, null], [b, { log: [1] }]])).toBe(false)
+    expect((await kv.kvGet(a)).verifier).toBe('x')
+    expect(await kv.kvSwap([[a, p('x')], [b, '{"log"']], [[a, null], [b, { log: [1] }]])).toBe(true)
+    expect(await kv.kvGet(a)).toBeNull()
+    expect(await kv.kvGet(b)).toEqual({ log: [1] })
+    expect(await command(['TTL', b])).toBe(-1)
   })
 
   it('saves, locks after 5 wrong PINs and deletes through the real routes', async () => {

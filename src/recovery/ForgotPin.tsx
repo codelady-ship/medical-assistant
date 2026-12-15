@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import type { Key } from '../i18n/strings'
-import { backupExists, type CloudKeys } from '../cloud'
+import type { CloudKeys } from '../cloud'
 import { setNewPin, startReset, verifyReset, type Recovered } from './recovery'
 import { errorKey } from './errorKey'
 
@@ -14,7 +14,6 @@ export function ForgotPin({ fin, local, onBack, onDone }: { fin: string; /** thi
   const [pin, setPin] = useState('')
   const [again, setAgain] = useState('')
   const [keepLocal, setKeepLocal] = useState(false)
-  const [savedAt, setSavedAt] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<Key | ''>('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -30,7 +29,6 @@ export function ForgotPin({ fin, local, onBack, onDone }: { fin: string; /** thi
     setFound(r)
     if (!local || r.off) { setStep('pin'); return }
     // two copies exist: the person decides, otherwise an old device could overwrite newer data
-    setSavedAt((await backupExists(fin).catch(() => null))?.savedAt ?? '')
     setStep('which')
   })
   const save = () => {
@@ -59,7 +57,7 @@ export function ForgotPin({ fin, local, onBack, onDone }: { fin: string; /** thi
       )}
       {step === 'which' && <>
         <p>{t('rec.whichHint')}</p>
-        <button className="primary big" onClick={() => { setKeepLocal(false); setStep('pin') }}>{t('rec.useServer')}{savedAt && ` (${new Date(savedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ')})`}</button>
+        <button className="primary big" onClick={() => { setKeepLocal(false); setStep('pin') }}>{t('rec.useServer')}{found?.savedAt && ` (${new Date(found.savedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ')})`}</button>
         <button className="big" onClick={() => { setKeepLocal(true); setStep('pin') }}>{t('rec.useLocal')}</button>
       </>}
       {step === 'pin' && (

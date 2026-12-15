@@ -2,20 +2,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const store = new Map()
-let failDel = 0
-let failSet = 0
-let onSet = null // runs once, just after a write to the given key prefix
+let failSwap = 0
+let beforeSwap = null // runs once, between the PIN check and the write
 vi.mock('./kv.mjs', () => ({
   kvGet: async (k) => structuredClone(store.get(k) ?? null),
-  kvSet: async (k, v) => { if (failSet > 0) { failSet--; throw new Error('KV timeout') } store.set(k, structuredClone(v)); if (onSet && k.startsWith(onSet[0])) { const f = onSet[1]; onSet = null; f() } },
-  kvIncr: async (k, ttl, by = 1) => { const n = (store.get(k) ?? 0) + by; store.set(k, n); return n },
-  kvSetIf: async (k, v, prefix) => {
-    const cur = store.get(k)
-    if (prefix == null ? cur : !cur || !JSON.stringify(cur).startsWith(prefix)) return false
-    if (failSet > 0) { failSet--; throw new Error('KV timeout') }
-    store.set(k, structuredClone(v)); return true
+  kvSet: async (k, v) => { store.set(k, structuredClone(v)) },
+  kvDel: async (k) => { store.delete(k) },
+  kvTry: async (k, ttl, max) => { const n = store.get(k) ?? 0; if (n >= max) return 0; store.set(k, n + 1); return n + 1 },
+  kvRefund: async (k) => { if (store.get(k) > 0) store.set(k, store.get(k) - 1) },
+  kvSwap: async (checks, writes) => {
+    if (failSwap > 0) { failSwap--; throw new Error('KV timeout') }
+    if (beforeSwap) { const f = beforeSwap; beforeSwap = null; f() }
+    for (const [k, p] of checks) { const c = store.get(k); if (p == null ? c : !c || !JSON.stringify(c).startsWith(p)) return false }
+    for (const [k, v] of writes) { if (v === null) store.delete(k); else store.set(k, structuredClone(v)) }
+    return true
   },
-  kvDel: async (k) => { if (failDel > 0) { failDel--; throw new Error('KV timeout') } store.delete(k) },
 }))
 const { cloudRoutes: r } = await import('./cloud.mjs')
 
@@ -25,41 +26,41 @@ const OTHER = '2'.repeat(64)
 const put = (auth = OWNER, extra = {}) => r['/api/backup/put']({ id, auth, iv: 'iv', blob: 'cipher', ...extra })
 const del = (auth = OWNER) => r['/api/backup/delete']({ id, auth })
 const log = () => store.get(`deleted:${id}`)?.log
-beforeEach(() => { store.clear(); failDel = 0; failSet = 0 })
+beforeEach(() => { store.clear(); failSwap = 0; beforeSwap = null })
 
-describe('deletion interrupted between the record and the removal', () => {
-  beforeEach(async () => { await put(); failDel = 1; await expect(del()).rejects.toThrow('KV timeout') })
-
-  it('the leftover is never served again', async () => {
-    expect(store.has(`backup:${id}`)).toBe(true)
-    expect((await r['/api/backup/exists']({ id })).exists).toBe(false)
-    await expect(r['/api/backup/get']({ id, auth: OWNER })).rejects.toMatchObject({ code: 404 })
+describe('interrupted or left over', () => {
+  it('a deletion that fails changes nothing, so the app can say so honestly', async () => {
+    await put(); failSwap = 1
+    await expect(del()).rejects.toThrow('KV timeout')
+    expect((await r['/api/backup/exists']({ id })).exists).toBe(true)
+    expect(log()).toBeUndefined()
   })
-  it('the next automatic save finishes the deletion and is refused', async () => {
-    await expect(put()).rejects.toMatchObject({ code: 410 })
-    expect(store.has(`backup:${id}`)).toBe(false)
-  })
-  it('pressing delete again finishes it without a second log entry', async () => {
-    await del()
-    expect(store.has(`backup:${id}`)).toBe(false)
-    expect(log()).toHaveLength(1)
+  it('a hidden leftover copy is never served and goes away with the next save or delete', async () => {
+    for (const act of [() => put().catch((e) => expect(e.code).toBe(410)), () => del()]) {
+      store.clear(); await put(); const left = store.get(`backup:${id}`); await del(); store.set(`backup:${id}`, left)
+      expect((await r['/api/backup/exists']({ id })).exists).toBe(false)
+      await expect(r['/api/backup/get']({ id, auth: OWNER })).rejects.toMatchObject({ code: 404 })
+      await act()
+      expect(store.has(`backup:${id}`)).toBe(false)
+      expect(log()).toHaveLength(1)
+    }
   })
 })
 
-describe('a PIN change that overlaps (security re-scan of #87)', () => {
-  it('a deletion checked with the old PIN does not put the old PIN back in charge', async () => {
+describe('a PIN change between the check and the write (security scans of #87)', () => {
+  const NEW = 'f'.repeat(64)
+  it('a deletion with the old PIN is checked again and refused; nothing is lost', async () => {
     await put()
-    onSet = ['deleted:', () => store.set(`backup:${id}`, { ...store.get(`backup:${id}`), verifier: 'f'.repeat(64) })]
-    await expect(del()).rejects.toMatchObject({ code: 409 })
-    expect(store.get(`deleted:${id}`)).toEqual({ log: [] })
-    expect(store.get(`backup:${id}`).verifier).toBe('f'.repeat(64))
+    beforeSwap = () => store.set(`backup:${id}`, { ...store.get(`backup:${id}`), verifier: NEW })
+    await expect(del()).rejects.toMatchObject({ code: 403 })
+    expect(store.has(`deleted:${id}`)).toBe(false)
+    expect(store.get(`backup:${id}`).verifier).toBe(NEW)
   })
-  it('turning saving back on with the old PIN does not either', async () => {
+  it('turning saving back on with the old PIN is refused and does not touch a fresh copy', async () => {
     await put(); await del()
-    onSet = ['backup:', () => store.set(`deleted:${id}`, { ...store.get(`deleted:${id}`), verifier: 'f'.repeat(64) })]
-    await expect(put(OWNER, { resume: true })).rejects.toMatchObject({ code: 409 })
-    expect(store.get(`deleted:${id}`).verifier).toBe('f'.repeat(64))
-    expect(store.has(`backup:${id}`)).toBe(false)
+    beforeSwap = () => { store.set(`deleted:${id}`, { log: [] }); store.set(`backup:${id}`, { verifier: NEW, iv: 'i', blob: 'fresh' }) }
+    await expect(put(OWNER, { resume: true })).rejects.toMatchObject({ code: 403 })
+    expect(store.get(`backup:${id}`).blob).toBe('fresh')
   })
 })
 
@@ -100,7 +101,7 @@ describe('someone who only knows the FIN cannot undo a deletion (security scan o
     await stillOff()
   })
   it('a resume that fails while writing leaves saving off', async () => {
-    failSet = 1
+    failSwap = 1
     await expect(put(OWNER, { resume: true })).rejects.toThrow('KV timeout')
     await stillOff()
   })

@@ -48,8 +48,10 @@ export const deleteBackup = async (k: CloudKeys) => post<{ deleted: true }>('/ap
 
 export async function downloadBackup<T>(k: CloudKeys): Promise<{ data: T; savedAt: string }> {
   const r = await post<{ iv: string; blob: string; savedAt: string }>('/api/backup/get', { id: await backupId(k.fin), auth: k.auth })
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(r.iv) }, k.key, unb64(r.blob))
-  return { data: JSON.parse(dec.decode(pt)) as T, savedAt: r.savedAt }
+  return { data: await decryptBackup<T>(k, r), savedAt: r.savedAt }
+}
+export async function decryptBackup<T>(k: CloudKeys, r: { iv: string; blob: string }): Promise<T> {
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(r.iv) }, k.key, unb64(r.blob)))) as T
 }
 
 export const backupExists = async (fin: string) => post<{ exists: boolean; savedAt: string | null }>('/api/backup/exists', { id: await backupId(fin) })

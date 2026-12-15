@@ -3,7 +3,7 @@
 // Server yalnız şifrəli bloku və "auth" heşini saxlayır; səhv PIN 5 dəfə → 15 dəq blok.
 // Hamısı kv.mjs-dədir (Vercel-də Redis) — serverless funksiyalar arasında yaddaş itmir.
 import { createHash, randomInt } from 'node:crypto'
-import { kvDel, kvGet, kvIncr, kvSet, kvSetIf } from './kv.mjs'
+import { kvDel, kvGet, kvRefund, kvSet, kvSwap, kvTry } from './kv.mjs'
 
 export const sha = (s) => createHash('sha256').update(String(s)).digest('hex')
 export const err = (code, m) => Object.assign(new Error(m), { code })
@@ -19,81 +19,57 @@ export const authOk = (a) => { if (typeof a !== 'string' || !/^[0-9a-f]{64}$/.te
 const F = (id) => `tries:${id}`
 const L = (code) => `link:${String(code).replace(/\D/g, '').slice(0, 8)}`
 
-/** Bu FİN-in hazırkı qeydi: nüsxə və ya (saxlama söndürülübsə) silinmə qeydi. */
+/** Qeydin dəyişmədiyini yoxlayan başlanğıc: `verifier` ilk sahədir, yəni PIN arada dəyişibsə, yazı keçmir */
+export const same = (rec) => (rec ? (rec.verifier ? `{"verifier":"${rec.verifier}"` : '{"log"') : null)
+/** Bu FİN-in hazırkı qeydi: nüsxə və ya (saxlama söndürülübsə) silinmə qeydi. `checks`: kvSwap üçün "heç nə dəyişməyib" */
 export async function holder(id) {
-  const d = await deletion(id)
-  if (d.verifier) return { key: D(id), rec: d, off: true }
-  const rec = await kvGet(B(id))
-  return rec ? { key: B(id), rec, off: false } : null
+  const raw = await kvGet(D(id)), d = raw ?? { log: [] }
+  const rec = d.verifier ? d : await kvGet(B(id))
+  return { key: d.verifier ? D(id) : B(id), rec, off: !!d.verifier, log: d.log,
+    checks: d.verifier ? [[D(id), same(d)]] : [[D(id), same(raw)], [B(id), same(rec)]] }
 }
-/** Şərti yazı üçün: `verifier` qeydin ilk sahəsidir, yəni PIN arada dəyişibsə, köhnə yazı keçmir */
-export const same = (rec) => (rec ? `{"verifier":"${rec.verifier}"` : null)
+const busy = () => err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
+/** Oxu → yoxla → atomik yaz; arada nəsə dəyişibsə, yenidən oxuyub PIN-i yenidən yoxlayır */
+async function change(id, auth, plan) {
+  for (let i = 0; i < 4; i++) {
+    const h = await holder(id)
+    if (h.rec) await checkAuth(h.rec, id, auth)
+    const { writes, done } = plan(h)
+    if (await kvSwap(h.checks, writes)) return done()
+  }
+  throw busy()
+}
 export const unlock = (id) => kvDel(F(id))
 
 /** Cəhd PIN yoxlanmazdan ƏVVƏL atomik sayılır: paralel sorğular da 15 dəqiqədə 5 səhvdən çoxunu yoxlaya bilmir.
- *  Düz PIN yalnız öz cəhdini geri qaytarır, yəni sahibin adi yazıları başqasının səhvlərini silmir. */
+ *  Düz PIN yalnız öz cəhdini geri qaytarır; rədd edilən sorğu sayğaca toxunmur. */
 export async function checkAuth(rec, id, auth) {
-  const n = await kvIncr(F(id), 900)
-  if (n > 5) {
-    await kvIncr(F(id), 900, -1) // PIN yoxlanmadı, cəhd sayılmır: düz PIN-in paralel sorğuları özünü bloklamasın
-    throw err(429, 'Çox səhv cəhd. 15 dəqiqə sonra yenidən yoxlayın.')
-  }
+  const n = await kvTry(F(id), 900, 5)
+  if (!n) throw err(429, 'Çox səhv cəhd. 15 dəqiqə sonra yenidən yoxlayın.')
   if (rec.verifier !== sha(auth)) throw err(403, n === 5 ? 'Çox səhv cəhd. 15 dəqiqə gözləyin.' : `PIN səhvdir (qalan cəhd: ${5 - n})`)
-  await kvIncr(F(id), 900, -1)
-}
-
-async function put({ id, auth, iv, blob, resume }, tries = 3) {
-  if (!auth || typeof iv !== 'string' || !iv || iv.length > 64 || typeof blob !== 'string') throw err(400, 'məlumat natamamdır')
-  authOk(auth)
-  if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
-  const d = await deletion(id)
-  let rec = null
-  if (d.verifier) {
-    await checkAuth(d, id, auth)
-    if (resume !== true) { await kvDel(B(id)); throw gone() } // yarımçıq qalmış silməni tamamla
-  } else {
-    rec = await kvGet(B(id))
-    if (rec) await checkAuth(rec, id, auth) // başqası üzərinə yaza bilməz
-  }
-  const savedAt = new Date().toISOString()
-  const next = { verifier: sha(auth), iv, blob, savedAt }
-  if (d.verifier) await kvSet(B(id), next)
-  else if (!await kvSetIf(B(id), next, same(rec))) {
-    // arada başqa yazı, silmə və ya yeni PIN olub: yenidən oxuyub yoxla
-    if (tries > 0) return put({ id, auth, iv, blob, resume }, tries - 1)
-    throw err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
-  }
-  if (d.verifier) {
-    // yalnız yeni nüsxə yazılandan sonra açılır: yazı alınmasa, saxlama söndürülü qalır
-    if (!await kvSetIf(D(id), { log: [...d.log.slice(0, -1), { ...d.log.at(-1), resumedAt: savedAt }] }, same(d))) {
-      await kvDel(B(id)) // arada yeni PIN qoyulub: köhnə PIN-lə yazılan nüsxə qalmasın
-      throw err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
-    }
-  } else if ((await deletion(id)).verifier) { // silmə ilə eyni anda gedən yazı nüsxəni geri gətirməsin
-    await kvDel(B(id)); throw gone()
-  }
-  return { savedAt }
+  await kvRefund(F(id))
 }
 
 export const cloudRoutes = {
-  '/api/backup/put': (body) => put(body),
+  '/api/backup/put': async ({ id, auth, iv, blob, resume }) => {
+    if (!auth || typeof iv !== 'string' || !iv || iv.length > 64 || typeof blob !== 'string') throw err(400, 'məlumat natamamdır')
+    authOk(auth)
+    if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
+    return change(id, auth, ({ off, log }) => {
+      if (off && resume !== true) return { writes: [[B(id), null]], done: () => { throw gone() } } // köhnə qalıq varsa, silinir
+      const savedAt = new Date().toISOString()
+      const writes = [[B(id), { verifier: sha(auth), iv, blob, savedAt }]]
+      if (off) writes.push([D(id), { log: [...log.slice(0, -1), { ...log.at(-1), resumedAt: savedAt }] }])
+      return { writes, done: () => ({ savedAt }) }
+    })
+  },
   '/api/backup/delete': async ({ id, auth }) => {
     authOk(auth)
-    const d = await deletion(id)
-    const rec = d.verifier ? d : await kvGet(B(id))
-    if (rec) await checkAuth(rec, id, auth) // yalnız FİN+PIN sahibi; səhv cəhdlər eyni bloka düşür
-    // Əvvəl qeyd, sonra silmə: paralel yazı qeydi görür, DEL alınmasa da nüsxə artıq verilmir.
-    // Nüsxə hələ yoxdursa da qeyd yazılır: yolda olan ilk avtomatik yazı silmədən sonra qalmasın.
-    if (!d.verifier) {
-      await kvSet(D(id), { verifier: sha(auth), log: [...d.log, { deletedAt: new Date().toISOString() }].slice(-20) })
-      const now = await kvGet(B(id))
-      if (now && now.verifier !== sha(auth)) { // yoxlamadan sonra PIN dəyişib: köhnə PIN qüvvəyə qayıtmasın
-        await kvSet(D(id), { log: d.log })
-        throw err(409, 'PIN bu anda dəyişdirilib. Yeni PIN ilə daxil olun.')
-      }
-    }
-    await kvDel(B(id)) // təkrar cəhd yarımçıq silməni tamamlayır
-    return { deleted: true }
+    // Nüsxə hələ yoxdursa da qeyd yazılır: yolda olan ilk avtomatik yazı silmədən sonra qalmasın
+    return change(id, auth, ({ off, log }) => ({
+      writes: [[B(id), null], ...(off ? [] : [[D(id), { verifier: sha(auth), log: [...log, { deletedAt: new Date().toISOString() }].slice(-20) }]])],
+      done: () => ({ deleted: true }),
+    }))
   },
   '/api/backup/get': async ({ id, auth }) => {
     const rec = (await deletion(id)).verifier ? null : await kvGet(B(id))

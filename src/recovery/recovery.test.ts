@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, encryptBackup, post, uploadBackup, type CloudKeys } from '../cloud'
+import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, post, uploadBackup, type CloudKeys } from '../cloud'
 import { confirmContact, recoveryContact as contact, removeContact, setNewPin, startContact, startRemove, startReset, verifyReset } from './recovery'
 // @ts-expect-error — plain JS module without types
 import { handle } from '../../server/index.mjs'
@@ -165,10 +165,32 @@ it('five wrong PINs sent by someone else do not stop a reset that has the code',
   await startReset(f)
   const found = await verifyReset(f, await codeOf(f))
   const bad = await deriveKeys(f, '9999')
-  // the copy is read first, then the flood arrives, then the new PIN is saved
   for (let i = 0; i < 5; i++) await downloadBackup(bad).catch(() => {})
-  const next = await deriveKeys(f, '2222')
-  await post('/api/recovery/rekey', { id: await backupId(f), auth: found.keys.auth, raw: next.raw, token: found.token, ...(await encryptBackup(next, { v: 1 })) })
+  await expect(downloadBackup(found.keys)).rejects.toMatchObject({ status: 429 })
+  expect((await setNewPin(found, '2222')).data).toEqual({ v: 1 })
+})
+
+it('the saved copy is given out during a reset only with the ticket', async () => {
+  const { f, k } = await enrolled()
+  await startReset(f)
+  await verifyReset(f, await codeOf(f))
+  for (const token of [undefined, 'a'.repeat(48), k.auth]) await expect(post('/api/recovery/copy', { id: await backupId(f), token })).rejects.toMatchObject({ status: 403 })
+})
+
+it('deletes and resumes with the old PIN during a PIN change never leave the old PIN in charge', async () => {
+  for (let i = 0; i < 4; i++) {
+    const { f, k } = await enrolled()
+    if (i % 2) await deleteBackup(k)
+    await startReset(f)
+    const found = await verifyReset(f, await codeOf(f))
+    const [r] = await Promise.allSettled([setNewPin(found, '2222'), deleteBackup(k), deleteBackup(k), uploadBackup(k, { v: 2 }, true), uploadBackup(k, { v: 3 })])
+    const right = await deriveKeys(f, '2222')
+    // either the change went through and only the new PIN works, or it was refused and the old one still does
+    if (r.status === 'fulfilled') {
+      expect(await recoveryContact(right)).toContain('@example.test')
+      await expect(recoveryContact(k)).rejects.toMatchObject({ status: 403 })
+    } else expect(await recoveryContact(k)).toContain('@example.test')
+  }
 })
 
 it('one address cannot be flooded through many accounts', async () => {
