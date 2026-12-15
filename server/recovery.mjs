@@ -164,7 +164,8 @@ export const recoveryRoutes = {
   '/api/recovery/contact/remove': async ({ id, auth, code, later }) => {
     await owned(id, auth)
     const rec = await kvGet(R(id))
-    if (rec && recoveryReady()) { // xidmət söndürülübsə, kod göndərmək olmur və bərpa onsuz da işləmir: dərhal silinir
+    if (!rec) return { email: null, removeAt: null } // silinəsi heç nə yoxdur: eyni anda qoşulan qeydə toxunulmur
+    if (recoveryReady()) { // xidmət söndürülübsə, kod göndərmək olmur və bərpa onsuz da işləmir: dərhal silinir
       if (later === true) {
         if (rec.removeAt) return { email: null, removeAt: rec.removeAt }
         const removeAt = new Date(Date.now() + 7 * DAY * 1000).toISOString()
@@ -176,10 +177,8 @@ export const recoveryRoutes = {
       }
       await redeem('off', id, code)
     }
-    await kvDel(R(id))
-    await kvDel(`rc:pin:${id}`)
-    await kvDel(`rc:link:${id}`)
-    await kvDel(`rk:${id}`)
+    // yalnız yoxlanılan qeyd silinir
+    if (!await kvSwap([[R(id), mark(rec)]], [R(id), `rc:pin:${id}`, `rc:link:${id}`, `rk:${id}`].map((key) => [key, null]))) throw err(409, 'Yenidən cəhd edin.')
     return { email: null, removeAt: null }
   },
 

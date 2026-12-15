@@ -85,6 +85,13 @@ describe.skipIf(!port)('kv.mjs on real Redis', () => {
     expect(await command(['TTL', b])).toBe(-1)
   })
 
+  it('stores the largest allowed copy (4 MB)', async () => {
+    const k = key(), blob = 'x'.repeat(4_000_000)
+    expect(await kv.kvSwap([[k, null]], [[k, { verifier: 'a', blob }]])).toBe(true)
+    expect((await kv.kvGet(k)).blob.length).toBe(4_000_000)
+    await command(['DEL', k])
+  })
+
   it('saves, locks after 5 wrong PINs and deletes through the real routes', async () => {
     const { cloudRoutes: r } = await import('./cloud.mjs')
     const hex = () => Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')

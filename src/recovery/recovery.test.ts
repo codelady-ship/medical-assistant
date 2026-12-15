@@ -193,6 +193,19 @@ it('deletes and resumes with the old PIN during a PIN change never leave the old
   }
 })
 
+it('a turn-off sent while recovery is being turned on cannot remove the new record', async () => {
+  for (let i = 0; i < 3; i++) {
+    newMail()
+    const f = fin(), k = await deriveKeys(f, '1111')
+    await uploadBackup(k, {})
+    await startContact(k, MAIL)
+    const code = await codeOf(f)
+    const off = () => removeContact(k, { code: '' }).catch(() => {})
+    await Promise.all([off(), off(), confirmContact(k, code), off(), off()])
+    expect(await recoveryContact(k)).toContain('@example.test')
+  }
+})
+
 it('one address cannot be flooded through many accounts', async () => {
   newMail()
   const r = []
