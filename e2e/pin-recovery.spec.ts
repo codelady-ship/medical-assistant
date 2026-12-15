@@ -84,7 +84,7 @@ for (const keep of ['server', 'local'] as const) {
     await page.getByRole('button', { name: 'Razıyam, kod göndər' }).click()
     await page.getByLabel('E-poçtdakı 6 rəqəmli kod').fill(await codeFor(f))
     await page.getByRole('button', { name: 'Kodu təsdiqlə' }).click()
-    await expect(page.getByText('PIN bərpası qoşuludur', { exact: false })).toBeVisible()
+    await expect(page.getByText('PIN bərpası qoşuludur: ')).toBeVisible()
     await page.getByRole('button', { name: '← Geri' }).click()
     // a member that exists only on this device
     await page.route('**/api/backup/put', (r) => r.abort())
