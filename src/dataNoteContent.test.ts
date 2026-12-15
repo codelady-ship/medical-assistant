@@ -7,7 +7,7 @@ describe('#64 data note', () => {
   it('AZ and EN have the same sections and the same number of points', () => {
     const shape = (lang: 'az' | 'en') => DATA_NOTE[lang].sections.map((s) => [s.id, s.items.length])
     expect(shape('en')).toEqual(shape('az'))
-    expect(shape('az').map(([id]) => id)).toEqual(['who', 'where', 'withdraw', 'delete'])
+    expect(shape('az').map(([id]) => id)).toEqual(['who', 'where', 'pin', 'withdraw', 'delete'])
   })
   it('no empty text', () => {
     for (const lang of ['az', 'en'] as const) {
@@ -44,6 +44,11 @@ describe('#64 data note', () => {
   it('does not overclaim backup secrecy', () => {
     expect(all('az')).not.toMatch(/aça bilmir|oxuya bilmir|Serverə yalnız/)
     expect(all('en')).not.toMatch(/cannot open|cannot read|Only an encrypted/)
+  })
+  it('says that PIN recovery gives the server the key and uses an external email service (#80)', () => {
+    expect(all('az')).toMatch(/server texniki olaraq nüsxəni aça bilər/)
+    expect(all('en')).toMatch(/server could technically open the copy/)
+    for (const lang of ['az', 'en'] as const) expect(all(lang)).toMatch(/Resend/)
   })
   it('says it is not a legal text and makes no legal or certification claims', () => {
     expect(DATA_NOTE.az.notLegal).toMatch(/hüquqi sənəd deyil/)

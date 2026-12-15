@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from './i18n/I18n'
 import { DATA_NOTE } from './dataNoteContent'
 import type { Key } from './i18n/strings'
+import type { CloudKeys } from './cloud'
+import { RecoverySettings } from './recovery/RecoverySettings'
+import { recoveryEnabled } from './recovery/recovery'
 
 export interface BackupControl { off: boolean; onDelete: () => Promise<void>; onResume: () => Promise<void> }
 
@@ -13,6 +16,8 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<Key | ''>('')
   const [err, setErr] = useState<Key | ''>('')
+  const [recovery, setRecovery] = useState(false)
+  useEffect(() => { recoveryEnabled().then(setRecovery) }, [])
   const status = useRef<HTMLParagraphElement>(null)
   const run = async (job: () => Promise<void>, done: Key) => {
     setBusy(true); setErr(''); setMsg('')
@@ -31,7 +36,7 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
         : !asking ? <button className="big" autoFocus={cancelled} onClick={() => { setCancelled(false); setMsg(''); setErr(''); setAsking(true) }}>{t('backup.delete')}</button>
           : (
             <div role="group" aria-labelledby="bd-warn">
-              <p id="bd-warn">{t('backup.warn')}</p>
+              <p id="bd-warn">{t('backup.warn')}{recovery && ` ${t('rec.deleteWarn')}`}</p>
               <div className="row">
                 <button className="big" autoFocus disabled={busy} onClick={() => { setCancelled(true); setAsking(false) }}>{t('backup.cancel')}</button>
                 <button className="primary big" disabled={busy} onClick={() => run(onDelete, 'backup.off')}>{t(busy ? 'backup.busy' : 'backup.confirm')}</button>
@@ -43,7 +48,7 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
 }
 
 /** #64 In-app data note page (AZ/EN, follows the language switch). */
-export default function DataNote({ onBack, backup }: { onBack: () => void; backup?: BackupControl }) {
+export default function DataNote({ onBack, backup, keys }: { onBack: () => void; backup?: BackupControl; keys?: CloudKeys | null }) {
   const { lang } = useI18n()
   const n = DATA_NOTE[lang]
   const h = useRef<HTMLHeadingElement>(null)
@@ -58,6 +63,7 @@ export default function DataNote({ onBack, backup }: { onBack: () => void; backu
         <div key={s.id} className="card">
           <h3>{s.title}</h3>
           <ul>{s.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
+          {s.id === 'pin' && keys && <RecoverySettings keys={keys} />}
           {s.id === 'delete' && backup && <BackupDelete {...backup} />}
         </div>
       ))}

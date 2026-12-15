@@ -54,3 +54,10 @@
 - İstifadəçi ☁️ işarəsindən "Məlumatlarınız" səhifəsinə keçib serverdəki nüsxəni özü silir (FİN+PIN açarı yoxlanılır, səhv cəhdlər eyni bloka düşür). Geri qaytarmaq yoxdur; bu cihazdakı məlumat qalır.
 - Silmədən sonra serverdə yalnız qeyd qalır (id heşi, vaxtlar, PIN yoxlama heşi): audit izi, həm də qoşulu başqa cihaz nüsxəni avtomatik yenidən yarada bilmir. Saxlamanı yalnız eyni FİN+PIN ilə yenidən açmaq olur (təhlükəsizlik skanının tapıntısı).
 - Açıq qalır (#80): silmə tələbinin kanalı (sahib, #76 ilə) və Core API-də pilot hesabının silinməsi (tibbi qeydlərin saxlanma müddəti hüquqi qərar tələb edir).
+
+## 2026-12-15 — #80: e-poçt kodu ilə PIN bərpası (sahibin qərarı: myGov kimi, məlumat da qayıtsın)
+- İstifadəçi bərpanı özü qoşur: e-poçtunu kodla təsdiqləyir. PIN-i unudanda kodla yeni PIN qoyur, məlumat qayıdır, köhnə PIN və qoşulu cihazlar dayanır. Nüsxə silinibsə də işləyir.
+- Yalnız qoşanlar üçün nüsxənin açarı serverdə RECOVERY_KEY ilə şifrəli saxlanılır; bunu həm razılıq mətni, həm məlumat qeydi deyir.
+- Review və skandan sonra: PIN yalnız e-poçt kodundan sonra dəyişir; bərpa ünvanı köhnə ünvandakı kodla (və ya 7 gün gözləməklə) söndürülür; paralel yazılar dəyişikliyi geri qaytarmır; cihazda da məlumat varsa, istifadəçi hansının qalacağını seçir; PIN cəhdləri atomik sayılır.
+- **Canlı saytda söndürülüdür**: Vercel-də RECOVERY_KEY, RESEND_API_KEY və RECOVERY_FROM yoxdur (sahib əlavə edir). Real məktub göndərilməsi yoxlanmayıb.
+- Render bazası: sahib hələ dəyişiklik istəmir; 9 yanvar 2027-də silinir (#74).

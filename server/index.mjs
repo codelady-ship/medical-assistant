@@ -7,6 +7,7 @@ import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
 import { cloudRoutes } from './cloud.mjs'
+import { recoveryRoutes } from './recovery.mjs'
 import { explore } from './explore.mjs'
 import { familyReport, observe, sessionSummary, sessionTurn, tts } from './psych.mjs'
 
@@ -104,14 +105,14 @@ export async function handle(req, res) {
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); return res.end(audio)
     } catch (e) { console.error('tts', e.message); return send(502, { error: 'Səsli oxuma alınmadı' }) }
   }
-  const cloud = req.method === 'POST' && cloudRoutes[url]
+  const cloud = req.method === 'POST' && (cloudRoutes[url] || recoveryRoutes[url])
   const handler = cloud || (req.method === 'POST' && routes[url])
   if (!handler) return send(404, { error: 'not found' })
   if (!cloud && !hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })
   let body = ''
   for await (const chunk of req) { body += chunk; if (body.length > 12_000_000) return send(413, { error: 'Fayl çox böyükdür (maks. ~8 MB)' }) }
   try {
-    send(200, await handler(JSON.parse(body || '{}')))
+    send(200, await handler(JSON.parse(body || '{}'), { ip: String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-real-ip'] ?? '').split(',')[0].trim() }))
   } catch (e) {
     console.error(url, e.message)
     const ok = Number.isInteger(e.code) && e.code >= 400 && e.code < 600

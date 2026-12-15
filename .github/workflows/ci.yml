@@ -15,6 +15,12 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    services:
+      # #80: server/kv.redis.test.mjs runs the storage scripts on a real Redis
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +31,8 @@ jobs:
       - run: npm run lint
       - run: npm run check:synthetic
       - run: npm test
+        env:
+          REDIS_PORT: '6379'
       - run: npm run build
 
   security:

@@ -32,9 +32,18 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         items: [
           'Bu demo: bütün adlar və rəqəmlər uydurmadır (sintetik). Real FİN və ya tibbi məlumat daxil etməyin.',
           'Məlumat bu cihazda, brauzerinizdə saxlanılır.',
-          'Serverə şifrəli ehtiyat nüsxə göndərilir. Açar FİN və PIN-dən sizin cihazınızda yaranır və serverə göndərilmir; server yalnız şifrəli nüsxəni saxlayır.',
+          'Serverə şifrəli ehtiyat nüsxə göndərilir. Açar FİN və PIN-dən sizin cihazınızda yaranır; PIN bərpasını qoşmamısınızsa, serverə göndərilmir və server yalnız şifrəli nüsxəni saxlayır.',
           'AI köməkçiləri (AI məsləhət, elmi analiz, AI psixoloq, kamera, fayl oxuma, səsləndirmə, dərman yoxlaması) yazdığınızı və ya göstərdiyinizi cavab almaq üçün serverimizə və xarici AI xidmətinə (Google Gemini) göndərir. Orada şəxsi məlumat yazmayın.',
           'Server versiyasında (pilot): məlumat qorunan bazada saxlanılır. Pasiyent qeydinə hər müraciət (icazə verilən və ya rədd edilən) kim tərəfindən və nə vaxt olduğu ilə audit jurnalına yazılır.',
+        ],
+      },
+      {
+        id: 'pin',
+        title: 'PIN-i unutsanız',
+        items: [
+          'PIN bərpasını özünüz qoşursunuz: daxil olandan sonra bu bölmədə e-poçt ünvanınızı yazıb kodla təsdiqləyirsiniz. Funksiya yalnız saytda e-poçt xidməti qoşulanda işləyir.',
+          'Qoşanda e-poçt ünvanınız və nüsxənizin açarı serverdə şifrəli saxlanılır, PIN-in bərpa vaxtları da qeyd olunur. Yəni server texniki olaraq nüsxəni aça bilər. Kod göndərmək üçün ünvanınız xarici e-poçt xidmətinə (Resend) verilir; məktubda FİN və tibbi məlumat olmur.',
+          'Söndürmək üçün həmin e-poçta gələn kod lazımdır; poçta girişiniz yoxdursa, 7 gündən sonra söndürülür. Söndürəndə ünvan və açar serverdən silinir. Serverdəki nüsxəni silsəniz, saxlamanı yenidən aça bilməyiniz üçün onlar serverdə qalır; istəmirsinizsə, əvvəl PIN bərpasını söndürün.',
         ],
       },
       {
@@ -53,7 +62,7 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         items: [
           'Bu demoda real məlumat yoxdur. Bu cihazdakı nüsxəni silmək üçün brauzer ayarlarında bu saytın məlumatlarını təmizləyin.',
           'Serverdəki şifrəli nüsxəni özünüz silə bilərsiniz: daxil olun, yuxarıdakı ☁️ işarəsinə basın və bu bölmədəki "Serverdəki nüsxəni sil" düyməsini seçin.',
-          'Silmədən sonra serverdə yalnız silinmə qeydi qalır: kodlaşdırılmış nömrə, silmə və yenidən açma vaxtları, PIN-i yoxlamaq üçün kod. O, başqasının və ya başqa qoşulu cihazın nüsxəni yenidən yaratmasının qarşısını alır. Saxlamanı yenidən açmaq üçün həmin PIN lazımdır.',
+          'Silmədən sonra serverdə yalnız silinmə qeydi qalır: kodlaşdırılmış nömrə, silmə və yenidən açma vaxtları, PIN-i yoxlamaq üçün kod. O, başqasının və ya başqa qoşulu cihazın nüsxəni yenidən yaratmasının qarşısını alır. Saxlamanı yenidən açmaq üçün həmin PIN və ya PIN bərpası lazımdır. PIN bərpası qoşuludursa, onun qeydi də qalır ("PIN-i unutsanız" bölməsinə baxın).',
           'Pilot hesabını silmək üçün avtomatik düymə hələ yoxdur.',
           'Silmə tələbinin kanalı (e-poçt və ya forma) pilot başlamazdan əvvəl bu səhifədə yazılacaq. Qayda hüquqi yoxlamadan sonra rəsmiləşəcək.',
         ],
@@ -85,9 +94,18 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         items: [
           'This demo: all names and numbers are made up (synthetic). Do not enter a real FIN or real health data.',
           'Data is stored on this device, in your browser.',
-          'An encrypted backup is sent to the server. The key is made from your FIN and PIN on your device and is not sent to the server; the server stores only the encrypted copy.',
+          'An encrypted backup is sent to the server. The key is made from your FIN and PIN on your device. Unless you turn on PIN recovery, it is not sent to the server, and the server stores only the encrypted copy.',
           'The AI helpers (AI advice, evidence search, AI psychologist, camera, file reading, read-aloud, medicine check) send what you type or show to our server and to an external AI service (Google Gemini) to get an answer. Do not type personal details there.',
           'In the server version (pilot): data is kept in a protected database. Every access to a patient record (allowed or refused) is written to an audit log with who and when.',
+        ],
+      },
+      {
+        id: 'pin',
+        title: 'If you forget your PIN',
+        items: [
+          'You turn PIN recovery on yourself: after signing in, enter your email address in this section and confirm it with a code. It works only when an email service is connected to the site.',
+          'When it is on, your email address and the key of your copy are stored encrypted on the server, together with the times the PIN was reset. This means the server could technically open the copy. To send the code, your address is given to an external email service (Resend); the email contains no FIN and no health data.',
+          'Turning it off needs a code sent to that email; if you have lost access to the mailbox, it is turned off after 7 days. When it is off, the address and the key are deleted from the server. If you delete the server copy, they stay on the server so that you can turn saving back on; if you do not want that, turn PIN recovery off first.',
         ],
       },
       {
@@ -106,7 +124,7 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         items: [
           'This demo holds no real data. To delete the copy on this device, clear this site\'s data in your browser settings.',
           'You can delete the encrypted copy on the server yourself: sign in, press the ☁️ sign at the top and choose "Delete the server copy" in this section.',
-          'After deletion only a deletion record stays on the server: an encoded number, the times of deletion and of turning saving back on, and a code for checking the PIN. It stops someone else or another linked device from creating the copy again. Turning saving back on needs the same PIN.',
+          'After deletion only a deletion record stays on the server: an encoded number, the times of deletion and of turning saving back on, and a code for checking the PIN. It stops someone else or another linked device from creating the copy again. Turning saving back on needs the same PIN or PIN recovery. If PIN recovery is on, its record stays too (see "If you forget your PIN").',
           'There is no automatic button yet to delete a pilot account.',
           'The channel for deletion requests (email or form) will be written on this page before the pilot starts. The procedure will be set after legal review.',
         ],

@@ -3,6 +3,8 @@ import QRCode from 'qrcode'
 import { isValidFin, normFin } from './store'
 import { useI18n } from './i18n/I18n'
 import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, type CloudKeys } from './cloud'
+import { ForgotPin } from './recovery/ForgotPin'
+import { recoveryEnabled } from './recovery/recovery'
 
 export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist'
 const ROLES: { r: Role; t: string; i: string }[] = [
@@ -34,7 +36,8 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
   const [tab, setTab] = useState<'phone' | 'web'>('phone')
   const [role, setRole] = useState<Role>('family')
   const [fin, setFin] = useState('')
-  const [step, setStep] = useState<'fin' | 'pin' | 'new' | 'confirm' | 'restore'>('fin')
+  const [step, setStep] = useState<'fin' | 'pin' | 'new' | 'confirm' | 'restore' | 'forgot'>('fin')
+  const [canReset, setCanReset] = useState(false) // #80: serverdə e-poçtla PIN bərpası qoşulub
   const [pin, setPin] = useState('')
   const [first, setFirst] = useState('')
   const [err, setErr] = useState('')
@@ -45,6 +48,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
     const f = normFin(fin)
     if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır (hərf və rəqəm). Məsələn: 7XYZ789')
     setFin(f); setErr(''); setPin('')
+    recoveryEnabled().then(setCanReset)
     if (loadPins()[f]) return setStep('pin')
     setStep('new')
     backupExists(f).then((r) => setCloud(r.exists ? r.savedAt : null)).catch(() => setCloud(null))
@@ -85,7 +89,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
     setErr(rec.lockUntil > Date.now() ? 'Çox səhv cəhd. 5 dəqiqə gözləyin.' : `Səhv PIN. Qalan cəhd: ${5 - rec.fails}`)
   }
 
-  const title = { pin: 'PIN-kodu daxil edin', new: 'Yeni 4 rəqəmli PIN yaradın', confirm: 'PIN-i təkrarlayın', restore: 'Köhnə PIN-i daxil edin', fin: '' }[step]
+  const title = { pin: 'PIN-kodu daxil edin', new: 'Yeni 4 rəqəmli PIN yaradın', confirm: 'PIN-i təkrarlayın', restore: 'Köhnə PIN-i daxil edin', fin: '', forgot: '' }[step]
 
   return (
     <section className="card narrow bank">
@@ -93,7 +97,12 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
         <button role="tab" aria-selected={tab === 'phone'} className={tab === 'phone' ? 'on' : ''} onClick={() => setTab('phone')}>{t('login.phone')}</button>
         <button role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>{t('login.web')}</button>
       </div>
-      {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'fin' ? (
+      {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'forgot' ? (
+        <ForgotPin fin={fin} local={!!loadPins()[fin]} onBack={() => { setStep('fin'); setPin(''); setErr('') }} onDone={async (p, keys, data) => {
+          await rememberPin(fin, p)
+          onLogin(fin, role, keys, data)
+        }} />
+      ) : step === 'fin' ? (
         <>
           <h2>{t('login.title')}</h2>
           <div className="segment roles" role="tablist" aria-label={t('login.who')}>
@@ -124,8 +133,9 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
               ? <span key={i} />
               : <button key={i} aria-label={k === '⌫' ? 'Sil' : k} onClick={() => (k === '⌫' ? setPin(pin.slice(0, -1)) : press(k))}>{k}</button>)}
           </div>
-          {step === 'restore' && <p className="hint">Məlumatlar köhnə PIN ilə şifrələnib — serverdə heç kim onları oxuya bilmir. PIN-i unutsanız, bərpa mümkün deyil.</p>}
-          {step === 'pin' && <p className="hint">PIN-i unutmusunuz? Real versiyada SMS kodu ilə bərpa olunacaq.</p>}
+          {step === 'restore' && <p className="hint">Məlumatlar köhnə PIN ilə şifrələnib — PIN bərpasını qoşmamısınızsa, onsuz açmaq mümkün deyil.</p>}
+          {step !== 'confirm' && (canReset ? <button className="linkbtn note" onClick={() => { setStep('forgot'); setPin(''); setErr('') }}>{t('rec.forgot')}</button>
+            : step !== 'new' && <p className="hint">{t('rec.notYet')}</p>)}
         </>
       )}
     </section>

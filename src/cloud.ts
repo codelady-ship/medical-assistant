@@ -1,5 +1,5 @@
 // Şifrəli bulud ehtiyat nüsxəsi və Web versiyaya qoşulma.
-// Açar yalnız brauzerdə yaranır (FİN + PIN → PBKDF2). Server şifrəni aça bilmir.
+// Açar brauzerdə yaranır (FİN + PIN → PBKDF2). Server onu yalnız istifadəçi PIN bərpasını qoşanda alır (recovery/).
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b instanceof Uint8Array ? b : new Uint8Array(b))))
@@ -8,7 +8,7 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 
 export interface CloudKeys { fin: string; raw: string; auth: string; key: CryptoKey }
 
-async function post<T>(url: string, body: unknown): Promise<T> {
+export async function post<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const d = await r.json().catch(() => ({ error: 'Server cavab vermədi' }))
   if (!r.ok) throw Object.assign(new Error(d.error || 'Xəta'), { status: r.status })
@@ -30,10 +30,14 @@ export async function deriveKeys(fin: string, pin: string): Promise<CloudKeys> {
 }
 export const keysFromRaw = (fin: string, raw: string) => fromRaw(fin, unb64(raw))
 
-export async function uploadBackup(k: CloudKeys, data: unknown, resume = false) {
+export async function encryptBackup(k: CloudKeys, data: unknown) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, enc.encode(JSON.stringify(data)))
-  return post<{ savedAt: string }>('/api/backup/put', { id: await backupId(k.fin), auth: k.auth, iv: b64(iv), blob: b64(ct), ...(resume && { resume }) })
+  return { iv: b64(iv), blob: b64(ct) }
+}
+
+export async function uploadBackup(k: CloudKeys, data: unknown, resume = false) {
+  return post<{ savedAt: string }>('/api/backup/put', { id: await backupId(k.fin), auth: k.auth, ...(await encryptBackup(k, data)), ...(resume && { resume }) })
 }
 
 /** Serverdəki nüsxə silinib və saxlama söndürülüb (#80): xəta deyil, istifadəçinin seçimidir */
@@ -44,8 +48,10 @@ export const deleteBackup = async (k: CloudKeys) => post<{ deleted: true }>('/ap
 
 export async function downloadBackup<T>(k: CloudKeys): Promise<{ data: T; savedAt: string }> {
   const r = await post<{ iv: string; blob: string; savedAt: string }>('/api/backup/get', { id: await backupId(k.fin), auth: k.auth })
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(r.iv) }, k.key, unb64(r.blob))
-  return { data: JSON.parse(dec.decode(pt)) as T, savedAt: r.savedAt }
+  return { data: await decryptBackup<T>(k, r), savedAt: r.savedAt }
+}
+export async function decryptBackup<T>(k: CloudKeys, r: { iv: string; blob: string }): Promise<T> {
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(r.iv) }, k.key, unb64(r.blob)))) as T
 }
 
 export const backupExists = async (fin: string) => post<{ exists: boolean; savedAt: string | null }>('/api/backup/exists', { id: await backupId(fin) })
