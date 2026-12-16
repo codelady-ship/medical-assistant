@@ -24,8 +24,8 @@ describe('#64 data note', () => {
     expect(all('en')).toMatch(/synthetic/)
     expect(all('az')).toMatch(/Ləğv et/)
     expect(all('en')).toMatch(/withdrawn at any time/)
-    expect(all('az')).toMatch(/Silmə tələbinin kanalı/)
-    expect(all('en')).toMatch(/channel for deletion requests/)
+    expect(all('az')).toMatch(/silmə tələbini bu bölmədəki forma ilə göndərin/)
+    expect(all('en')).toMatch(/send a deletion request with the form/)
   })
   it('separates demo behaviour from the server (pilot) rules, in both languages', () => {
     expect(DATA_NOTE.az.sections[0].items.filter((x) => x.startsWith('Bu demoda:'))).toHaveLength(2)

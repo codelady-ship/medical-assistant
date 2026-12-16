@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test'
 // AI/KV credentials are blanked so tests never call external services.
 const noSecrets = { GEMINI_API_KEY: '', KV_REST_API_URL: '', KV_REST_API_TOKEN: '', UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', VERCEL: '', RESEND_API_KEY: '' }
 // #80: recovery e-mails are written to local files in E2E, never sent
-const recovery = { RECOVERY_KEY: 'e2e-only-synthetic-recovery-key-0123456789', RECOVERY_OUTBOX: 'server/data/outbox' }
+const recovery = { RECOVERY_KEY: 'e2e-only-synthetic-recovery-key-0123456789', RECOVERY_OUTBOX: 'server/data/outbox', DELETION_NOTIFY_TO: 'operator@example.test' }
 
 export default defineConfig({
   testDir: 'e2e',

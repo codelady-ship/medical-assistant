@@ -5,6 +5,7 @@ import type { Key } from './i18n/strings'
 import type { CloudKeys } from './cloud'
 import { RecoverySettings } from './recovery/RecoverySettings'
 import { recoveryEnabled } from './recovery/recovery'
+import { DeletionRequest } from './deletion/DeletionRequest'
 
 export interface BackupControl { off: boolean; onDelete: () => Promise<void>; onResume: () => Promise<void> }
 
@@ -65,6 +66,7 @@ export default function DataNote({ onBack, backup, keys }: { onBack: () => void;
           <ul>{s.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
           {s.id === 'pin' && keys && <RecoverySettings keys={keys} />}
           {s.id === 'delete' && backup && <BackupDelete {...backup} />}
+          {s.id === 'delete' && <DeletionRequest />}
         </div>
       ))}
       <p className="hint">{n.notLegal}</p>

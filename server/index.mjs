@@ -8,6 +8,7 @@ import { analyze, describeImage, extractDocument, questions } from './evidence.m
 import { checkRx } from './rx.mjs'
 import { cloudRoutes } from './cloud.mjs'
 import { recoveryRoutes } from './recovery.mjs'
+import { deletionRoutes } from './deletion.mjs'
 import { explore } from './explore.mjs'
 import { familyReport, observe, sessionSummary, sessionTurn, tts } from './psych.mjs'
 
@@ -105,7 +106,7 @@ export async function handle(req, res) {
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); return res.end(audio)
     } catch (e) { console.error('tts', e.message); return send(502, { error: 'Səsli oxuma alınmadı' }) }
   }
-  const cloud = req.method === 'POST' && (cloudRoutes[url] || recoveryRoutes[url])
+  const cloud = req.method === 'POST' && (cloudRoutes[url] || recoveryRoutes[url] || deletionRoutes[url])
   const handler = cloud || (req.method === 'POST' && routes[url])
   if (!handler) return send(404, { error: 'not found' })
   if (!cloud && !hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })

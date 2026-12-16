@@ -171,8 +171,8 @@ class ImagingTest {
         String stored = latin1(ct);
         assertThat(stored).doesNotContain("DICM").doesNotContain("MONOCHROME2").doesNotContain(NAME);
         assertThat(stored).doesNotContain(latin1(new byte[] {11, 22, 33, 44, 55, 66, 77, 88}));
-        // tampering is detected by GCM
-        jdbc.sql("update imaging_study set ciphertext = overlay(ciphertext placing '\\x00'::bytea from 140 for 1) where id = ?::uuid").param(id).update();
+        // tampering is detected by GCM (flip a bit: overwriting with a fixed byte changes nothing 1 time in 256)
+        jdbc.sql("update imaging_study set ciphertext = set_byte(ciphertext, 139, get_byte(ciphertext, 139) # 1) where id = ?::uuid").param(id).update();
         assertThatThrownBy(() -> mvc.perform(get("/api/v1/imaging/" + id + "/file").with(p.actor().auth())))
             .hasRootCauseInstanceOf(javax.crypto.AEADBadTagException.class);
 

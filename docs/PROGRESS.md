@@ -61,3 +61,8 @@
 - Review və skandan sonra: PIN yalnız e-poçt kodundan sonra dəyişir; bərpa ünvanı köhnə ünvandakı kodla (və ya 7 gün gözləməklə) söndürülür; paralel yazılar dəyişikliyi geri qaytarmır; cihazda da məlumat varsa, istifadəçi hansının qalacağını seçir; PIN cəhdləri atomik sayılır.
 - **Canlı saytda söndürülüdür**: Vercel-də RECOVERY_KEY, RESEND_API_KEY və RECOVERY_FROM yoxdur (sahib əlavə edir). Real məktub göndərilməsi yoxlanmayıb.
 - Render bazası: sahib hələ dəyişiklik istəmir; 9 yanvar 2027-də silinir (#74).
+
+## 2026-12-16 — #80: silmə tələbi forması
+- "Məlumatlarınız" səhifəsində daxil olmadan göndərilən forma: yalnız tələbin növü və cavab üçün e-poçt. FİN və sərbəst mətn qəbul edilmir. Ünvan şəxsi açarla şifrəli saxlanılır, tələb bağlananda (ən geci 180 gün) silinir.
+- Heç nə avtomatik silinmir: məsul şəxs `scripts/deletion-requests.mjs` ilə baxır, kimliyi yoxlayır, sonra silir.
+- **Canlı saytda söndürülüdür**: Upstash Redis, PIN bərpasının üç açarı və DELETION_NOTIFY_TO lazımdır (sahib). 180 gün müvəqqəti qərardır, hüquqi yoxlama təsdiqləməlidir.
