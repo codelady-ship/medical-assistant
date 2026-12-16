@@ -6,7 +6,7 @@ import { err } from './cloud.mjs'
 import { kvGet, kvIncr, kvReady, kvSwap } from './kv.mjs'
 import { emailOk, ipLimit, open, recoveryReady, seal, send } from './recovery.mjs'
 
-const DAY = 86_400, KEEP_DAYS = 180, PER_DAY = 50
+const DAY = 86_400, KEEP_DAYS = 180, PER_DAY = 20 // recovery.mjs-dəki delreq məktub limiti ilə eynidir: hər tələb üçün bildiriş gedir
 const KINDS = ['copy', 'recovery', 'pilot', 'unsure']
 const INDEX = 'delreq:index' // [{ ref, at }] — şəxsi məlumat yoxdur
 const R = (ref) => `delreq:r:${ref}`

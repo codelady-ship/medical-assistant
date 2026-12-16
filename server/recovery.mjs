@@ -17,7 +17,7 @@ const need = () => { if (!recoveryReady()) throw err(503, 'PIN bərpası hələ 
 const CODE_TTL = 600, HOUR = 3600, DAY = 86_400
 const MAX_TRIES = 5, STARTS_PER_HOUR = 3, STARTS_PER_DAY = 6, IP_PER_HOUR = { link: 10, pin: 10, off: 10, verify: 30, delreq: 5 }
 // Gündəlik məktub büdcəsi ayrıdır: qoşma sorğuları PIN-i unudanların payını tükədə bilmir
-const MAILS_PER_DAY = { link: 40, pin: 30, off: 10, notice: 20, delreq: 5 }
+const MAILS_PER_DAY = { link: 40, pin: 30, off: 10, notice: 20, delreq: 20 }
 // Bərpa qeydi ayrıca açardadır: adi saxlama ona toxunmur, söndürmə onu həqiqətən silir.
 // { box: şifrəli {email, raw}, log: PIN dəyişmə vaxtları (son 20), removeAt?: gecikmiş söndürmə }
 const R = (id) => `recovery:${idOk(id)}`

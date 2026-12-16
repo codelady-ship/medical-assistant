@@ -56,7 +56,7 @@ describe('deletion request', () => {
     const ip = `test-${Math.random()}`
     for (let i = 0; i < 5; i++) await ask({ kind: 'copy', email: 'a@example.test' }, { ip })
     await expect(request({ kind: 'copy', email: 'a@example.test' }, { ip })).rejects.toMatchObject({ code: 429 })
-    await kvSet(dayKey(), { n: 50, until: Date.now() + 60_000 }, 60)
+    await kvSet(dayKey(), { n: 20, until: Date.now() + 60_000 }, 60)
     await expect(request({ kind: 'copy', email: 'a@example.test' })).rejects.toMatchObject({ code: 429 })
   })
   it('entries older than 180 days leave the list at the next request', async () => {
