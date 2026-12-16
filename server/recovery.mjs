@@ -15,21 +15,21 @@ export const recoveryReady = () => !!(secret() && (outbox() || (env.RESEND_API_K
 const need = () => { if (!recoveryReady()) throw err(503, 'PIN bərpası hələ qoşulmayıb') }
 
 const CODE_TTL = 600, HOUR = 3600, DAY = 86_400
-const MAX_TRIES = 5, STARTS_PER_HOUR = 3, STARTS_PER_DAY = 6, IP_PER_HOUR = { link: 10, pin: 10, off: 10, verify: 30 }
+const MAX_TRIES = 5, STARTS_PER_HOUR = 3, STARTS_PER_DAY = 6, IP_PER_HOUR = { link: 10, pin: 10, off: 10, verify: 30, delreq: 5 }
 // Gündəlik məktub büdcəsi ayrıdır: qoşma sorğuları PIN-i unudanların payını tükədə bilmir
-const MAILS_PER_DAY = { link: 40, pin: 30, off: 10, notice: 20 }
+const MAILS_PER_DAY = { link: 40, pin: 30, off: 10, notice: 20, delreq: 5 }
 // Bərpa qeydi ayrıca açardadır: adi saxlama ona toxunmur, söndürmə onu həqiqətən silir.
 // { box: şifrəli {email, raw}, log: PIN dəyişmə vaxtları (son 20), removeAt?: gecikmiş söndürmə }
 const R = (id) => `recovery:${idOk(id)}`
 const mark = (rec) => JSON.stringify(rec).slice(0, 60) // box təsadüfi iv ilə başlayır
 
 const aesKey = () => createHash('sha256').update('medasist-recovery:' + secret()).digest()
-function seal(id, obj) {
+export function seal(id, obj) {
   const iv = randomBytes(12)
   const c = createCipheriv('aes-256-gcm', aesKey(), iv).setAAD(Buffer.from(id))
   return Buffer.concat([iv, c.update(JSON.stringify(obj)), c.final(), c.getAuthTag()]).toString('base64')
 }
-function open(id, s) {
+export function open(id, s) {
   const b = Buffer.from(s, 'base64')
   const d = createDecipheriv('aes-256-gcm', aesKey(), b.subarray(0, 12)).setAAD(Buffer.from(id)).setAuthTag(b.subarray(-16))
   return JSON.parse(Buffer.concat([d.update(b.subarray(12, -16)), d.final()]).toString())
@@ -43,14 +43,14 @@ function rawOk(raw) {
   if (b.length !== 64) throw err(400, 'açar səhvdir')
   return { raw: b.toString('base64'), auth: b.subarray(32).toString('hex') }
 }
-function emailOk(e) {
+export function emailOk(e) {
   const s = String(e ?? '').trim().toLowerCase()
   if (s.length > 120 || !/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(s)) throw err(400, 'E-poçt ünvanı səhvdir')
   return s
 }
 const mask = (e) => e.replace(/^(.)[^@]*/, '$1•••')
 
-async function send(kind, id, to, subject, text) {
+export async function send(kind, id, to, subject, text) {
   const dir = outbox()
   if (dir) { await mkdir(dir, { recursive: true }); return writeFile(path.join(dir, `${id}.json`), JSON.stringify({ to, subject, text })) }
   if (await kvIncr(`rmail:${kind}:${new Date().toISOString().slice(0, 10)}`, DAY) > (MAILS_PER_DAY[kind] ?? 0)) throw err(503, 'Bu gün üçün məktub limiti dolub')
@@ -68,7 +68,7 @@ async function underLimit(kind, id) {
   return h <= STARTS_PER_HOUR && d <= STARTS_PER_DAY
 }
 const many = () => err(429, 'Çox kod istənilib. Sonra yenidən yoxlayın.')
-async function ipLimit(kind, ip) {
+export async function ipLimit(kind, ip) {
   if (!ip) return
   if (await kvIncr(`rip:${kind}:${mac('ip', ip)}`, HOUR) > IP_PER_HOUR[kind]) throw many()
   if (await kvIncr(`ripd:${kind}:${mac('ip', ip)}`, DAY) > 2 * IP_PER_HOUR[kind]) throw many()
