@@ -43,3 +43,6 @@ backend/target/
 # Test output
 playwright-report/
 test-results/
+
+# Təqdimatın ehtiyat şəkilləri və mətni: yalnız bu kompüterdə qalır
+/teqdimat-ehtiyat/
