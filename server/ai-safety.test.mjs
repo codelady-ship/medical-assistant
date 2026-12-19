@@ -138,14 +138,15 @@ describe('evidence analyze', () => {
         'higher interdialytic weight gain was associated with increased all-cause mortality',
         'weight gain doubles mortality in everyone',
       ] }] })
-      .mockResolvedValueOnce({ summary: [{ text: 'cited', refs: [1] }, { text: 'uncited', refs: [] }, { text: 'bad ref', refs: [99] }],
-        causes: [], considerations: [], redFlags: [], gaps: ['plain', { text: 'as object', refs: [1] }, { question: 'other key' }, {}, null, 7, ' '] })
+      .mockResolvedValueOnce({ summary: [{ text: 'cited', refs: [1] }, { text: 'uncited', refs: [] }, { text: 'bad ref', refs: [99] }, null, 'no refs', { text: { az: 'nested' }, refs: [1] }],
+        causes: [null, { text: 'cause', refs: [1], checks: ['a', { text: 'b' }], category: null }], considerations: [], redFlags: [], gaps: ['plain', { text: 'as object', refs: [1] }, { id: 'q1', question: 'other key' }, { text: '', gap: { text: 'deep' } }, {}, null, 7, ' '] })
     const out = await analyze({ problem: 'synthetic question' })
     expect(out.counts).toMatchObject({ analyzed: 1, withEvidence: 1, rejectedQuotes: 1 })
     expect(out.articles[0].quotes).toHaveLength(1)
     expect(out.articles[0]).not.toHaveProperty('pubTypes')
-    expect(out.synthesis.summary.map((s) => s.text)).toEqual(['cited'])
-    expect(out.synthesis.gaps).toEqual(['plain', 'as object', 'other key']) // never "[object Object]"
+    expect(out.synthesis.summary.map((s) => s.text)).toEqual(['cited', 'nested'])
+    expect(out.synthesis.causes).toEqual([{ category: 'digər', checks: 'a; b', text: 'cause', refs: [1] }])
+    expect(out.synthesis.gaps).toEqual(['plain', 'as object', 'other key', 'deep']) // never "[object Object]"
   })
 
   it('with no verifiable evidence it says so instead of synthesising', async () => {
