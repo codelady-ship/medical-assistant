@@ -9,7 +9,7 @@ const MAX_ARTICLES = 40
 /* ---------- 1. Dəqiqləşdirici suallar ---------- */
 
 export async function questions({ problem, context = '' }) {
-  const out = await gemini({
+  const out = await gemini({ fast: true,
     json: true,
     system: `Sən klinik anamnez toplayan köməkçisən. Heç bir tibbi fikir, diaqnoz və ya fakt demə.
 Vəzifən: elmi ədəbiyyatda DƏQİQ axtarış aparmaq üçün çatışmayan məlumatı müəyyən etmək və 4–7 qısa sual vermək.
