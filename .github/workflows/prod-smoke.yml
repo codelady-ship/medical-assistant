@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Wait for the Vercel production deploy of this commit
         if: github.event_name == 'push'
         env:
@@ -31,7 +31,7 @@ jobs:
             sleep 15
           done
           echo "::error::Vercel deploy did not finish in 15 minutes"; exit 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
