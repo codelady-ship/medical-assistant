@@ -643,7 +643,7 @@ table.changes td.changed { font-weight: 700; }
 .caremap-view { position: relative; height: min(60svh, 26rem); overflow: hidden; touch-action: none; cursor: grab; background: #e6edf4; }
 .caremap-view img { position: absolute; max-width: none; user-select: none; pointer-events: none; }
 .caremap-me { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #006bff; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(0, 107, 255, .25); }
-.caremap-view .caremap-pin { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 4px 10px; border-radius: 22px; border: 3px solid #fff; background: #0b3558; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.caremap-view .caremap-pin { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 4px 10px; border-radius: 22px; border: 3px solid #fff; background: #0b3558; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(11, 53, 88, .45); }
 .caremap-view .caremap-pin.ok { background: #14663a; }
 .caremap-view .caremap-pin.bad { background: #9b1c1c; }
 .caremap-view .caremap-pin.on { outline: 3px solid #006bff; z-index: 2; }
