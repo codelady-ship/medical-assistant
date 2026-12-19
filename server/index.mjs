@@ -77,14 +77,15 @@ const routes = {
   },
   '/api/rx/check': async ({ drugs, patient }) => {
     const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean)
+    if (list.some((d) => d.length > 100)) throw bad('Dərmanın adı çox uzundur: hər sətirdə bir dərman yazın')
     if (list.length > 10) throw bad('Bir dəfəyə ən çoxu 10 dərman yoxlanılır. Resepti hissələrə bölün, amma hissələr arasındakı uyğunluğu əl ilə yoxlayın.')
     if (!list.length) throw bad('Ən azı bir dərman yazın')
     const p = patient || {}
     return checkRx({ drugs: list, patient: {
-      age: Number.isFinite(p.age) ? p.age : undefined, sex: p.sex ? String(p.sex) : undefined, pregnant: !!p.pregnant,
-      cut: (Array.isArray(p.history) && (p.history.length > 100 || p.history.some((h) => String(h?.text || '').length > 300))) || (Array.isArray(p.currentMeds) && p.currentMeds.length > 30),
-      history: (Array.isArray(p.history) ? p.history : []).slice(0, 100).map((h) => ({ date: String(h.date || ''), text: String(h.text || '').slice(0, 300), organ: h.organ ? String(h.organ) : undefined })),
-      currentMeds: (Array.isArray(p.currentMeds) ? p.currentMeds : []).map(String).slice(0, 30),
+      age: Number.isFinite(p.age) ? p.age : undefined, sex: p.sex ? String(p.sex).slice(0, 20) : undefined, pregnant: !!p.pregnant,
+      cut: (Array.isArray(p.history) && (p.history.length > 100 || p.history.some((h) => String(h?.text || '').length > 300))) || (Array.isArray(p.currentMeds) && (p.currentMeds.length > 30 || p.currentMeds.some((m) => String(m).length > 100))),
+      history: (Array.isArray(p.history) ? p.history : []).slice(0, 100).map((h) => ({ date: String(h.date || '').slice(0, 20), text: String(h.text || '').slice(0, 300), organ: h.organ ? String(h.organ).slice(0, 60) : undefined })),
+      currentMeds: (Array.isArray(p.currentMeds) ? p.currentMeds : []).map((m) => String(m).slice(0, 100)).slice(0, 30),
       recent: p.recent ? String(p.recent).slice(0, 500) : undefined,
     } })
   },
