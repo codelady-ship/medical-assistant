@@ -73,8 +73,8 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
     <section ref={ref} className={animated ? 'hero hero--animated' : 'hero'}>
       <div className="hero-sticky">
         <video ref={video} className={'hero-video' + (hasVideo ? ' on' : '')} muted playsInline preload="auto"
-          aria-hidden="true" onLoadedData={() => setHasVideo(true)}>
-          {/* Same framing in both files; phones get the lighter one. An error is reported by the last source. */}
+          aria-hidden="true" onLoadedData={() => setHasVideo(true)} onError={() => setHasVideo(false)}>
+          {/* Same framing in both files; phones get the lighter one. A missing file is reported by the last source, a later error by the video. */}
           <source src="/hero/hero-small.mp4" type="video/mp4" media="(max-width: 700px)" />
           <source src="/hero/hero.mp4" type="video/mp4" onError={() => setHasVideo(false)} />
         </video>

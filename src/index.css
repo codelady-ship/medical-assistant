@@ -454,9 +454,9 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
             mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); }
 }
 @media (orientation: portrait) {
-  /* Phones and upright tablets: a full-width 2:1 strip is tiny and a full-height crop hides the hands. Show the middle ~60–80%
+  /* Phones and upright tablets: a full-width 2:1 strip is tiny and a full-height crop hides the hands. Show the middle 60%
      of the frame, larger, and fade its top and bottom into the navy background. */
-  .hero-video { inset: auto; left: 50%; top: 70%; width: clamp(125%, 190% - 8vw, 165%); height: auto; aspect-ratio: 1440 / 714; transform: translate(-50%, -50%);
+  .hero-video { inset: auto 0; top: 70%; width: 100%; height: auto; aspect-ratio: 11 / 9; object-fit: cover; transform: translateY(-50%);
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
             mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent); }
   /* The words stand above the hands, not on them */
@@ -472,6 +472,14 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
   .hero-ctas .pill, .hero-final .pill { min-height: 44px; padding: 8px 22px; }
   .hero-urgent { margin-top: 8px; }
 }
+/* Small upright phones: the emergency numbers come first, so no text size or language can push them under the bottom menu */
+@media (orientation: portrait) and (max-height: 700px) {
+  .hero-copy, .hero-final { padding-top: 12px; }
+  .hero-urgent { order: -1; margin: 0 0 12px; }
+  .hero .eyebrow { margin-bottom: 10px; font-size: 12px; }
+  .hero .lead { margin: 12px 0 16px; }
+}
+@media (orientation: landscape) and (max-height: 340px) { .hero .eyebrow { display: none; } }
 .figure, .spark, .hint-scroll, .hero-stage { display: none !important; }
 
 /* ===== Bölmələr ===== */

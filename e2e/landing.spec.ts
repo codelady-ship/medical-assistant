@@ -50,10 +50,26 @@ test.describe('landing & hero', () => {
       const video = page.locator('video.hero-video')
       await expect(page.locator('section.hero--animated')).toBeVisible({ timeout: 15_000 })
       const box = (await video.boundingBox())!
-      expect(box.width).toBeGreaterThan(width * 1.2)
-      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2)
+      expect(box.height).toBeGreaterThan(width * 0.75) // the whole 2:1 frame would be only half as tall as the screen is wide
+      expect([Math.round(box.x), Math.round(box.width)]).toEqual([0, width])
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
       expect(await video.evaluate((v: HTMLVideoElement) => v.currentSrc.split('/').pop())).toBe(width <= 700 ? 'hero-small.mp4' : 'hero.mp4')
+    }
+  })
+
+  test('smallest phone: 103 and 116 111 are visible at once in both languages and at the largest text', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'sizes are set here')
+    await page.setViewportSize({ width: 320, height: 568 })
+    for (const [lang, size] of [['az', '20'], ['en', '20'], ['az', '30'], ['en', '30']]) {
+      await page.goto('/')
+      await page.evaluate(([l, s]) => { localStorage.setItem('medasist.langChoice', l); localStorage.setItem('medasist.size', s) }, [lang, size])
+      await page.reload()
+      const top = (await page.locator('header.topbar').boundingBox())!, menu = (await page.locator('.navlinks').boundingBox())!
+      for (const tel of ['103', '116111']) {
+        const box = (await page.locator(`.hero-copy a[href="tel:${tel}"]`).boundingBox())!
+        expect(box.y, `${lang} ${size} ${tel}`).toBeGreaterThanOrEqual(top.y + top.height - 1)
+        expect(box.y + box.height, `${lang} ${size} ${tel}`).toBeLessThanOrEqual(menu.y + 1)
+      }
     }
   })
 
