@@ -26,6 +26,9 @@ Boundaries: browser ↔ API · API ↔ DB · API ↔ external adapters (myGov ID
 | I-4 | Info disclosure | Mental-health / genetic data seen by wrong role | Separate module and scope, explicit consent scope | #12/#11 |
 | I-5 | Info disclosure | Real data committed to Git | Synthetic guard in CI, `.gitignore` for `.env`, `server/data` | `scripts/check-synthetic.mjs` (implemented) |
 | I-6 | Info disclosure | Data sent to AI provider | Minimised, consented context; demo mode without provider | #14 |
+| T-3 | Tampering | Injected script (XSS), clickjacking | CSP without inline scripts, `frame-ancestors 'none'`, nosniff; React escaping; http(s)-only user links | `vercel.json`, `e2e/security-headers.spec.ts` (B240) |
+| T-4 | Tampering | Cross-site request (CSRF) | No cookies; prototype API accepts only `application/json` and never approves a preflight; core API uses Bearer tokens with an origin allowlist | `server/index.mjs`, `CorsTest` (B240) |
+| T-5 | Tampering | SQL injection | Values are bound parameters; a pattern test rejects quoted concatenation on one line (other forms rely on review) | `scripts/sql-params.test.mjs` (B240) |
 | D-1 | DoS | Lookup/OTP flooding | Rate limits, request size limits | #2 |
 | E-1 | Elevation | Revoked consent still grants access | Consent check on each request, no cached grants | #2 negative test |
 | E-2 | Elevation | Break-glass abuse | Justification, time limit, post-hoc review | #9 |

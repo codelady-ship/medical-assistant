@@ -8,9 +8,20 @@ test('live site: landing renders without errors', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const res = await page.goto('/')
   expect(res?.status()).toBe(200)
+  expect(res?.headers()['content-security-policy']).toContain("script-src 'self';")
+  expect(res?.headers()['x-content-type-options']).toBe('nosniff')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('footer')).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('live site: security headers also cover deep links and the API', async ({ request }) => {
+  const deep = await request.get('/some/deep/path')
+  expect(deep.status()).toBe(200)
+  expect(deep.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
+  const api = await request.get('/api/ask') // GET is not a route: 404, nothing is written
+  expect(api.status()).toBe(404)
+  expect(api.headers()['x-content-type-options']).toBe('nosniff')
 })
 
 test('live site: login form is usable up to the PIN step', async ({ page }) => {

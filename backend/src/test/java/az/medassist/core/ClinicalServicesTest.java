@@ -241,6 +241,22 @@ class ClinicalServicesTest {
     }
 
     @Test
+    void aDraftIsListedOnlyForItsAuthorNotForAnotherTreatingDoctor() throws Exception {
+        Actor pa = make("patient"), doc = make("doctor"), second = make("doctor");
+        UUID p = patientOf(pa);
+        for (Actor d : List.of(doc, second))
+            jdbc.sql("insert into care_relationship (practitioner_id, patient_id, kind) values (?, ?, 'treating')").params(d.id(), p).update();
+        String url = "/api/v1/patients/" + p + "/prescriptions";
+        String id = JsonPath.read(json(post(url), doc.auth(), rxBody(false, 30)).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get(url).with(doc.auth())).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id", is(id)));
+        mvc.perform(get(url).with(second.auth())).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(post("/api/v1/prescriptions/" + id + "/approve").with(doc.auth())).andExpect(status().isOk());
+        mvc.perform(get(url).with(second.auth())).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id", is(id)));
+    }
+
+    @Test
     void controlledDrugsNeedConfiguredRulesAndShortValidity() throws Exception {
         Actor pa = make("patient"), doc = make("doctor");
         UUID p = patientOf(pa);

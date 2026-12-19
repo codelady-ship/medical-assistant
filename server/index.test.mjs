@@ -34,6 +34,25 @@ describe('routing', () => {
   })
 })
 
+describe('cross-site requests (B240)', () => {
+  it('a POST that a foreign page can send without a preflight is refused on every kind of route', async () => {
+    for (const p of ['/api/ask', '/api/tts', '/api/backup/exists', '/api/nope']) {
+      for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain; a=application/json', 'application/jsonx']) {
+        const r = await fetch(base + p, { method: 'POST', headers: { 'Content-Type': type }, body: '{}' })
+        expect(r.status, p + ' ' + type).toBe(415)
+      }
+    }
+    expect((await fetch(base + '/api/ask', { method: 'POST' })).status).toBe(415)
+  })
+  it('a charset parameter is fine, and the preflight is never approved', async () => {
+    const r = await fetch(base + '/api/backup/exists', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: '{"id":"x"}' })
+    expect(r.status).toBe(400)
+    const pre = await fetch(base + '/api/ask', { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } })
+    expect(pre.ok).toBe(false)
+    expect(pre.headers.get('access-control-allow-origin')).toBeNull()
+  })
+})
+
 describe('cloud input validation', () => {
   it('rejects malformed ids and incomplete bodies', async () => {
     expect((await post('/api/backup/exists', { id: 'not-a-hash' })).status).toBe(400)

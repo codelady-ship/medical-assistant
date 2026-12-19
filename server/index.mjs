@@ -98,6 +98,8 @@ const routes = {
 export async function handle(req, res) {
   const url = String(req.url || '').split('?')[0]
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
+  // B240 (CSRF): HTML forms and no-preflight requests from other sites cannot send application/json, so they stop here
+  if (req.method === 'POST' && !/^application\/json\s*(;|$)/i.test(String(req.headers['content-type'] || ''))) return send(415, { error: 'Content-Type application/json olmalıdır' })
   if (req.method === 'POST' && url === '/api/tts') {
     if (!hasKey()) return send(503, { error: 'AI qoşulmayıb' })
     let b = ''; for await (const c of req) { b += c; if (b.length > 20_000) return send(413, { error: 'çox uzun' }) }

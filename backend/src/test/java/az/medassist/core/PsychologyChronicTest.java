@@ -129,6 +129,29 @@ class PsychologyChronicTest {
     }
 
     @Test
+    void eachPsychologistListsOnlyTheirOwnSessionsAndHomework() throws Exception {
+        Pt p = patient();
+        Actor one = make("psychologist"), two = make("psychologist");
+        String base = "/api/v1/patients/" + p.patientId();
+        for (Actor a : List.of(one, two)) {
+            consent(p, a, "psychology").andExpect(status().isCreated());
+            String session = JsonPath.read(postJson(base + "/psych-sessions", a.auth(),
+                    "{\"scheduledAt\":\"" + OffsetDateTime.now().plusDays(a == one ? 2 : 3) + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+            String hw = JsonPath.read(postJson(base + "/homework", a.auth(), "{\"title\":\"Demo tapşırıq\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+            mvc.perform(get(base + "/psych-sessions").with(a.auth())).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id", is(session)));
+            mvc.perform(get(base + "/homework").with(a.auth())).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id", is(hw)));
+        }
+        mvc.perform(get(base + "/psych-sessions").with(one.auth())).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get(base + "/homework").with(one.auth())).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get(base + "/psych-sessions").with(p.actor().auth())).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get(base + "/homework").with(p.actor().auth())).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
     void attendanceHomeworkAndDashboard() throws Exception {
         Pt p = patient();
         Actor psy = make("psychologist"), stranger = make("psychologist");

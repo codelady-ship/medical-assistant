@@ -79,7 +79,7 @@ public class PsychologyService {
         }
         requirePsychologist(user, patientId, "view");
         audit.record(user, "view", "psych_session", null, patientId, true, "CONSENT");
-        return sessionQuery("s.patient_id = ? and s.psychologist_id = '" + user.id() + "'", patientId);
+        return sessionQuery("s.patient_id = ? and s.psychologist_id = ?", patientId, user.id());
     }
 
     /** The psychologist records attendance; the patient may only cancel an upcoming session. */
@@ -134,18 +134,20 @@ public class PsychologyService {
         jdbc.sql("insert into mental_health.psych_note (id, patient_id, session_id, author_id, tier, body) values (?,?,?,?,?,?)")
             .params(id, patientId, sessionId, user.id(), tier, body.strip()).update();
         audit.record(user, "create", "psych_note", id, patientId, true, "CONSENT|" + tier);
-        return notes(patientId, "n.id = '" + id + "'").get(0);
+        return notes(patientId, "n.id = ?", id).get(0);
     }
 
     @Transactional(readOnly = true)
     public List<Note> notes(CurrentUser user, UUID patientId) {
         String filter;
         String basis;
+        Object[] values = {};
         if (access.isPatientSelf(user, patientId)) {
             filter = "n.tier in ('shared-summary','safety')";
             basis = "SELF";
         } else if (user.is("psychologist") && access.hasExplicitConsent(user, patientId, "psychology")) {
-            filter = "(n.tier <> 'private' or n.author_id = '" + user.id() + "')";
+            filter = "(n.tier <> 'private' or n.author_id = ?)";
+            values = new Object[] {user.id()};
             basis = "CONSENT";
         } else if (user.is("doctor") && access.hasExplicitConsent(user, patientId, "mental-health-safety")) {
             filter = "n.tier = 'safety'";
@@ -155,7 +157,7 @@ public class PsychologyService {
             throw new NotFoundException();
         }
         audit.record(user, "view", "psych_note", null, patientId, true, basis);
-        return notes(patientId, filter);
+        return notes(patientId, filter, values);
     }
 
     // ---- homework (A160) ----------------------------------------------------------------------
@@ -167,14 +169,14 @@ public class PsychologyService {
         jdbc.sql("insert into mental_health.homework (id, patient_id, psychologist_id, title, instructions, due_on) values (?,?,?,?,?,?)")
             .params(id, patientId, user.id(), title.strip(), instructions, dueOn).update();
         audit.record(user, "create", "homework", id, patientId, true, "CONSENT");
-        return homework(patientId, "h.id = '" + id + "'").get(0);
+        return homework(patientId, "h.id = ?", id).get(0);
     }
 
     @Transactional(readOnly = true)
     public List<Homework> homework(CurrentUser user, UUID patientId) {
         if (access.isPatientSelf(user, patientId)) return homework(patientId, "true");
         requirePsychologist(user, patientId, "view");
-        return homework(patientId, "h.psychologist_id = '" + user.id() + "'");
+        return homework(patientId, "h.psychologist_id = ?", user.id());
     }
 
     @Transactional
@@ -185,7 +187,7 @@ public class PsychologyService {
         int n = jdbc.sql("update mental_health.homework set done_at = now() where id = ? and done_at is null").param(homeworkId).update();
         if (n == 0) throw new ConflictException("Already done");
         audit.record(user, "homework-done", "homework", homeworkId, patientId, true, "SELF");
-        return homework(patientId, "h.id = '" + homeworkId + "'").get(0);
+        return homework(patientId, "h.id = ?", homeworkId).get(0);
     }
 
     // ---- screening framework (B189–B191, B199, B202) -------------------------------------------
@@ -240,35 +242,35 @@ public class PsychologyService {
         return l.get(0);
     }
 
-    // where-clauses are built only from server-side UUIDs, never from request text
-    private List<Session> sessionQuery(String where, UUID param) {
+    // `where`/`filter` are always constants; every value goes in as a bound parameter (B240)
+    private List<Session> sessionQuery(String where, Object... params) {
         return jdbc.sql("""
                 select s.id, s.patient_id, s.psychologist_id, u.display_name, s.kind, s.scheduled_at, s.status,
                   (select string_agg(n.body, E'\\n\\n' order by n.created_at) from mental_health.psych_note n
                      where n.session_id = s.id and n.tier = 'shared-summary') as shared
                 from mental_health.psych_session s join app_user u on u.id = s.psychologist_id
                 where %s order by s.scheduled_at desc""".formatted(where))
-            .param(param)
+            .params(params)
             .query((rs, i) -> new Session(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
                 rs.getString(4), rs.getString(5), rs.getObject(6, OffsetDateTime.class), rs.getString(7), rs.getString(8)))
             .list();
     }
 
-    private List<Note> notes(UUID patientId, String filter) {
+    private List<Note> notes(UUID patientId, String filter, Object... values) {
         return new ArrayList<>(jdbc.sql("""
                 select n.id, n.session_id, n.tier, n.body, n.author_id, n.created_at from mental_health.psych_note n
                 where n.patient_id = ? and %s order by n.created_at desc""".formatted(filter))
-            .param(patientId)
+            .param(patientId).params(values)
             .query((rs, i) -> new Note(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4),
                 rs.getObject(5, UUID.class), rs.getObject(6, OffsetDateTime.class)))
             .list());
     }
 
-    private List<Homework> homework(UUID patientId, String filter) {
+    private List<Homework> homework(UUID patientId, String filter, Object... values) {
         return jdbc.sql("""
                 select h.id, h.title, h.instructions, h.due_on, h.done_at, h.psychologist_id from mental_health.homework h
                 where h.patient_id = ? and %s order by h.created_at desc""".formatted(filter))
-            .param(patientId)
+            .param(patientId).params(values)
             .query((rs, i) -> new Homework(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, LocalDate.class),
                 rs.getObject(5, OffsetDateTime.class), rs.getObject(6, UUID.class)))
             .list();
