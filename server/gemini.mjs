@@ -5,8 +5,10 @@ const LITE = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest']
 const STRONG = [MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash']
 const uniq = (a) => [...new Set(a)]
 // fast: qısa söhbət cavabları. Qalan işlərdə (dərman, elmi analiz, psixoloq) yüngül model yalnız BÜTÜN güclülər xəta verəndən sonra işə düşür
-const FAST_CHAIN = uniq([...LITE, ...STRONG]), STRONG_CHAIN = uniq([...STRONG, ...LITE])
+const FAST_CHAIN = uniq([...LITE, MODEL, 'gemini-3.8-flash']), STRONG_CHAIN = uniq([...STRONG, LITE[1]]) // ən çoxu 4 cəhd: pulsuz limit kiçikdir
 const FAST_WAIT = 6_000, STRONG_WAIT = 15_000, TIMEOUT = 60_000
+
+const BLOCKED = /^(SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|IMAGE_SAFETY)$/
 
 export const hasKey = () => !!KEY
 export const modelName = () => MODEL
@@ -28,11 +30,13 @@ export function gemini(o) {
       call(model, o, stop.signal).then((v) => finish(resolve, v), (e) => {
         running--
         if (done) return
+        if (e.blocked) return finish(reject, e) // təhlükəsizlik bloku: başqa modeldən cavab "axtarılmır"
+        if (/Gemini 400/.test(e.message)) next = chain.length // sorğu pozuqdur: yeni model başlamır, işləyənlər gözlənilir
         console.warn(`${model} əlçatan deyil (${e.message.slice(0, 40)}), növbəti model`)
         if (mayStart()) start()
         else if (!running) finish(reject, e) // hələ işləyən model varsa, onun cavabı gözlənilir
       })
-      if (mayStart()) timer = setTimeout(() => { console.warn(`${model} gecikir, növbəti model də başlayır`); start() }, wait)
+      if (mayStart()) timer = setTimeout(() => { if (!mayStart()) return; console.warn(`${model} gecikir, növbəti model də başlayır`); start() }, wait)
     }
     start()
   })
@@ -52,6 +56,8 @@ async function call(model, { system, messages, json = false, temperature = 0.1 }
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`)
   const data = await res.json()
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || ''
+  const reason = data.promptFeedback?.blockReason || (BLOCKED.test(data.candidates?.[0]?.finishReason) ? data.candidates[0].finishReason : '')
+  if (reason) throw Object.assign(new Error('AI bu suala cavab verə bilmir. Təcili vəziyyətdirsə, dərhal 103-ə zəng edin; digər hallarda həkiminizə müraciət edin.'), { blocked: true, code: 422 })
   if (!text.trim()) throw new Error('Gemini boş cavab verdi')
   if (!json) return text
   try { return JSON.parse(text) } catch { throw new Error('Gemini JSON qaytarmadı') }

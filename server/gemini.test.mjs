@@ -14,11 +14,11 @@ beforeEach(() => {
   started = []; plan = {}
   vi.stubGlobal('fetch', (url, { signal }) => {
     const model = /models\/([^:]+):/.exec(url)[1]
-    const { ms = 100, status = 200, text = model } = plan[model] ?? {}
+    const { ms = 100, status = 200, text = model, block, finishReason } = plan[model] ?? {}
     const entry = { model, aborted: false }
     started.push(entry)
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => resolve({ ok: status === 200, status, text: async () => 'x', json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) }), ms)
+      const t = setTimeout(() => resolve({ ok: status === 200, status, text: async () => 'x', json: async () => (block ? { promptFeedback: { blockReason: block } } : { candidates: [{ finishReason, content: { parts: [{ text }] } }] }) }), ms)
       signal.addEventListener('abort', () => { entry.aborted = true; clearTimeout(t); reject(new Error('aborted')) })
     })
   })
@@ -60,7 +60,7 @@ describe('gemini model chain', () => {
 
     started = []; for (const m of [MAIN, SECOND, THIRD]) plan[m] = { status: 429 }
     const failed = ask(); await vi.advanceTimersByTimeAsync(500)
-    expect(await failed).toBe(LITE)
+    expect(await failed).toBe(LITE2)
   })
   it('broken JSON from one model goes to the next', async () => {
     plan[MAIN] = { text: '{"cut' }; plan[SECOND] = { text: '{"ok":1}' }
@@ -83,17 +83,33 @@ describe('gemini model chain', () => {
     const p = ask({ fast: true }); await vi.advanceTimersByTimeAsync(400)
     expect(await p).toBe(MAIN)
   })
+  it('a safety block ends the call: no other model is asked, and the user is pointed to 103', async () => {
+    for (const p of [{ block: 'SAFETY' }, { finishReason: 'PROHIBITED_CONTENT', text: '' }, { finishReason: 'SAFETY', text: 'yarımçıq' }]) {
+      started = []; plan[LITE] = p
+      const r = expect(ask({ fast: true })).rejects.toMatchObject({ code: 422, message: expect.stringContaining('103') })
+      await vi.advanceTimersByTimeAsync(500); await r
+      expect(names()).toEqual([LITE])
+    }
+  })
+  it('a malformed request is not repeated, but a 400 from a backup does not cancel a running answer', async () => {
+    plan[MAIN] = { status: 400 }
+    const bad = expect(ask()).rejects.toThrow('Gemini 400'); await vi.advanceTimersByTimeAsync(500); await bad
+    expect(names()).toEqual([MAIN])
+    started = []; plan[MAIN] = { ms: 40_000 }; plan[SECOND] = { status: 400 }
+    const p = ask(); await vi.advanceTimersByTimeAsync(40_000)
+    expect(await p).toBe(MAIN); expect(names()).toEqual([MAIN, SECOND])
+  })
   it('each model is tried once; when all fail the last error is reported', async () => {
     for (const m of [LITE, LITE2, MAIN, SECOND, THIRD]) plan[m] = { status: 429 }
     const all = expect(ask()).rejects.toThrow('Gemini 429'); await vi.advanceTimersByTimeAsync(1_000); await all
-    expect(names()).toEqual([MAIN, SECOND, THIRD, LITE, LITE2])
+    expect(names()).toEqual([MAIN, SECOND, THIRD, LITE2])
   })
   it('models that never answer are cut off at 60 s each, so the call always ends', async () => {
     vi.useRealTimers()
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new Error('timeout')))
     vi.stubGlobal('fetch', (_u, { signal }) => Promise.reject(signal.reason))
     await expect(ask({ fast: true })).rejects.toThrow('timeout')
-    expect(AbortSignal.timeout).toHaveBeenCalledTimes(5)
+    expect(AbortSignal.timeout).toHaveBeenCalledTimes(4)
     expect(AbortSignal.timeout).toHaveBeenCalledWith(60_000)
   })
 })
