@@ -76,7 +76,8 @@ const routes = {
     return familyReport({ members: list.map((m) => ({ label: String(m.label || 'Üzv').slice(0, 60), summaries: m.summaries.slice(0, 5) })) })
   },
   '/api/rx/check': async ({ drugs, patient }) => {
-    const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean).slice(0, 10)
+    const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean)
+    if (list.length > 10) throw bad('Bir dəfəyə ən çoxu 10 dərman yoxlanılır. Resepti hissələrə bölün, amma hissələr arasındakı uyğunluğu əl ilə yoxlayın.')
     if (!list.length) throw bad('Ən azı bir dərman yazın')
     const p = patient || {}
     return checkRx({ drugs: list, patient: {

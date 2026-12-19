@@ -91,6 +91,27 @@ describe('checkRx (prescription reminders)', () => {
     expect(r.incomplete).toContain('təsdiqlənmədi')
   })
 
+  it('drugs on the same prescription are compared with each other', async () => {
+    const quote = 'Concomitant use with warfarin increases the risk of serious bleeding.'
+    stubFetch([['api.fda.gov', { results: [{ drug_interactions: [quote], openfda: {} }] }]])
+    geminiMock.mockResolvedValueOnce({ items: [{ i: 1, ingredients: ['ibuprofen'] }, { i: 2, ingredients: ['warfarin'] }] })
+      .mockResolvedValueOnce({ reminders: [{ historyRef: 'dərman: warfarin', text: 'qanaxma riski', quote, severity: 'yüksək' }] }).mockResolvedValueOnce({ reminders: [] })
+    const { results } = await checkRx({ drugs: ['Nurofen', 'Varfarin'], patient })
+    const sent = geminiMock.mock.calls.slice(1).map(([o]) => o.messages[0].text)
+    expect(sent[0]).toContain('digər dərmanlar: Varfarin (warfarin)')
+    expect(sent[1]).toContain('digər dərmanlar: Nurofen (ibuprofen)')
+    expect(results[0].reminders).toHaveLength(1)
+  })
+
+  it('a skipped line never borrows the neighbour ingredient, and an unknown neighbour makes the check incomplete', async () => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {} }] }]])
+    geminiMock.mockResolvedValueOnce({ items: [{ i: 2, input: 'İkinci', ingredients: ['ibuprofen'] }, { i: 3, input: 'Üçüncü', ingredients: ['naməlum'] }] }).mockResolvedValue({ reminders: [] })
+    const { results } = await checkRx({ drugs: ['Birinci', 'İkinci', 'Üçüncü'], patient })
+    expect(results.map((r) => r.ingredients)).toEqual([[], ['ibuprofen'], []])
+    expect(results.map((r) => r.verified)).toEqual([false, true, false])
+    expect(results[1].incomplete).toContain('Birinci, Üçüncü')
+  })
+
   it('a drug the model cannot map, or with no official label, is never marked verified', async () => {
     stubFetch([['api.fda.gov', { error: 'not found' }, 404]])
     geminiMock.mockResolvedValueOnce({ items: [
