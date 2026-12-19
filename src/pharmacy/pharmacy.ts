@@ -1,3 +1,4 @@
+import type { StockList } from '../care/stock'
 import type { Prescription } from '../rx/prescriptions'
 
 /**
@@ -9,14 +10,15 @@ export interface RxToken { rxId: string; token: string; expiresAt: string; revok
 export interface RxDispense { rxId: string; qty: number; at: string; pharmacyId: string }
 export type SupplyStatus = 'REQUESTED' | 'ACCEPTED' | 'IN_TRANSIT' | 'AVAILABLE' | 'REJECTED' | 'CANCELLED'
 export interface SupplyReq { id: string; memberId: string; pharmacyId: string; drug: string; qty: number; status: SupplyStatus; at: string }
-export interface DemoPharmacy { id: string; name: string; address: string; hours: string; phone: string; chain?: string; verified: boolean; staffFin: string }
-export interface PharmacyData { tokens: RxToken[]; dispenses: RxDispense[]; supply: SupplyReq[] }
+export interface DemoPharmacy { id: string; name: string; address: string; hours: string; phone: string; chain?: string; verified: boolean; staffFin: string; at: [number, number]; languages: string[] }
+export interface PharmacyData { tokens: RxToken[]; dispenses: RxDispense[]; supply: SupplyReq[]; stock?: StockList[] }
 
 export const emptyPharmacy = (): PharmacyData => ({ tokens: [], dispenses: [], supply: [] })
 
 export const DEMO_PHARMACIES: DemoPharmacy[] = [
-  { id: 'ph1', name: 'Demo Aptek №1 (demo)', address: 'Bakı (demo ünvan)', hours: '09:00–21:00', phone: '+994 12 000 00 01', chain: 'Demo Şəbəkə', verified: true, staffFin: '1APT001' },
-  { id: 'ph2', name: 'Yoxlanmamış Aptek (demo)', address: 'Sumqayıt (demo ünvan)', hours: '10:00–18:00', phone: '+994 18 000 00 02', verified: false, staffFin: '1APT002' },
+  { id: 'ph1', name: 'Demo Aptek №1 (demo)', address: 'Bakı (demo ünvan)', hours: '09:00–21:00', phone: '+994 12 000 00 01', chain: 'Demo Şəbəkə', verified: true, staffFin: '1APT001', at: [40.3812, 49.8461], languages: ['az', 'en', 'ru'] },
+  { id: 'ph2', name: 'Yoxlanmamış Aptek (demo)', address: 'Sumqayıt (demo ünvan)', hours: '10:00–18:00', phone: '+994 18 000 00 02', verified: false, staffFin: '1APT002', at: [40.5879, 49.6701], languages: ['az'] },
+  { id: 'ph3', name: 'Demo Aptek №3 (demo)', address: 'Bakı, Nərimanov (demo ünvan)', hours: '08:00–23:00', phone: '+994 12 000 00 03', verified: true, staffFin: '1APT003', at: [40.4037, 49.8688], languages: ['az', 'ru'] },
 ]
 
 export const QR_PREFIX = 'MA1:'

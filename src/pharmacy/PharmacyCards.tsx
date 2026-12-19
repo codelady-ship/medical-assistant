@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { StockUpload } from '../care/StockUpload'
 import type { Prescription } from '../rx/prescriptions'
 import { DEMO_PHARMACIES, SUPPLY_TEXT, allowedTotal, dispense, dispensed, issueQr, move, nextMoves, resolve, type PharmacyData, type SupplyStatus } from './pharmacy'
 
@@ -65,6 +66,8 @@ export function PharmacyDesk({ fin, rxs, data, onChange }: { fin: string; rxs: P
             </div>
           )}
           {msg && <p role="status">{msg}</p>}
+          <StockUpload pharmacyId={ph.id} verified={ph.verified} current={data.stock?.find((s) => s.pharmacyId === ph.id)}
+            onConfirm={(s) => onChange({ ...data, stock: [...(data.stock ?? []).filter((x) => x.pharmacyId !== ph.id), s] })} />
           <h3>Dərman sorğuları</h3>
           <ul aria-label="Aptekə gələn sorğular" className="list">
             {reqs.map((s) => (
