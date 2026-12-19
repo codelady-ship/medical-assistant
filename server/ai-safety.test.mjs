@@ -134,7 +134,7 @@ describe('evidence analyze', () => {
     stubFetch([['ebi.ac.uk', epmc]])
     geminiMock
       .mockResolvedValueOnce({ query: 'haemodialysis AND weight gain', keyTerms: ['haemodialysis', 'weight gain'] })
-      .mockResolvedValueOnce({ items: [{ n: 1, relevant: true, finding: 'f', quotes: [
+      .mockResolvedValueOnce({ items: [null, { n: 1, relevant: true, finding: { text: 'f' }, quotes: [
         'higher interdialytic weight gain was associated with increased all-cause mortality',
         'weight gain doubles mortality in everyone',
       ] }] })
@@ -143,6 +143,7 @@ describe('evidence analyze', () => {
     const out = await analyze({ problem: 'synthetic question' })
     expect(out.counts).toMatchObject({ analyzed: 1, withEvidence: 1, rejectedQuotes: 1 })
     expect(out.articles[0].quotes).toHaveLength(1)
+    expect(out.articles[0].finding).toBe('f')
     expect(out.articles[0]).not.toHaveProperty('pubTypes')
     expect(out.synthesis.summary.map((s) => s.text)).toEqual(['cited', 'nested'])
     expect(out.synthesis.causes).toEqual([{ category: 'digər', checks: 'a; b', text: 'cause', refs: [1] }])

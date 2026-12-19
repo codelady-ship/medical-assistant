@@ -223,10 +223,10 @@ JSON: {"query":"(\\"postpartum depression\\" OR \\"postnatal depression\\") AND 
 
   let rejected = 0
   for (const it of results) {
-    const a = list.find((x) => x.n === Number(it.n))
+    const a = list.find((x) => x.n === Number(it?.n))
     if (!a) continue
     a.relevant = !!it.relevant
-    a.finding = String(it.finding || '')
+    a.finding = textOf(it.finding)
     for (const q of Array.isArray(it.quotes) ? it.quotes : []) {
       const span = verifyQuote(a.abstract, String(q))
       if (span) a.quotes.push(span); else rejected++
