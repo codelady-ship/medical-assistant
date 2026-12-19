@@ -82,7 +82,7 @@ JSON: {"items":[{"i":1,"input":"Nurofen","ingredients":["ibuprofen"],"class":"NS
   const results = []
   for (const p of prescribed) {
     const found = p.ingredients.map((g) => labels[g]).filter(Boolean)
-    if (!found.length) { results.push({ drug: p.input, ingredients: p.ingredients, cls: p.cls, verified: false, reminders: [], sources: [] }); continue }
+    if (!found.length) { results.push({ drug: p.input, ingredients: p.ingredients, cls: p.cls, verified: false, incomplete: null, reminders: [], sources: [] }); continue }
     const labelText = found.map((l) => l.sections.map((s) => `### ${l.generic} — ${s.name}\n${s.text}`).join('\n\n')).join('\n\n')
     const out = await gemini({
       json: true,
@@ -97,14 +97,17 @@ Hər uyğunluq üçün xatırlatma yaz — YALNIZ təlimatda həmin riskin açı
 - "severity": "yüksək" (əks-göstəriş/qutulu xəbərdarlıq) və ya "orta".
 Uyğunluq yoxdursa boş massiv. Uydurma. JSON: {"reminders":[{"historyRef":"H1","organ":"mədə","text":"...","check":"...","quote":"...","severity":"yüksək"}]}`,
       messages: [{ role: 'user', text: `DƏRMAN: ${p.input} (${p.ingredients.join(', ')})\n\nPASİYENT:\n${patientText}\n\nRƏSMİ TƏLİMAT:\n${labelText}` }],
-    }).catch(() => ({ reminders: [] }))
+    }).catch((e) => { console.warn('rx: müqayisə alınmadı', e.message.slice(0, 60)); return null })
 
     const full = found.flatMap((l) => l.sections.map((s) => ({ ...s, label: l })))
     const reminders = []
-    for (const r of Array.isArray(out.reminders) ? out.reminders : []) {
+    // Yarımçıq yoxlama heç vaxt "uyğunsuzluq tapılmadı" kimi görünməməlidir
+    const noLabel = p.ingredients.filter((g) => !labels[g])
+    let incomplete = !Array.isArray(out?.reminders) ? 'Müqayisə aparılmadı (AI cavab vermədi).' : noLabel.length ? `Bu maddənin təlimatı tapılmadı: ${noLabel.join(', ')}.` : null
+    for (const r of Array.isArray(out?.reminders) ? out.reminders : []) {
       let hit = null
       for (const s of full) { const span = verifyQuote(s.text, String(r.quote || '')); if (span) { hit = { span, s }; break } }
-      if (!hit) continue // sitat təlimatda yoxdursa — xatırlatma atılır
+      if (!hit) { incomplete ??= 'AI-ın bir xatırlatması təlimatdakı sitatla təsdiqlənmədi və göstərilmir.'; continue } // sitat təlimatda yoxdursa — xatırlatma atılır
       const h = H.find((x) => x.id === r.historyRef)
       reminders.push({
         severity: r.severity === 'yüksək' ? 'yüksək' : 'orta',
@@ -114,7 +117,7 @@ Uyğunluq yoxdursa boş massiv. Uydurma. JSON: {"reminders":[{"historyRef":"H1",
       })
     }
     results.push({
-      drug: p.input, ingredients: p.ingredients, cls: p.cls, verified: true, reminders,
+      drug: p.input, ingredients: p.ingredients, cls: p.cls, verified: true, incomplete, reminders,
       sources: found.map((l) => ({ name: `FDA təlimatı: ${l.brand || l.generic}`, url: l.url })),
     })
   }

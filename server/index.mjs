@@ -42,7 +42,7 @@ const bad = (msg) => Object.assign(new Error(msg), { code: 400 })
 const routes = {
   '/api/ask': async ({ messages }) => {
     if (!Array.isArray(messages) || !messages.length) throw bad('messages lazımdır')
-    const answer = await gemini({ system: ADVISOR, temperature: 0.2, messages: messages.slice(-10).map((m) => ({ role: m.role, text: String(m.text).slice(0, 2000) })) })
+    const answer = await gemini({ fast: true, system: ADVISOR, temperature: 0.2, messages: messages.slice(-10).map((m) => ({ role: m.role, text: String(m.text).slice(0, 2000) })) })
     return { answer: answer || 'Cavab alınmadı. Yenidən cəhd edin.' }
   },
   '/api/evidence/questions': async ({ problem, context }) => {

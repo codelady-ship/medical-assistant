@@ -61,7 +61,14 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
 /* ---------- Resept yoxlaması (həkim) ---------- */
 
 interface Reminder { severity: 'yüksək' | 'orta'; organ: string; text: string; check: string; history: string; quote: string; section: string; sectionText: string; url: string | null }
-interface RxResult { drug: string; ingredients: string[]; cls: string; verified: boolean; reminders: Reminder[]; sources: { name: string; url: string | null }[] }
+interface RxResult { drug: string; ingredients: string[]; cls: string; verified: boolean; incomplete?: string | null; reminders: Reminder[]; sources: { name: string; url: string | null }[] }
+
+/** "Tapılmadı" yalnız tam aparılmış yoxlamada yazılır; qalan hallarda həkim əl ilə yoxlamalı olduğunu görür. */
+export function RxStatus({ r }: { r: Pick<RxResult, 'verified' | 'incomplete' | 'reminders'> }) {
+  if (!r.verified) return <p className="error" role="alert">Rəsmi təlimat tapılmadı — maddəni əl ilə yoxlayın. Bu dərman üçün xatırlatma yoxdur.</p>
+  if (r.incomplete) return <p className="error" role="alert">⚠ Yoxlama tam deyil — əl ilə yoxlayın və ya yenidən cəhd edin. {r.incomplete}</p>
+  return r.reminders.length === 0 ? <p>✓ Pasiyentin tarixçəsi ilə təlimatda uyğunsuzluq tapılmadı.</p> : null
+}
 
 export function RxCheck({ member, events, readings }: { member: Member; events: MedEvent[]; readings: DialysisReading[] }) {
   const [text, setText] = useState('')
@@ -106,8 +113,7 @@ export function RxCheck({ member, events, readings }: { member: Member; events: 
       {res && res.map((r) => (
         <div key={r.drug} className="rxdrug">
           <h4>{r.drug} {r.ingredients.length > 0 && <span className="msub">— təsiredici maddə: {r.ingredients.join(', ')}{r.cls ? ` (${r.cls})` : ''}</span>}</h4>
-          {!r.verified && <p className="error">Rəsmi təlimat tapılmadı — maddəni əl ilə yoxlayın. Bu dərman üçün xatırlatma yoxdur.</p>}
-          {r.verified && r.reminders.length === 0 && <p>✓ Pasiyentin tarixçəsi ilə təlimatda uyğunsuzluq tapılmadı.</p>}
+          <RxStatus r={r} />
           {r.reminders.map((m, i) => {
             const key = r.drug + i
             return (
