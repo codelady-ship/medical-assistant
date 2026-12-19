@@ -42,6 +42,34 @@ test.describe('landing & hero', () => {
     expect(await video.evaluate((v) => getComputedStyle(v).objectFit)).toBe('contain')
   })
 
+  test('upright screens: the video is large and centred, the page does not scroll sideways, phones load the light file', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'sizes are set here')
+    for (const [width, height] of [[360, 740], [412, 915], [820, 1180]]) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      const video = page.locator('video.hero-video')
+      await expect(page.locator('section.hero--animated')).toBeVisible({ timeout: 15_000 })
+      const box = (await video.boundingBox())!
+      expect(box.width).toBeGreaterThan(width * 1.2)
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await video.evaluate((v: HTMLVideoElement) => v.currentSrc.split('/').pop())).toBe(width <= 700 ? 'hero-small.mp4' : 'hero.mp4')
+    }
+  })
+
+  test('a phone on its side: title, buttons and emergency numbers fit between the menus', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'sizes are set here')
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.goto('/')
+    await expect(page.locator('section.hero--animated')).toBeVisible({ timeout: 15_000 })
+    const top = (await page.locator('header.topbar').boundingBox())!, menu = (await page.locator('.navlinks').boundingBox())!
+    for (const part of ['.eyebrow', '.display', '.hero-ctas', '.hero-urgent']) {
+      const box = (await page.locator('.hero-copy ' + part).boundingBox())!
+      expect(box.y, part).toBeGreaterThanOrEqual(top.y + top.height - 1)
+      expect(box.y + box.height, part).toBeLessThanOrEqual(menu.y + 1)
+    }
+  })
+
   test('prefers-reduced-motion: no animation, copy fully visible', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')

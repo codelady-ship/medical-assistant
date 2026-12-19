@@ -72,8 +72,12 @@ export default function Hero({ onStart, onHow }: { onStart: () => void; onHow: (
   return (
     <section ref={ref} className={animated ? 'hero hero--animated' : 'hero'}>
       <div className="hero-sticky">
-        <video ref={video} className={'hero-video' + (hasVideo ? ' on' : '')} src="/hero/hero.mp4" muted playsInline preload="auto"
-          aria-hidden="true" onLoadedData={() => setHasVideo(true)} onError={() => setHasVideo(false)} />
+        <video ref={video} className={'hero-video' + (hasVideo ? ' on' : '')} muted playsInline preload="auto"
+          aria-hidden="true" onLoadedData={() => setHasVideo(true)}>
+          {/* Same framing in both files; phones get the lighter one. An error is reported by the last source. */}
+          <source src="/hero/hero-small.mp4" type="video/mp4" media="(max-width: 700px)" />
+          <source src="/hero/hero.mp4" type="video/mp4" onError={() => setHasVideo(false)} />
+        </video>
         <svg className="hero-ribbon-svg" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true" style={{ opacity: hasVideo ? 0.35 : 1 }}>
           <defs>
             <linearGradient id="rib" x1="1" y1="0" x2="0" y2="0">
