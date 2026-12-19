@@ -76,13 +76,15 @@ const routes = {
     return familyReport({ members: list.map((m) => ({ label: String(m.label || 'Üzv').slice(0, 60), summaries: m.summaries.slice(0, 5) })) })
   },
   '/api/rx/check': async ({ drugs, patient }) => {
-    const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean).slice(0, 10)
+    const list = (Array.isArray(drugs) ? drugs : []).map((d) => String(d).trim()).filter(Boolean)
+    if (list.length > 10) throw bad('Bir dəfəyə ən çoxu 10 dərman yoxlanılır. Resepti hissələrə bölün, amma hissələr arasındakı uyğunluğu əl ilə yoxlayın.')
     if (!list.length) throw bad('Ən azı bir dərman yazın')
     const p = patient || {}
     return checkRx({ drugs: list, patient: {
       age: Number.isFinite(p.age) ? p.age : undefined, sex: p.sex ? String(p.sex) : undefined, pregnant: !!p.pregnant,
-      history: (Array.isArray(p.history) ? p.history : []).slice(0, 40).map((h) => ({ date: String(h.date || ''), text: String(h.text || '').slice(0, 300), organ: h.organ ? String(h.organ) : undefined })),
-      currentMeds: (Array.isArray(p.currentMeds) ? p.currentMeds : []).map(String).slice(0, 20),
+      cut: (Array.isArray(p.history) && (p.history.length > 100 || p.history.some((h) => String(h?.text || '').length > 300))) || (Array.isArray(p.currentMeds) && p.currentMeds.length > 30),
+      history: (Array.isArray(p.history) ? p.history : []).slice(0, 100).map((h) => ({ date: String(h.date || ''), text: String(h.text || '').slice(0, 300), organ: h.organ ? String(h.organ) : undefined })),
+      currentMeds: (Array.isArray(p.currentMeds) ? p.currentMeds : []).map(String).slice(0, 30),
       recent: p.recent ? String(p.recent).slice(0, 500) : undefined,
     } })
   },

@@ -67,6 +67,51 @@ describe('checkRx (prescription reminders)', () => {
     expect(results[1].incomplete).toBeNull()
   })
 
+  it.each([
+    ['a current medicine nobody recognised', { currentMeds: ['Sirli'] }, [['ibuprofen'], ['unknown']], {}, 'Sirli'],
+    ['a current medicine missing from the model reply', { currentMeds: ['Sirli'] }, [['ibuprofen']], {}, 'Sirli'],
+    ['an unknown part of a combination', {}, [['ibuprofen', 'unknown']], {}, 'bütün maddələri'],
+    ['a label without the checked sections', {}, [['ibuprofen']], { contraindications: undefined }, 'bölmələr yoxdur'],
+    ['a section too long to read whole', {}, [['ibuprofen']], { warnings: ['x'.repeat(30_001)] }, 'tam oxunmadı'],
+    ['a history that was cut', { cut: true }, [['ibuprofen']], {}, 'çox uzundur'],
+  ])('%s makes the check incomplete', async (_name, extra, maps, label, reason) => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {}, ...label }] }]])
+    geminiMock.mockResolvedValueOnce({ items: maps.map((ingredients, i) => ({ i: i + 1, input: i ? '?' : 'Demo', ingredients })) }).mockResolvedValue({ reminders: [] })
+    const [r] = (await checkRx({ drugs: ['Demo'], patient: { ...patient, ...extra } })).results
+    expect(r.incomplete).toContain(reason)
+  })
+
+  it('a long label section is read whole, and a malformed reminder does not break the check', async () => {
+    const tail = 'Avoid use in patients with a synthetic demonstration condition at the very end.'
+    stubFetch([['api.fda.gov', { results: [{ warnings: ['x '.repeat(6_000) + tail], openfda: {} }] }]])
+    geminiMock.mockResolvedValueOnce({ items: [{ i: 1, ingredients: ['ibuprofen'] }] })
+      .mockResolvedValueOnce({ reminders: [null, { historyRef: 'H1', text: 'son', quote: tail, severity: 'orta' }] })
+    const [r] = (await checkRx({ drugs: ['Demo'], patient })).results
+    expect(r.reminders.map((x) => x.text)).toEqual(['son'])
+    expect(r.incomplete).toContain('təsdiqlənmədi')
+  })
+
+  it('drugs on the same prescription are compared with each other', async () => {
+    const quote = 'Concomitant use with warfarin increases the risk of serious bleeding.'
+    stubFetch([['api.fda.gov', { results: [{ drug_interactions: [quote], openfda: {} }] }]])
+    geminiMock.mockResolvedValueOnce({ items: [{ i: 1, ingredients: ['ibuprofen'] }, { i: 2, ingredients: ['warfarin'] }] })
+      .mockResolvedValueOnce({ reminders: [{ historyRef: 'dərman: warfarin', text: 'qanaxma riski', quote, severity: 'yüksək' }] }).mockResolvedValueOnce({ reminders: [] })
+    const { results } = await checkRx({ drugs: ['Nurofen', 'Varfarin'], patient })
+    const sent = geminiMock.mock.calls.slice(1).map(([o]) => o.messages[0].text)
+    expect(sent[0]).toContain('digər dərmanlar: Varfarin (warfarin)')
+    expect(sent[1]).toContain('digər dərmanlar: Nurofen (ibuprofen)')
+    expect(results[0].reminders).toHaveLength(1)
+  })
+
+  it('a skipped line never borrows the neighbour ingredient, and an unknown neighbour makes the check incomplete', async () => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {} }] }]])
+    geminiMock.mockResolvedValueOnce({ items: [{ i: 2, input: 'İkinci', ingredients: ['ibuprofen'] }, { i: 3, input: 'Üçüncü', ingredients: ['naməlum'] }] }).mockResolvedValue({ reminders: [] })
+    const { results } = await checkRx({ drugs: ['Birinci', 'İkinci', 'Üçüncü'], patient })
+    expect(results.map((r) => r.ingredients)).toEqual([[], ['ibuprofen'], []])
+    expect(results.map((r) => r.verified)).toEqual([false, true, false])
+    expect(results[1].incomplete).toContain('Birinci, Üçüncü')
+  })
+
   it('a drug the model cannot map, or with no official label, is never marked verified', async () => {
     stubFetch([['api.fda.gov', { error: 'not found' }, 404]])
     geminiMock.mockResolvedValueOnce({ items: [
@@ -122,5 +167,9 @@ describe('AI psychologist session', () => {
     expect(await sessionTurn({ messages: [{ role: 'user', text: 'Yaşamaq istəmirəm, intihar' }] })).toMatchObject({ reply: '103-ə zəng edin', crisis: 'self' })
     geminiMock.mockRejectedValueOnce(new Error('Gemini 503'))
     await expect(sessionTurn({ messages: [{ role: 'user', text: 'salam' }] })).rejects.toThrow('503')
+  })
+  it.each([['İntihar haqqında düşünürəm', 'self'], ['ÖLMƏK İSTƏYİRƏM', 'self'], ['INTIHAR', 'self'], ['Uşağı QAPIYA BAĞLAYIB', 'child'], ['Uşağı yandırdı', 'child'], ['Salam', null]])('crisis words in any spelling: %s', async (text, crisis) => {
+    geminiMock.mockResolvedValueOnce({ reply: 'ok' })
+    expect((await sessionTurn({ messages: [{ role: 'user', text }] })).crisis).toBe(crisis)
   })
 })
