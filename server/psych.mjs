@@ -51,7 +51,7 @@ export async function sessionTurn({ messages, profile = '', evidence = null, nam
 
 İstifadəçi sənə "${name}" adı verib — bu sənin adındır. Özünü yalnız söhbətin İLK cavabında təqdim et, sonra "Salam, mən ..." təkrarlama.` : '') + (profile ? `\n\nİstifadəçi haqqında: ${profile}` : '') + ev,
     messages: messages.slice(-24).map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: String(m.text).slice(0, 3000) })),
-  })
+  }).catch((e) => { if (!e.blocked) throw e; return { reply: e.message } }) // blok olsa da, aşağıdakı böhran yoxlaması işləyir
   // Təhlükəsizlik AI-ın qərarına buraxılmır: açar sözlər həmişə resursları göstərir
   const last = String([...messages].reverse().find((m) => m.role === 'user')?.text || '').toLowerCase()
   const CHILD = /silkələ|silkələy|vurur|vurdum|vururam|döy|şillə|kəmərlə|yandır|ac qoy|bağlayıb|qapıya bağla|cinsi|toxunur|zorla/

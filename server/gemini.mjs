@@ -31,7 +31,7 @@ export function gemini(o) {
         running--
         if (done) return
         if (e.blocked) return finish(reject, e) // təhlükəsizlik bloku: başqa modeldən cavab "axtarılmır"
-        if (/Gemini 400/.test(e.message)) next = chain.length // sorğu pozuqdur: yeni model başlamır, işləyənlər gözlənilir
+        if (/Gemini 400/.test(e.message) && !LITE.includes(model)) next = chain.length // sorğu pozuqdur: yeni model başlamır, işləyənlər gözlənilir
         console.warn(`${model} əlçatan deyil (${e.message.slice(0, 40)}), növbəti model`)
         if (mayStart()) start()
         else if (!running) finish(reject, e) // hələ işləyən model varsa, onun cavabı gözlənilir

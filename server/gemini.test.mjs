@@ -99,6 +99,11 @@ describe('gemini model chain', () => {
     const p = ask(); await vi.advanceTimersByTimeAsync(40_000)
     expect(await p).toBe(MAIN); expect(names()).toEqual([MAIN, SECOND])
   })
+  it('a 400 from a lite model alone does not end the chat', async () => {
+    plan[LITE] = { status: 400 }; plan[LITE2] = { status: 400 }
+    const p = ask({ fast: true }); await vi.advanceTimersByTimeAsync(500)
+    expect(await p).toBe(MAIN)
+  })
   it('each model is tried once; when all fail the last error is reported', async () => {
     for (const m of [LITE, LITE2, MAIN, SECOND, THIRD]) plan[m] = { status: 429 }
     const all = expect(ask()).rejects.toThrow('Gemini 429'); await vi.advanceTimersByTimeAsync(1_000); await all
