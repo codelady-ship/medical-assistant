@@ -8,6 +8,8 @@ test('live site: landing renders without errors', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const res = await page.goto('/')
   expect(res?.status()).toBe(200)
+  expect(res?.headers()['content-security-policy']).toContain("script-src 'self';")
+  expect(res?.headers()['x-content-type-options']).toBe('nosniff')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('footer')).toBeVisible()
   expect(errors).toEqual([])

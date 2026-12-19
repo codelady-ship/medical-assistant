@@ -118,7 +118,7 @@ public class PrescriptionService {
             return new NotFoundException();
         });
         audit.record(user, "view", "prescription", null, patientId, true, b.name());
-        return query("r.patient_id = ? and (r.status <> 'draft' or r.prescriber_id = '" + user.id() + "')", patientId);
+        return query("r.patient_id = ? and (r.status <> 'draft' or r.prescriber_id = ?)", patientId, user.id());
     }
 
     /** A203 status endpoint. Same visibility as the list. */
@@ -147,13 +147,13 @@ public class PrescriptionService {
         }
     }
 
-    // where-clauses use server-side UUIDs only
-    private List<Rx> query(String where, UUID param) {
+    // `where` is always a constant; every value goes in as a bound parameter (B240)
+    private List<Rx> query(String where, Object... params) {
         return jdbc.sql("""
                 select r.*, u.display_name as prescriber_name,
                   coalesce((select sum(d.quantity) from rx_dispense d where d.prescription_id = r.id), 0) as dispensed
                 from prescription r join app_user u on u.id = r.prescriber_id where %s order by r.created_at desc""".formatted(where))
-            .param(param)
+            .params(params)
             .query((rs, i) -> new Rx(rs.getObject("id", UUID.class), rs.getObject("patient_id", UUID.class),
                 rs.getObject("prescriber_id", UUID.class), rs.getString("prescriber_name"), rs.getString("drug"),
                 rs.getString("active_ingredient"), rs.getString("dose"), rs.getString("regimen"), rs.getInt("duration_days"),
