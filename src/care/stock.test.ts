@@ -20,6 +20,8 @@ describe('pharmacy stock', () => {
   })
   it('a different strength or a word inside another name is not a match', () => {
     expect(matches('Panadol 500 mg', 'panadol 500MQ')).toBe(true)
+    expect(matches('Panadol 500 mg', 'Panadol 500')).toBe(true)
+    expect(matches('Panadol 500 mg', 'Panadol 50')).toBe(false)
     expect(matches('Panadol 500 mg', 'Panadol 50 mg')).toBe(false)
     expect(matches('Panadol 500 mg', 'Panadol 250 mg')).toBe(false)
     expect(matches('Panadol 500 mg', 'nadol')).toBe(false)

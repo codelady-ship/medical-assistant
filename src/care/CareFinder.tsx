@@ -102,7 +102,7 @@ export function CareFinder({ pros, stock, onBack }: { pros: Pro[]; stock: StockL
               {h.stock && <div className="care-stock">
                 <span className={'badge ' + (h.stock.status === 'in' ? 'ok' : h.stock.status === 'out' ? 'danger' : 'warn')}>{s[h.stock.status]}</span>
                 {h.stock.status !== 'unknown' && <ul>{h.stock.items.map((i) => <li key={i.name}>{i.name}: {i.qty === 0 ? s.out : <><b>{i.price === null ? s.noPrice : money(i.price)}</b>{i.qty !== null && `, ${i.qty} ${s.left}`}</>}</li>)}</ul>}
-                {h.stock.confirmedAt && <p className="msub">{s.noted}: {new Date(h.stock.confirmedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az')}</p>}
+                {h.stock.confirmedAt && h.stock.items.length > 0 && <p className="msub">{s.noted}: {new Date(h.stock.confirmedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az')}</p>}
               </div>}
               {phone && <p className="msub">☎ {phone} (demo)</p>}
             </li>

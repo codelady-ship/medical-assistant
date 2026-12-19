@@ -20,10 +20,10 @@ export const isFresh = (s: Pick<StockList, 'confirmedAt'>, now: Date) => {
 /** "Panadol 500 mg" and "panadol  500MG" are the same; "Panadol 500 mg" and "Panadol 250 mg" are not. */
 export const drugKey = (s: string) => fold(s).replace(/(\d)[\s]*(mq|mg|ml|mkg|mcg|q|g)(?![a-z])/g, (_, n, u) => n + ({ mq: 'mg', mkg: 'mcg', q: 'g' }[u as string] ?? u)).replace(/[^\p{L}\p{N}.,%]+/gu, ' ').trim()
 
-/** Every word of the search must be a word of the name (the last one may be unfinished). */
+/** Every word of the search must be a word of the name (the last one may be unfinished); "500" also finds "500 mg". */
 export function matches(name: string, query: string): boolean {
   const q = drugKey(query).split(' ').filter(Boolean), words = drugKey(name).split(' ')
-  return q.length > 0 && q.join('').length >= 2 && q.every((w, i) => words.some((x) => x === w || (i === q.length - 1 && !/\d/.test(w) && x.startsWith(w))))
+  return q.length > 0 && q.join('').length >= 2 && q.every((w, i) => words.some((x) => x === w || (/^\d+([.,]\d+)?$/.test(w) && /^(mg|mcg|ml|g)$/.test(x.startsWith(w) ? x.slice(w.length) : '')) || (i === q.length - 1 && !/\d/.test(w) && x.startsWith(w))))
 }
 
 /** An old list or a drug missing from the list is "unknown", never "out": a list may be incomplete. */
