@@ -139,12 +139,13 @@ describe('evidence analyze', () => {
         'weight gain doubles mortality in everyone',
       ] }] })
       .mockResolvedValueOnce({ summary: [{ text: 'cited', refs: [1] }, { text: 'uncited', refs: [] }, { text: 'bad ref', refs: [99] }],
-        causes: [], considerations: [], redFlags: [], gaps: [] })
+        causes: [], considerations: [], redFlags: [], gaps: ['plain', { text: 'as object', refs: [1] }, { question: 'other key' }, {}, null, 7, ' '] })
     const out = await analyze({ problem: 'synthetic question' })
     expect(out.counts).toMatchObject({ analyzed: 1, withEvidence: 1, rejectedQuotes: 1 })
     expect(out.articles[0].quotes).toHaveLength(1)
     expect(out.articles[0]).not.toHaveProperty('pubTypes')
     expect(out.synthesis.summary.map((s) => s.text)).toEqual(['cited'])
+    expect(out.synthesis.gaps).toEqual(['plain', 'as object', 'other key']) // never "[object Object]"
   })
 
   it('with no verifiable evidence it says so instead of synthesising', async () => {
