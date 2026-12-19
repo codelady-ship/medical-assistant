@@ -1,7 +1,7 @@
 // Təcili sözlər — AI-dan ƏVVƏL dərhal 103 xəbərdarlığı göstərilir. Siyahı server/index.mjs ADVISOR 3-cü qaydasını əhatə edir.
 // Klinik təsdiq gözləyir (#40): şübhə olanda xəbərdarlıq göstərilir.
 // Nümunələr yalnız "i" ilə yazılır: I, İ, ı, i hamısı "i"-yə çevrilir (telefon "Intihar" yazır, klaviaturada ı olmaya bilər).
-const fold = (s: string) => s.toLowerCase().replaceAll('\u0307', '').replaceAll('ı', 'i')
+export const fold = (s: string) => s.toLowerCase().replaceAll('\u0307', '').replaceAll('ı', 'i')
 
 const WORDS = /qanaxma|qan gəl|huşsuz|huşunu|nəfəs ala bilmir|nəfəs darliği|nəfəsi?m? (çatmir|kəsilir)|qicolma|sinə ağri|ürək ağri|boğulur|intihar|özümü öldür|ölmək istəyir|yaşamaq istəmir|zərər ver/
 const SEVERE_PAIN = /(şiddətli|dözülməz|çox güclü|dəhşətli)[^.!?]{0,30}ağri|ağri[^.!?]{0,30}(şiddətli|dözülməz|çox güclü|dəhşətli)/

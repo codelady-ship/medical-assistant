@@ -67,7 +67,7 @@ interface RxResult { drug: string; ingredients: string[]; cls: string; verified:
 export function RxStatus({ r }: { r: Pick<RxResult, 'verified' | 'incomplete' | 'reminders'> }) {
   if (!r.verified) return <p className="error" role="alert">Rəsmi təlimat tapılmadı — maddəni əl ilə yoxlayın. Bu dərman üçün xatırlatma yoxdur.</p>
   if (r.incomplete) return <p className="error" role="alert">⚠ Yoxlama tam deyil — əl ilə yoxlayın və ya yenidən cəhd edin. {r.incomplete}</p>
-  return r.reminders.length === 0 ? <p>✓ Pasiyentin tarixçəsi ilə təlimatda uyğunsuzluq tapılmadı.</p> : null
+  return r.reminders.length === 0 ? <p>✓ Yoxlanılan məlumatlarda uyğunsuzluq tapılmadı. Bu, dərmanın təhlükəsiz olması demək deyil — qərar həkimindir.</p> : null
 }
 
 export function RxCheck({ member, events, readings }: { member: Member; events: MedEvent[]; readings: DialysisReading[] }) {
@@ -133,6 +133,7 @@ export function RxCheck({ member, events, readings }: { member: Member; events: 
           })}
         </div>
       ))}
+      {res && <p className="error">Hamiləlik və əmizdirmə bu yoxlamaya daxil deyil — ayrıca soruşun.</p>}
       {res && <p className="hint">Xatırlatmalar rəsmi təlimata əsaslanır; dozaj forması (tablet, gel və s.) fərqli ola bilər — linkdən yoxlayın. Qərar həkimindir.</p>}
     </div>
   )
