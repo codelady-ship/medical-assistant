@@ -67,11 +67,33 @@ describe('gemini model chain', () => {
     const p = ask({ json: true }); await vi.advanceTimersByTimeAsync(300)
     expect(await p).toEqual({ ok: 1 })
   })
-  it('a bad request is not retried; when every model fails the last error is reported', async () => {
-    plan[MAIN] = { status: 400 }
-    const bad = expect(ask()).rejects.toThrow('Gemini 400'); await vi.advanceTimersByTimeAsync(100); await bad
-    expect(names()).toEqual([MAIN])
+  it('the lite model never overtakes a strong one that is still working, even after another strong one failed', async () => {
+    plan[MAIN] = { ms: 40_000 }; plan[SECOND] = { ms: 50_000 }; plan[THIRD] = { status: 429 }
+    const p = ask(); await vi.advanceTimersByTimeAsync(40_000)
+    expect(await p).toBe(MAIN)
+    expect(names()).toEqual([MAIN, SECOND, THIRD])
+  })
+  it('a failing backup does not cancel a healthy slower answer', async () => {
+    plan[MAIN] = { ms: 20_000 }; for (const m of [SECOND, THIRD]) plan[m] = { status: 403 }
+    const p = ask(); await vi.advanceTimersByTimeAsync(20_000)
+    expect(await p).toBe(MAIN)
+  })
+  it('an unavailable or empty lite model does not break the chat', async () => {
+    plan[LITE] = { status: 403 }; plan[LITE2] = { text: ' ' }
+    const p = ask({ fast: true }); await vi.advanceTimersByTimeAsync(400)
+    expect(await p).toBe(MAIN)
+  })
+  it('each model is tried once; when all fail the last error is reported', async () => {
     for (const m of [LITE, LITE2, MAIN, SECOND, THIRD]) plan[m] = { status: 429 }
     const all = expect(ask()).rejects.toThrow('Gemini 429'); await vi.advanceTimersByTimeAsync(1_000); await all
+    expect(names()).toEqual([MAIN, SECOND, THIRD, LITE, LITE2])
+  })
+  it('models that never answer are cut off at 60 s each, so the call always ends', async () => {
+    vi.useRealTimers()
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new Error('timeout')))
+    vi.stubGlobal('fetch', (_u, { signal }) => Promise.reject(signal.reason))
+    await expect(ask({ fast: true })).rejects.toThrow('timeout')
+    expect(AbortSignal.timeout).toHaveBeenCalledTimes(5)
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(60_000)
   })
 })

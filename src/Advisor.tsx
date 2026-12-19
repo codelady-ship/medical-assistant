@@ -1,9 +1,7 @@
 import { useState } from 'react'
+import { isUrgent } from './urgent'
 
 interface Msg { role: 'user' | 'ai'; text: string }
-
-// Təcili sözlər — AI-dan ƏVVƏL dərhal 103 xəbərdarlığı göstərilir
-const URGENT = /qanaxma|qan gəl|huşsuz|huşunu|nəfəs ala bilmir|nəfəs darlığı|qıcolma|sinə ağrı|ürək ağrı|boğulur|intihar|özümü öldür|yaşamaq istəmir|zərər ver/i
 
 const SUGGEST = [
   'Hamiləlikdə baş ağrısı nə vaxt təhlükəlidir?',
@@ -17,7 +15,7 @@ export default function Advisor({ hasSub, onPlans, onBack }: { hasSub: boolean; 
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const urgent = msgs.some((m) => m.role === 'user' && URGENT.test(m.text))
+  const urgent = msgs.some((m) => m.role === 'user' && isUrgent(m.text))
 
   if (!hasSub) {
     return (
