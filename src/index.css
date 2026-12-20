@@ -81,7 +81,7 @@ input:not([type=checkbox]) {
   border: 2px solid var(--border); border-radius: var(--radius-control); background: var(--card); color: var(--text);
 }
 label.check { display: flex; align-items: center; gap: .75rem; }
-label.check input { width: 32px; height: 32px; }
+label.check input { width: 32px; height: 32px; flex-shrink: 0; }
 
 .card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow); padding: 1.25rem; margin: 1rem 0; }
 .narrow { max-width: 560px; margin-left: auto; margin-right: auto; }
@@ -661,3 +661,13 @@ table.changes td.changed { font-weight: 700; }
 .doselog .badge { white-space: normal; }
 .signbox { border: 2px solid var(--border); border-radius: var(--radius-control); padding: .75rem; }
 .workstats th, .workstats td { text-align: left; padding: .35rem .75rem .35rem 0; }
+
+/* Pain notes */
+.bodywrap { max-width: 17rem; margin: .5rem auto; }
+.sides { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }
+.body { display: block; width: 100%; touch-action: manipulation; }
+.body rect { fill: var(--blue-soft); stroke: var(--border); stroke-width: 1.5; cursor: pointer; }
+.body rect.on { fill: var(--danger); stroke: var(--navy); stroke-width: 3; }
+.faces { display: flex; flex-wrap: wrap; gap: .5rem; }
+.faces button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-width: 6rem; }
+.paincard fieldset { border: 1px solid var(--hairline); border-radius: var(--radius-control); margin: .75rem 0; }

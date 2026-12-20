@@ -43,9 +43,11 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
-import { mayConsent, type NurseData } from './nurse/nurse'
+import { hasConsent, mayConsent, type NurseData } from './nurse/nurse'
 import { hasGrant } from './psychology/psych'
 import { checkPin } from './pin'
+import { PainCard } from './pain/PainCard'
+import type { PainReport } from './pain/pain'
 import { GivenList, NurseCard, NurseDesk } from './nurse/NurseDesk'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
@@ -120,6 +122,7 @@ export default function App() {
   const update = (next: typeof db) => { setDb(next); save(next) }
   /** Applied to the current state, never to a copy taken before a wait (the signature check takes about a second). */
   const changeNurse = (f: (d: NurseData) => NurseData) => setDb((cur) => { const next = { ...cur, nurse: f(cur.nurse) }; save(next); return next })
+  const changePain = (f: (l: PainReport[]) => PainReport[]) => setDb((cur) => { const next = { ...cur, pain: f(cur.pain) }; save(next); return next })
   const research = (problem: string) => setScreen({ name: 'research', problem })
 
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
@@ -261,7 +264,9 @@ export default function App() {
         )}
         {user?.role === 'nurse' && screen.name === 'home' && (
           <NurseDesk key={user.fin} sign={(pin) => checkPin(user.fin, pin, async (p) => !!keys && (await deriveKeys(user.fin, p)).auth === keys.auth)} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={changeNurse}
-            onAddReading={(r) => addReading(r) !== null} />
+            onAddReading={(r) => addReading(r) !== null}
+            extra={(id) => <PainCard key={id} memberId={id} fin={user.fin} by="nurse" byName={db.nurse.names[user.fin]} list={db.pain}
+              onChange={(f) => setDb((cur) => { if (!hasConsent(cur.nurse, id, user.fin)) return cur; const next = { ...cur, pain: f(cur.pain) }; save(next); return next })} />} />
         )}
         {user?.role === 'researcher' && screen.name === 'home' && (
           <ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} />
@@ -378,6 +383,8 @@ export default function App() {
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
+              {(user.role === 'doctor' || (user.role === 'family' && canSee(m, user.fin))) && (
+                <PainCard memberId={m.id} fin={user.fin} list={db.pain} onChange={changePain} byName={m.contacts?.find((c) => c.fin === user.fin)?.name} by={user.role === 'doctor' ? undefined : m.fin === user.fin ? 'self' : 'relative'} />)}
               {(user.role === 'doctor' || (user.role === 'family' && mayConsent(m, user.fin))) && <NurseCard member={m} fin={user.fin} data={db.nurse} onChange={changeNurse} />}
               <PsychPatientCard onDataNote={() => openNote('dn-link-psych')} member={m} pros={db.pros} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })}
                 viewer={{ fin: user.fin, role: user.role, isPatient: user.role === 'family' && m.fin === user.fin }} />
