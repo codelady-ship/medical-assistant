@@ -55,8 +55,8 @@ export function search({ all, kind, language, drug, from, sort, lists, now }: { 
   return all.filter((p) => p.kind === kind && (!language || p.languages.includes(language))).map((p): Hit => {
     const list = asked ? lists.find((s) => s.pharmacyId === p.id) : undefined
     const stock = asked ? { ...availability(list, drug, now), confirmedAt: list?.confirmedAt ?? null } : undefined
-    // An old list or a sold-out row never competes on price
-    const prices = stock?.status === 'in' ? stock.items.filter((i) => i.qty !== 0 && i.price !== null).map((i) => i.price!) : []
+    // An old list, a sold-out row or a row without a quantity never competes on price
+    const prices = stock?.status === 'in' ? stock.items.filter((i) => i.qty !== null && i.qty > 0 && i.price !== null).map((i) => i.price!) : []
     return { ...p, km: from ? km(from, p.at) : null, stock, price: prices.length ? Math.min(...prices) : null }
   }).sort((a, b) => (a.stock && b.stock ? rank[a.stock.status] - rank[b.stock.status] : 0)
     || (asked && sort === 'price' ? cmp(cost(a), cost(b)) : 0) || cmp(far(a), far(b)) || a.name.localeCompare(b.name))

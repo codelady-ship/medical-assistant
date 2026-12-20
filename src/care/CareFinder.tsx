@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import { DEMO_PHARMACIES } from '../pharmacy/pharmacy'
 import type { Pro } from '../types'
@@ -24,12 +24,14 @@ export function CareFinder({ pros, stock, onBack }: { pros: Pro[]; stock: StockL
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t) }, []) // a list that gets old while the page is open stops being "in stock"
 
+  const ask = useRef(0) // a late GPS answer must not replace a place chosen meanwhile
   const locate = () => {
+    const n = ++ask.current
     setMode('gps'); setGeo('busy')
     if (!navigator.geolocation) return setGeo('denied')
     navigator.geolocation.getCurrentPosition(
-      (p) => { setGeo(''); setFrom({ by: 'gps', at: [p.coords.latitude, p.coords.longitude], accuracy: Math.round(p.coords.accuracy) }) },
-      () => setGeo('denied'), { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 })
+      (p) => { if (n !== ask.current) return; setGeo(''); setFrom({ by: 'gps', at: [p.coords.latitude, p.coords.longitude], accuracy: Math.round(p.coords.accuracy) }) },
+      () => { if (n === ask.current) setGeo('denied') }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 })
   }
   const lists = useMemo(() => [...stock, ...demoStock(now).filter((d) => !stock.some((x) => x.pharmacyId === d.pharmacyId))], [stock, now])
   const all = useMemo(() => places(pros), [pros])
@@ -50,7 +52,7 @@ export function CareFinder({ pros, stock, onBack }: { pros: Pro[]; stock: StockL
         <fieldset className="care-set"><legend>{s.where}</legend>
           <div className="row">
             <button className={mode === 'gps' ? 'primary big' : 'big'} aria-pressed={mode === 'gps'} onClick={locate}>📍 {s.gps}</button>
-            <button className={mode === 'mine' ? 'primary big' : 'big'} aria-pressed={mode === 'mine'} onClick={() => { setMode('mine'); setGeo('') }}>🏠 {s.mine}</button>
+            <button className={mode === 'mine' ? 'primary big' : 'big'} aria-pressed={mode === 'mine'} onClick={() => { ask.current++; setMode('mine'); setGeo('') }}>🏠 {s.mine}</button>
           </div>
           <p className="hint">{s.gps}: {s.gpsHint}. {s.mine}: {s.mineHint}.</p>
         </fieldset>
@@ -83,9 +85,9 @@ export function CareFinder({ pros, stock, onBack }: { pros: Pro[]; stock: StockL
         </>}
       </div>
 
-      {map ? <TileMap center={from?.at ?? AREAS[0].at} me={from?.at ?? null} selected={sel} onSelect={pick} text={s}
+      {map ? <><TileMap center={from?.at ?? AREAS[0].at} me={from?.at ?? null} selected={sel} onSelect={pick} text={s}
         onPick={mode === 'mine' ? (at) => setFrom({ by: 'point', at }) : undefined}
-        markers={hits.map((h, i) => ({ id: h.id, at: h.at, text: h.price !== null ? money(h.price) : String(i + 1), tone: h.stock?.status === 'in' ? 'ok' : h.stock?.status === 'out' ? 'bad' : 'plain', label: `${i + 1}. ${h.name}${h.stock ? ', ' + s[h.stock.status] : ''}${h.price !== null ? ', ' + money(h.price) : ''}` }))} />
+        markers={hits.map((h, i) => ({ id: h.id, at: h.at, text: h.price !== null ? money(h.price) : String(i + 1), tone: h.stock?.status === 'in' ? 'ok' : h.stock?.status === 'out' ? 'bad' : 'plain', label: `${i + 1}. ${h.name}${h.stock ? ', ' + s[h.stock.status] + (h.stock.status === 'in' ? ': ' + h.stock.items.filter((x) => x.qty).map((x) => x.name).join(', ') : '') : ''}${h.price !== null ? ', ' + money(h.price) : ''}` }))} /><p className="hint">{s.mapNote}</p></>
         : <div className="card"><button className="big" onClick={() => setMap(true)}>🗺 {s.showMap}</button><p className="hint">{s.mapNote}</p></div>}
 
       <h3>{s.results} ({hits.length})</h3>
@@ -101,7 +103,7 @@ export function CareFinder({ pros, stock, onBack }: { pros: Pro[]; stock: StockL
               <p className="msub">{s.speaks}: {h.languages.map(named).join(', ')}</p>
               {h.stock && <div className="care-stock">
                 <span className={'badge ' + (h.stock.status === 'in' ? 'ok' : h.stock.status === 'out' ? 'danger' : 'warn')}>{s[h.stock.status]}</span>
-                {h.stock.status !== 'unknown' && <ul>{h.stock.items.map((i) => <li key={i.name}>{i.name}: {i.qty === 0 ? s.out : <><b>{i.price === null ? s.noPrice : money(i.price)}</b>{i.qty !== null && `, ${i.qty} ${s.left}`}</>}</li>)}</ul>}
+                {h.stock.status !== 'unknown' && <ul>{h.stock.items.map((i) => <li key={i.name}>{i.name}: {i.qty === 0 ? s.out : <><b>{i.price === null ? s.noPrice : money(i.price)}</b>{`, ${i.qty === null ? s.noQty : `${i.qty} ${s.left}`}`}</>}</li>)}</ul>}
                 {h.stock.confirmedAt && h.stock.items.length > 0 && <p className="msub">{s.noted}: {new Date(h.stock.confirmedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az')}</p>}
               </div>}
               {phone && <p className="msub">☎ {phone} (demo)</p>}

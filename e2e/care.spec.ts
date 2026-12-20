@@ -37,7 +37,8 @@ test.describe('a visitor with an English phone', () => {
     expect(asked).toEqual([]) // nothing goes to the map service before the visitor asks for the map
     await page.getByLabel('Medicine name').fill('panadol')
     await page.getByRole('button', { name: /Show the map/ }).click()
-    await page.getByRole('button', { name: /Demo Aptek №3.*In stock.*3\.90 AZN/ }).click()
+    await expect(page.getByText('OpenStreetMap, which will see')).toBeVisible() // the notice stays while the map is open
+    await page.getByRole('button', { name: /Demo Aptek №3.*In stock: Panadol 500 mg.*3\.90 AZN/ }).click()
     await expect(page.locator('#care-ph3')).toHaveClass(/on/)
     expect(asked.length).toBeGreaterThan(0)
     expect(errors).toEqual([]) // before axe: it fetches the font style sheet itself, which the policy refuses
@@ -72,7 +73,7 @@ test('pharmacist: PDF rows are checked before they are published, then visitors 
   await expect(page.getByRole('alert')).toContainText('tam ədəd')
   await page.getByLabel('Miqdar 1').fill('6')
   await page.getByRole('button', { name: 'Yoxladım, dərc et' }).click()
-  await expect(page.getByText('Stok dərc olundu')).toBeVisible()
+  await expect(page.getByText('Stok yalnız bu brauzerdə dərc olundu')).toBeVisible()
   await page.getByRole('button', { name: 'Yaxınlıqda kömək' }).click()
   await page.getByRole('button', { name: 'Aptek və ya dərman' }).click()
   await page.getByLabel('Dərmanın adı').fill('Panadol 500')

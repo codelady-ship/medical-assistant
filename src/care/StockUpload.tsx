@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { confirmStock, isFresh, MAX_STOCK_ITEMS, type StockList } from './stock'
+import { confirmStock, isFresh, type StockList } from './stock'
 
 type Row = { name: string; qty: string; price: string }
 
@@ -25,11 +25,11 @@ export function StockUpload({ pharmacyId, current, verified, onConfirm }: { phar
       if (!r.ok || !d.items) throw new Error(d.error || 'PDF oxunmadı')
       if (!d.items.length) throw new Error('PDF-də dərman siyahısı tapılmadı')
       setRows(d.items.map((x) => ({ name: x.name, qty: str(x.qty), price: str(x.price) })))
-      setMsg(d.cut ? { bad: true, text: `Siyahı uzundur: yalnız ilk ${MAX_STOCK_ITEMS} dərman oxundu` } : null)
+      setMsg(d.cut ? { bad: true, text: `Siyahı uzundur: yalnız ilk ${d.items.length} dərman oxundu, qalanını ayrıca PDF kimi yükləyin və ya əl ilə yazın` } : null)
     } catch (e) { setMsg({ bad: true, text: (e as Error).message }) } finally { setBusy(false) }
   }
   const publish = () => {
-    try { onConfirm(confirmStock(pharmacyId, rows!, new Date())); setRows(null); setMsg({ bad: false, text: 'Stok dərc olundu. 24 saatdan sonra yenidən təsdiqləyin.' }) }
+    try { onConfirm(confirmStock(pharmacyId, rows!, new Date())); setRows(null); setMsg({ bad: false, text: 'Stok yalnız bu brauzerdə dərc olundu (demo). 24 saatdan sonra yenidən təsdiqləyin.' }) }
     catch (e) { setMsg({ bad: true, text: (e as Error).message }) }
   }
 
@@ -37,13 +37,13 @@ export function StockUpload({ pharmacyId, current, verified, onConfirm }: { phar
     <div role="group" aria-labelledby="su-h">
       <h3 id="su-h">Stok siyahısı</h3>
       {!verified ? <p role="status">Aptek yoxlanmayıb, stok dərc oluna bilməz.</p> : <>
-        <p className="msub">{current ? `Son təsdiq: ${new Date(current.confirmedAt).toLocaleString('az')}, ${current.items.length} dərman${isFresh(current, new Date()) ? '' : '. Köhnəlib, xəritədə "məlum deyil" görünür'}.` : 'Hələ siyahı yüklənməyib.'} Siyahıda pasiyent məlumatı olmamalıdır.</p>
+        <p className="msub">{current ? `Son təsdiq: ${new Date(current.confirmedAt).toLocaleString('az')}, ${current.items.length} dərman${isFresh(current, new Date()) ? '' : '. Köhnəlib, xəritədə "məlum deyil" görünür'}.` : 'Hələ siyahı yüklənməyib.'} PDF oxunmaq üçün Google Gemini-yə göndərilir: siyahıda pasiyent məlumatı olmamalıdır.</p>
         <label htmlFor="su-f">Stok PDF-i (ad, miqdar, qiymət)</label>
         <input id="su-f" type="file" accept="application/pdf" disabled={busy} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = '' }} />
         {current && !rows && <button onClick={() => { setMsg(null); setRows(current.items.map((x) => ({ name: x.name, qty: str(x.qty), price: str(x.price) }))) }}>Son siyahını yenilə</button>}
         {busy && <p role="status">PDF oxunur… (≈1 dəq)</p>}
         {rows && <>
-          <p className="hint"><b>Hər sətri PDF ilə tutuşdurun, AI səhv oxuya bilər.</b> Miqdar 0 "bitib" deməkdir, boş qoysanız "miqdar yazılmayıb".</p>
+          <p className="hint"><b>Hər sətri PDF ilə tutuşdurun, AI səhv oxuya bilər.</b> Miqdar 0 "bitib" deməkdir, boş qoysanız axtarışda "məlum deyil" görünəcək.</p>
           <div className="care-rows">
             <table><thead><tr><th scope="col">Dərman</th><th scope="col">Miqdar</th><th scope="col">Qiymət (AZN)</th><th scope="col">Sil</th></tr></thead>
               <tbody>{rows.map((r, i) => <tr key={i}>

@@ -13,7 +13,14 @@ it('copies rows; an unclear quantity is unknown, never zero', async () => {
 it('says when a long list was cut and survives an odd reply', async () => {
   geminiMock.mockResolvedValue({ items: Array.from({ length: 501 }, (_, i) => ({ name: 'Drug ' + i, qty: 1 })) })
   const r = await readStock({ data: 'x' })
-  expect(r.cut).toBe(true); expect(r.items).toHaveLength(500)
+  expect(r.cut).toBe(true); expect(r.items).toHaveLength(200)
+  geminiMock.mockResolvedValue({ items: [{ name: 'Drug', qty: 1 }], more: true })
+  expect((await readStock({ data: 'x' })).cut).toBe(true)
   geminiMock.mockResolvedValue(null)
   expect(await readStock({ data: 'x' })).toEqual({ items: [], cut: false })
+})
+
+it('a PDF over 3 MB is refused before the AI is asked', async () => {
+  await expect(readStock({ data: 'x'.repeat(4_000_001) })).rejects.toMatchObject({ code: 413 })
+  expect(geminiMock).not.toHaveBeenCalled()
 })
