@@ -38,7 +38,7 @@ function Log({ items, data, me, sign, nameOf, onChange }: { sign?: Sign; items: 
     const r = await sign(pin).catch((): PinResult => ({ ok: false, left: 0, lockedMs: 0 }))
     if (!alive.current) return // left the page or logged out while the PIN was checked
     setPin('')
-    if (!r.ok) return setState(r.lockedMs ? 'locked' : 'wrong')
+    if (!r.ok) { setState(r.lockedMs ? 'locked' : 'wrong'); setTimeout(() => document.getElementById('sign-pin')?.focus()); return }
     onChange?.((cur) => cancelDose(cur, me, id, reason, localNow(), 'DEMO-PIN') ?? cur)
     show(''); setMsg(s.deleted)
     // the signature box is gone; take the focus only if the nurse has not moved on to another field
@@ -57,7 +57,7 @@ function Log({ items, data, me, sign, nameOf, onChange }: { sign?: Sign; items: 
             <div role="group" aria-label={s.signTitle} className="signbox">
               <p className="hint">{s.signHint}</p>
               <label>{s.reason} <input autoFocus disabled={busy} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
-              <label>{s.pin} <input disabled={busy} type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setState('') }} /></label>
+              <label>{s.pin} <input id="sign-pin" disabled={busy} type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setState('') }} /></label>
               {(state === 'wrong' || state === 'locked') && <p className="error" role="alert">{state === 'locked' ? s.locked : s.wrongPin}</p>}
               <div className="row">
                 <button onClick={() => cancel(g.id)} disabled={reason.trim().length < 3 || pin.length !== 4 || busy}>{busy ? s.signing : s.confirmCancel}</button>

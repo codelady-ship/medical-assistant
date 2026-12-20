@@ -73,6 +73,7 @@ describe('medicine log', () => {
     const d = ok(giveDose(base(), 'NRS0001', dose(), '1', NOW))
     expect(dayLog(d, 'NRS0001', '2026-12-20')).toHaveLength(1)
     expect(dayLog(d, 'NRS0001', '2026-12-19')).toEqual([])
+    expect(dayLog(d, 'NRS0001', '')).toEqual([])
     expect(dayLog(d, 'NRS0002', '2026-12-20')).toEqual([])
     const w = withdraw(d, A, 'OWN0001', 'NRS0001')
     expect(dayLog(w, 'NRS0001', '2026-12-20')).toEqual([])

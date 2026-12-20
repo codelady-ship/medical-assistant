@@ -40,6 +40,7 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await page.getByLabel('PIN kodunuz').fill('1111')
   await sign.click()
   await expect(page.getByRole('alert')).toHaveText('PIN səhvdir')
+  await expect(page.getByLabel('PIN kodunuz')).toBeFocused()
   await axe(page); await fits(page)
   await page.getByLabel('PIN kodunuz').fill('2580')
   await page.evaluate(() => { const c = crypto.subtle; const d = c.digest.bind(c); c.digest = async (...a) => { await new Promise((ok) => setTimeout(ok, 3000)); return d(...a) } })
