@@ -1,0 +1,58 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { collectErrors, login, switchUser } from './helpers'
+
+test.setTimeout(60_000)
+const ok = async (page: Page) => {
+  expect((await new AxeBuilder({ page }).include('.paincard').withTags(['wcag2a', 'wcag2aa']).analyze()).violations.map((v) => v.id)).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+}
+
+test('a relative shows where it hurts for a patient who cannot speak; the doctor and the nurse see it', async ({ page }) => {
+  const errors = collectErrors(page)
+  await login(page, '3QZD456', 'Ailə / pasiyent')
+  await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
+  const card = page.locator('.paincard')
+  await card.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(card.getByRole('alert')).toContainText('Ağrıyan yerə toxunun')
+
+  await card.locator('[data-place="front:lower"]').click()
+  // seen from the front, the patient's right shoulder is on the left of the picture; from behind it is on the right
+  const x = async (k: string) => (await card.locator(`[data-place="${k}"]`).boundingBox())!.x
+  expect(await x('front:shoulder:R')).toBeLessThan(await x('front:shoulder:L'))
+  await card.getByRole('button', { name: 'Arxa', exact: true }).click()
+  expect(await x('back:shoulder:R')).toBeGreaterThan(await x('back:shoulder:L'))
+  await card.getByText('Yerlər siyahı ilə').click()
+  await card.getByRole('button', { name: 'sol diz (arxa)' }).press('Enter') // the same without the picture
+  await expect(card.getByText('Seçilib:')).toContainText('qarnın aşağısı, sol diz (arxa)')
+  await card.getByRole('button', { name: 'Deyə bilmir' }).click()
+  await card.getByLabel('inildəyir').check()
+  await expect(card.getByRole('link', { name: /103/ })).toHaveCount(0)
+  await ok(page)
+  await card.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(card.locator('.painlog li')).toContainText(['qarnın aşağısı, sol diz (arxa) · Deyə bilmir'])
+  await expect(card.locator('.painlog')).toContainText('yaxını')
+
+  await card.getByRole('button', { name: 'Dözülməz' }).click()
+  await expect(card.getByRole('link', { name: /103/ })).toBeVisible()
+  await card.getByRole('button', { name: 'Ön', exact: true }).click()
+  await card.locator('[data-place="front:head"]').click()
+  await card.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(card.getByRole('link', { name: /103/ })).toBeVisible() // stays after saving
+  await card.locator('.painlog li').first().getByRole('button', { name: 'Səhv yazılıb' }).click()
+  await expect(card.locator('.painlog .off')).toContainText('səhv kimi işarələnib')
+  await ok(page)
+
+  await switchUser(page, 'SYNDOC1', 'Həkim')
+  await page.locator('#pf').fill('5ABC123'); await page.locator('#pf').press('Enter')
+  await expect(card.locator('.painlog')).toContainText('inildəyir')
+  await expect(card.getByRole('button')).toHaveCount(0) // read only
+  await switchUser(page, '4NRS004', 'Tibb bacısı (demo)')
+  await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
+  await expect(card.locator('.painlog')).toContainText('qarnın aşağısı')
+  await page.locator('.navright button', { hasText: /^EN$/ }).click()
+  await expect(card.getByRole('heading', { name: 'Where does it hurt?' })).toBeVisible()
+  await expect(card.locator('.painlog')).toContainText('left knee (back)')
+  await ok(page)
+  expect(errors).toEqual([])
+})

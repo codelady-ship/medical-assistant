@@ -5,6 +5,7 @@ import type { Appointment, CalEvent, LimitSet, CarePlan, DialysisReading, Family
 import type { EvidenceDecision } from './EvidenceReview'
 import { defaultPlans, OWNER_PRICES } from './family/family'
 import { demoNurse, type NurseData } from './nurse/nurse'
+import type { PainReport } from './pain/pain'
 import type { ClinicalNote } from './doctor/doctor'
 
 /**
@@ -38,6 +39,7 @@ export interface DB {
   myPatients: Record<string, string[]> // #9 həkim FİN → üzv id-ləri
   psychology: PsychData // #12 icazələr, səviyyəli qeydlər, ev tapşırığı, xroniki şablonlar
   prescriptions: Prescription[] // #13 e-resept qaralaması/təsdiqi (mock imza)
+  pain: PainReport[] // xəstənin ağrı qeydləri
   nurse: NurseData // tibb bacısına icazələr və verilən dərmanların jurnalı
   pharmacy: PharmacyData // #18 QR tokenləri, buraxılışlar, dərman sorğuları
 }
@@ -117,7 +119,7 @@ function seed(): DB {
       { id: 'c2', memberId: m.id, date: '2026-12-19', time: '14:30', title: 'Nefroloq görüşü (demo)', kind: 'görüş', by: '3QZD456' },
     ],
     docs: [{ id: 'd1', memberId: m.id, title: 'Aylıq analiz nəticəsi (demo)', kind: 'analiz', date: '2026-11-20', note: 'Sintetik nümunə sənəd', by: '7XYZ789' }],
-    planConfig: defaultPlans(), limitSets: [], clinicalNotes: [], myPatients: {}, psychology: emptyPsych(), prescriptions: [], pharmacy: emptyPharmacy(), nurse: demoNurse([m]) }
+    planConfig: defaultPlans(), limitSets: [], clinicalNotes: [], myPatients: {}, psychology: emptyPsych(), prescriptions: [], pharmacy: emptyPharmacy(), nurse: demoNurse([m]), pain: [] }
 }
 
 export function load(rawOverride?: string): DB {
@@ -125,7 +127,7 @@ export function load(rawOverride?: string): DB {
     const raw = rawOverride ?? localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []) }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

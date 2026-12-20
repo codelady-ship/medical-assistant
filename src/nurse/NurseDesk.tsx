@@ -145,8 +145,8 @@ function SessionForm({ me, member, onAdd }: { me: string; member: Member; onAdd:
 }
 
 /** Nurse's home: find by FIN, patients who allowed access, today's medicines, and one patient's record. */
-export function NurseDesk({ sign, fin, members, readings, data, onChange, onAddReading }: {
-  sign: Sign; fin: string; members: Member[]; readings: DialysisReading[]; data: NurseData; onChange: Change; onAddReading: (r: DialysisReading) => boolean
+export function NurseDesk({ extra, sign, fin, members, readings, data, onChange, onAddReading }: {
+  extra?: (memberId: string) => React.ReactNode; sign: Sign; fin: string; members: Member[]; readings: DialysisReading[]; data: NurseData; onChange: Change; onAddReading: (r: DialysisReading) => boolean
 }) {
   const s = useText()
   const [query, setQuery] = useState(''); const [miss, setMiss] = useState(false); const [id, setId] = useState('')
@@ -179,6 +179,7 @@ export function NurseDesk({ sign, fin, members, readings, data, onChange, onAddR
       <section className="card"><h3>{s.log}</h3>
         {patientLog(data, patient.id).length ? <Log items={patientLog(data, patient.id)} data={data} me={fin} sign={sign} onChange={onChange} /> : <p>{s.logEmpty}</p>}
       </section>
+      {extra?.(patient.id)}
       <SessionForm me={fin} member={patient} onAdd={onAddReading} />
       <h3>{s.dialysis}</h3>
       <div className="tablewrap" tabIndex={0} role="region" aria-label={s.dialysis}>
