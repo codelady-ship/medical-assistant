@@ -418,6 +418,7 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
 .aapop .wide { width: 100%; margin-top: 10px; }
 /* Mobile: the menu becomes a fixed bottom bar (was display:none — screens were unreachable on phones). */
 @media (max-width: 860px) {
+  :root { --bottomnav-h: 52px; } /* kept clear by the hero */
   .navlinks { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; justify-content: flex-start; gap: 2px;
     background: #0b3558; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(11, 53, 88, .25); }
   .app { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
@@ -443,6 +444,7 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
 .pill { border-radius: var(--radius-control); padding: 14px 28px; font-weight: 600; font-size: 16px; border: 0; min-height: 52px; cursor: pointer; }
 .pill.light { background: #fff; color: var(--navy); }
 .pill.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }
+.hero-final .pill { margin-top: 28px; }
 .hero-urgent { margin-top: 28px; font-size: 14px; color: rgba(255,255,255,.7); }
 .hero-urgent a { color: #fff; font-weight: 700; }
 /* Wider than the video (≈2:1): show the whole frame, so the figure's head is never cropped; the frame edges are navy. */
@@ -452,15 +454,32 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
             mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); }
 }
 @media (orientation: portrait) {
-  .hero-video { object-fit: contain; object-position: center 64%; }
-  .hero-copy, .hero-final { padding-inline: 16px; }
+  /* Phones and upright tablets: a full-width 2:1 strip is tiny and a full-height crop hides the hands. Show the middle 60%
+     of the frame, larger, and fade its top and bottom into the navy background. */
+  .hero-video { inset: auto 0; top: 70%; width: 100%; height: auto; aspect-ratio: 11 / 9; object-fit: cover; transform: translateY(-50%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+            mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent); }
+  /* The words stand above the hands, not on them */
+  .hero-copy, .hero-final { padding: clamp(16px, 7svh, 88px) 16px 0; justify-content: flex-start; }
 }
 @media (max-height: 520px) {
-  .hero .display { font-size: clamp(32px, 7vw, 60px); }
-  .hero .eyebrow { margin-bottom: 12px; }
-  .hero .lead { margin: 12px 0 16px; }
-  .hero-urgent { margin-top: 12px; }
+  /* A phone on its side: everything fits between the top bar and the fixed bottom menu */
+  .hero-sticky { min-height: 0; }
+  .hero-copy, .hero-final { padding-bottom: var(--bottomnav-h, 0px); }
+  .hero .display { font-size: clamp(26px, 5vw, 60px); }
+  .hero .eyebrow { margin-bottom: 8px; font-size: 12px; }
+  .hero .lead { margin: 8px 0 10px; font-size: 15px; }
+  .hero-ctas .pill, .hero-final .pill { min-height: 44px; padding: 8px 22px; }
+  .hero-urgent { margin-top: 8px; }
 }
+/* Small upright phones: the emergency numbers come first, so no text size or language can push them under the bottom menu */
+@media (orientation: portrait) and (max-height: 700px) {
+  .hero-copy, .hero-final { padding-top: 12px; }
+  .hero-urgent { order: -1; margin: 0 0 12px; }
+  .hero .eyebrow { margin-bottom: 10px; font-size: 12px; }
+  .hero .lead { margin: 12px 0 16px; }
+}
+@media (orientation: landscape) and (max-height: 340px) { .hero .eyebrow { display: none; } }
 .figure, .spark, .hint-scroll, .hero-stage { display: none !important; }
 
 /* ===== Bölmələr ===== */
