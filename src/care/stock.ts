@@ -32,7 +32,7 @@ export const drugKey = (s: string) => plain(s).replace(/(\d)\s*(mq|mg|ml|mkg|mcg
 const UNIT = 'mq|mg|mkg|mcg|µg|ml|q|g|%|bv|iu'
 const SHARED = new RegExp(`((?:\\d+(?:\\.\\d+)?\\s*/\\s*)+)(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?!\\p{L})`, 'gu') // 875/125 mg
 const PACK = new RegExp(`(?:№|(?<![\\p{L}\\p{N}])(?:n|no|x|×))\\s*(\\d+)(?![\\d.]|\\s*(?:${UNIT})(?!\\p{L}))`, 'gu') // №20, N20, x20
-const COUNT = /(?<![\d.])(\d+)(?=\s*(?:ədəd|həb|tab|kaps|caps|ampul|pcs))/gu // 20 tablet
+const COUNT = /(?<![\d.])(\d+)(?=\s*(?:ədəd|həb|şam|tab|kaps|caps|ampul|pcs))/gu // 20 tablet
 const STRENGTH = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?!\\p{L})`, 'gu')
 const BARE = /(?<![\p{L}\p{N}.])\d+(?:\.\d+)?(?![\p{L}\p{N}])/gu
 const UNIT_END = new RegExp(`\\d\\s*(?:${UNIT})$`, 'u')

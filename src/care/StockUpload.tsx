@@ -21,7 +21,7 @@ export function StockUpload({ pharmacyId, current, verified, onConfirm }: { phar
     if (f.size > 3_000_000) return setMsg({ bad: true, text: 'PDF 3 MB-dan böyük olmamalıdır' })
     setBusy(true)
     try {
-      const r = await fetch('/api/pharmacy/read-stock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: await read(f), mime: f.type }) })
+      const r = await fetch('/api/pharmacy/read-stock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: await read(f), mime: f.type }), signal: AbortSignal.timeout(180_000) }).catch(() => { throw new Error('PDF oxunmadı. Yenidən cəhd edin.') })
       const d = await r.json().catch(() => ({})) as { error?: string; cut?: boolean; items?: { name: string; qty: number | null; price: number | null }[] }
       if (!r.ok || !d.items) throw new Error(d.error || 'PDF oxunmadı')
       if (!d.items.length) throw new Error('PDF-də dərman siyahısı tapılmadı')
