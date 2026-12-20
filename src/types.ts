@@ -69,6 +69,7 @@ export interface DialysisReading {
   /** ÖLÇÜLMÜŞ maye çəkilməsi (aparat/heyət), litr. Bilinmirsə boşdur — çəki fərqindən hesablanmır (B136). */
   ufLiters?: number
   /** Kim daxil edib: pasiyent/ailə, klinika, cihaz (mock), tərəfdaş dializ mərkəzi (#68). Yoxdursa pasiyent sayılır. */
+  by?: string // mərkəz qeydini yazan tibb bacısının FİN-i
   source?: 'PATIENT' | 'CLINIC' | 'DEVICE' | 'CENTRE'
   verification?: 'UNVERIFIED' | 'CLINICIAN_CONFIRMED' | 'SOURCE_VERIFIED'
   feelsBad: boolean
@@ -161,6 +162,7 @@ export interface Pro {
   avatar?: string // peşəkarın öz yüklədiyi şəkil (kiçildilmiş)
   languages: string[]
   demo?: boolean
+  since?: number // işə başladığı il, özü bildirir
 }
 
 export interface Appointment {
