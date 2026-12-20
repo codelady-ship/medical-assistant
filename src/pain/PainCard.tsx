@@ -37,22 +37,23 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
   const [view, setView] = useState<Place['view']>('front'); const [places, setPlaces] = useState<string[]>([])
   const [level, setLevel] = useState<Strength>(null)
   // a relative often holds the patient's own phone: ask, so that their words are not shown as the patient's
-  const [helper, setHelper] = useState(false); const by: Author | undefined = login === 'self' && helper ? 'relative' : login
+  const [helper, setHelper] = useState<boolean | null>(null); const by: Author | undefined = login === 'self' && helper ? 'relative' : login
   const [sure, setSure] = useState(''); const help = useRef<HTMLDivElement>(null)
   const [feels, setFeels] = useState<Feel[]>([]); const [signs, setSigns] = useState<Sign[]>([]); const [note, setNote] = useState('')
-  const [err, setErr] = useState(false); const [saved, setSaved] = useState(false); const [alarm, setAlarm] = useState(false)
+  const [err, setErr] = useState(''); const [saved, setSaved] = useState(false); const [alarm, setAlarm] = useState(false)
   const x = { memberId, byFin: fin, by: by ?? 'relative', byName: login === 'self' ? undefined : byName, places, level, feels, signs: by === 'self' ? [] : signs, note }
-  const touched = () => { setErr(false); setSaved(false) }
+  const touched = () => { setErr(''); setSaved(false) }
   const urgent = alarm || needsHelpNow(x)
   const pick = (k: string) => { setPlaces((l) => toggle(l, k)); touched() }
   // the 103 button must be on the screen, not only in the page
   const showHelp = (block: ScrollLogicalPosition) => setTimeout(() => help.current?.scrollIntoView({ block }))
   const save = () => {
     const at = localNow(); const id = uid()
-    if (!addPain([], x, id, at)) { setSaved(false); return setErr(true) }
+    const problem = login === 'self' && helper === null ? s.fillerFirst : addPain([], x, id, at) ? '' : s.empty
+    if (problem) { setSaved(false); return setErr(problem) }
     onChange?.((l) => addPain(l, x, id, at) ?? l)
     setAlarm((a) => a || needsHelpNow(x)) // once shown, 103 stays until the page is left
-    setPlaces([]); setLevel(null); setFeels([]); setSigns([]); setNote(''); setErr(false); setSaved(true)
+    setPlaces([]); setLevel(null); setFeels([]); setSigns([]); setNote(''); setErr(''); setHelper(null); setSaved(true)
     if (urgent) showHelp('center')
   }
   const items = painOf(list, memberId)
@@ -88,7 +89,7 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
         <fieldset><legend>{s.feel}</legend>{(Object.keys(FEELS[lang]) as Feel[]).map((f) => <label key={f} className="check"><input type="checkbox" checked={feels.includes(f)} onChange={() => { setFeels(toggle(feels, f)); touched() }} /> {FEELS[lang][f]}</label>)}</fieldset>
         {by !== 'self' && <fieldset><legend>{s.signs}</legend>{(Object.keys(SIGNS[lang]) as Sign[]).map((f) => <label key={f} className="check"><input type="checkbox" checked={signs.includes(f)} onChange={() => { setSigns(toggle(signs, f)); touched() }} /> {SIGNS[lang][f]}</label>)}</fieldset>}
         <label>{s.note} <textarea rows={2} maxLength={300} value={note} onChange={(e) => { setNote(e.target.value); touched(); if (!urgent && needsHelpNow({ ...x, note: e.target.value })) showHelp('nearest') }} /></label>
-        {err && <p className="error" role="alert">{s.empty}</p>}
+        {err && <p className="error" role="alert">{err}</p>}
         <p role="status">{saved ? s.saved : ''}</p>
         {/* the same warning beside Save: on a phone the first one is already off the screen here */}
         {urgent && <div className="alertbox danger" ref={help}><p>{s.urgent}</p><a className="callbtn" href="tel:103">📞 103</a></div>}
@@ -103,8 +104,9 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
           {r.note && <p>“{r.note}”</p>}
           {r.wrong ? <p className="badge warn">{s.marked}</p> : by && r.byFin === fin && (sure === r.id ? (
             <div className="row">
-              <button autoFocus onClick={() => { onChange?.((l) => markWrong(l, r.id, fin, localNow())); setSure(''); setTimeout(() => document.getElementById('pain-history')?.focus()) }}>{s.sureWrong}</button>
-              <button onClick={() => { setSure(''); setTimeout(() => document.getElementById('wrong-' + r.id)?.focus()) }}>{s.keep}</button>
+              {/* keep comes first and has the focus: a double tap must not strike out a true note */}
+              <button autoFocus onClick={() => { setSure(''); setTimeout(() => document.getElementById('wrong-' + r.id)?.focus()) }}>{s.keep}</button>
+              <button onClick={() => { onChange?.((l) => markWrong(l, r.id, fin, localNow())); setSure(''); setTimeout(() => document.getElementById('pain-history')?.focus()) }}>{s.sureWrong}</button>
             </div>
           ) : <button id={'wrong-' + r.id} aria-label={`${s.wrong}: ${r.places.map(name).join(', ') || s.notSaid}, ${r.at.replace('T', ' ')}`} onClick={() => setSure(r.id)}>{s.wrong}</button>)}
         </li>

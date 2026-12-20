@@ -49,6 +49,7 @@ test('a relative shows where it hurts for a patient who cannot speak; the doctor
   await expect(card.locator('.painlog li').first()).toContainText('sol əl · gücü qeyd edilməyib') // not the same as "cannot say"
   await expect(card.getByRole('link', { name: /103/ }).last()).toBeInViewport() // an ordinary note does not remove it
   await card.locator('.painlog li').first().getByRole('button', { name: 'Səhv yazılıb: sol əl' }).click()
+  await expect(card.getByRole('button', { name: 'Xeyr, saxla' })).toBeFocused() // a double tap keeps the note
   await card.getByRole('button', { name: 'Xeyr, saxla' }).click()
   await expect(card.locator('.painlog .off')).toHaveCount(0)
   await card.locator('.painlog li').first().getByRole('button', { name: 'Səhv yazılıb: sol əl' }).click()
@@ -63,6 +64,9 @@ test('a relative shows where it hurts for a patient who cannot speak; the doctor
   await switchUser(page, '5ABC123', 'Ailə / pasiyent') // a relative on the patient's own phone
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   await expect(card.getByLabel('inildəyir')).toHaveCount(0)
+  await card.locator('[data-place="front:neck"]').click()
+  await card.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(card.getByRole('alert')).toContainText('Bunu kimin doldurduğunu seçin')
   await card.getByRole('button', { name: 'Yaxını', exact: true }).click()
   await card.getByLabel('inildəyir').check()
   await card.getByRole('button', { name: 'Yadda saxla' }).click()
