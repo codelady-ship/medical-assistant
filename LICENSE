@@ -28,7 +28,10 @@ Copyright (c) 2026 Antiqa Jalilova
 
 6. Third-party materials. Libraries and other third-party materials remain under
    their own licenses. This license does not limit rights you have under those
-   licenses or under mandatory law.
+   licenses or under mandatory law. While the repository is public on GitHub, it
+   also does not limit the rights that GitHub's Terms of Service give to GitHub
+   users (viewing and forking on GitHub). Those terms give no other right to use
+   the Work.
 
 7. Not a medical device. The Work is a demonstration that uses synthetic data. It
    is not a medical device and must not be used for diagnosis or treatment.
@@ -42,8 +45,9 @@ Azərbaycanca xülasə (fərq olarsa, ingiliscə mətn əsas götürülür)
 
 Bütün hüquqlar qorunur. Bu, açıq mənbəli proqram deyil. Müəllif hüququ sahibinin
 email ilə verdiyi yazılı icazə olmadan kodu, dizaynı və mətnləri istifadə etmək,
-köçürmək, dəyişmək, yaymaq, satmaq və ya onlarla süni intellekt modeli öyrətmək
-qadağandır. Kodu görmək və ya repozitoriyaya dəvət almaq istifadə icazəsi deyil.
+işə salmaq, köçürmək, dəyişmək, yaymaq, yerləşdirmək, satmaq və ya onlarla süni
+intellekt modeli öyrətmək qadağandır. GitHub qaydaları yalnız GitHub-da baxmağa və
+fork etməyə icazə verir, bundan başqa hüquq vermir. Verilmiş icazə geri alına bilər. Kodu görmək və ya repozitoriyaya dəvət almaq istifadə icazəsi deyil.
 
 İcazə üçün: jalilova.antiqa@gmail.com. Adınızı, GitHub istifadəçi adınızı, nəyi,
 hansı məqsədlə və nə qədər müddətə istifadə etmək istədiyinizi yazın. Yalnız
