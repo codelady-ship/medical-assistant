@@ -83,8 +83,17 @@ export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFin
 
 /* ---------- Seans ---------- */
 
+const CrisisHelp = ({ kind }: { kind: 'child' | 'self' }) => (
+  <div className="alertbox danger">
+    {kind === 'child'
+      ? <><b>Uşağın təhlükəsizliyi birinci:</b> <a className="callbtn" href="tel:116111">📞 116 111</a> Uşaq Qaynar Xətti (24 saat) · təcili: <a href="tel:102">102</a> / <a href="tel:103">103</a></>
+      : <><b>Tək qalmayın.</b> <a className="callbtn" href="tel:103">📞 103</a> və yaxın birinə deyin.</>}
+  </div>
+)
+
 function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename }: { s: Session; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; name: string; onRename: (n: string) => void }) {
   const [text, setText] = useState('')
+  const typed = crisisWords(text) // help is visible while typing: a photo, the camera or a failed request cannot delay it
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [listening, setListening] = useState(false)
@@ -136,7 +145,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
     save(next)
     setBusy(`${name} mənbələri sizə uyğunlaşdırır…`)
     const d = await ask([...next, { role: 'user', at: now(), text: summary }])
-    next = [...next, { role: 'ai', at: now(), text: d.reply }]
+    next = [...next, { role: 'ai', at: now(), text: d.reply, crisis: d.crisis ?? undefined }]
     save(next)
     return next
   }
@@ -273,13 +282,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
             {m.image && <p className="msub">🖼 Şəklin təsviri: {m.image}</p>}
             <p>{m.text}</p>
             {m.nonverbal && <details className="nv"><summary>📷 Görünən davranış</summary><ul>{m.nonverbal.map((c, j) => <li key={j}>{c}</li>)}</ul></details>}
-            {m.crisis && !(m.role === 'ai' && s.messages[i - 1]?.crisis === m.crisis) && (
-              <div className="alertbox danger">
-                {m.crisis === 'child'
-                  ? <><b>Uşağın təhlükəsizliyi birinci:</b> <a className="callbtn" href="tel:116111">📞 116 111</a> Uşaq Qaynar Xətti (24 saat) · təcili: <a href="tel:102">102</a> / <a href="tel:103">103</a></>
-                  : <><b>Tək qalmayın.</b> <a className="callbtn" href="tel:103">📞 103</a> və yaxın birinə deyin.</>}
-              </div>
-            )}
+            {m.crisis && !(m.role === 'ai' && s.messages[i - 1]?.crisis === m.crisis) && <CrisisHelp kind={m.crisis} />}
             {m.evidence && <EvidenceBlock ev={m.evidence} onMore={() => onResearch(m.evidence!.question)} />}
             {m.explore && <ExploreCard ex={m.explore} />}
             <span className="watime">{m.role === 'ai' && <button className="waplay" onClick={() => speak(m.text)} aria-label="Səslə oxu">🔊</button>}{hm(m.at)}{m.role === 'user' && ' ✓✓'}</span>
@@ -290,6 +293,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
       </div>
       {err && <p className="error" role="alert">{err}</p>}
 
+      <div className="wahelp" role="status">{typed && <CrisisHelp kind={typed} />}</div>
       <div className="wabar">
         <label className="waicon" aria-label="Şəkil əlavə et">📎<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => addImage(e.target.files?.[0])} /></label>
         <textarea rows={1} aria-label="Mesaj" placeholder={listening ? 'Danışın…' : 'Mesaj yazın'} value={text} onChange={(e) => setText(e.target.value)}

@@ -32,3 +32,23 @@ test('psychologist chat: help numbers appear at once, before the AI answers and 
   await expect(page.getByText('Sizi eşidirəm.')).toHaveCount(2)
   await expect(page.locator('.wachat .alertbox')).toHaveCount(2) // an ordinary message adds no warning
 })
+
+test('psychologist chat: help stays visible when a photo is sent with crisis words and cannot be read', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((ok) => { release = ok })
+  await page.route('**/api/evidence/read-file', async (r) => { await held; return r.fulfill({ status: 502, json: { error: 'Xidmət cavab vermədi.' } }) })
+  await login(page, '5ABC123')
+  await page.getByRole('button', { name: 'Psixoloq', exact: true }).click()
+  await page.getByRole('button', { name: 'Yeni seans başlat' }).click()
+  const help = page.locator('.wahelp a[href="tel:116111"]')
+  await page.getByLabel('Mesaj', { exact: true }).fill('Salam')
+  await expect(help).toHaveCount(0)
+  await page.getByLabel('Mesaj', { exact: true }).fill('uşağımı döyürəm')
+  await expect(help).toBeVisible()
+  await page.locator('label[aria-label="Şəkil əlavə et"] input').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('synthetic') })
+  await expect(page.getByText('Şəkil təsvir olunur…')).toBeVisible()
+  await expect(help).toBeVisible()
+  release()
+  await expect(page.getByText('Xidmət cavab vermədi.')).toBeVisible()
+  await expect(help).toBeVisible()
+})
