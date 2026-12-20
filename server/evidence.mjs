@@ -164,6 +164,15 @@ async function pool(tasks, limit) {
 
 /* ---------- 4. İstinadlı nəticə ---------- */
 
+/** Model bəzən mətn əvəzinə obyekt və ya massiv qaytarır: içindəki mətn götürülür ("[object Object]" və null xətası olmasın). */
+function textOf(v, depth = 0) {
+  if (typeof v === 'string') return v.trim()
+  if (!v || typeof v !== 'object' || depth > 3) return ''
+  if (Array.isArray(v)) return v.map((x) => textOf(x, depth + 1)).filter(Boolean).join('; ')
+  for (const k of ['text', 'question', 'gap', 'az']) { const t = textOf(v[k], depth + 1); if (t) return t }
+  return Object.entries(v).filter(([k]) => !/^(id|n|i|refs?|type|category)$/i.test(k)).map(([, x]) => textOf(x, depth + 1)).find(Boolean) || ''
+}
+
 async function synthesize(clinical, evidence) {
   const out = await gemini({
     json: true,
@@ -181,12 +190,12 @@ Azərbaycan dilində. JSON:
   })
   const valid = new Set(evidence.map((a) => a.n))
   const keep = (arr) => (Array.isArray(arr) ? arr : [])
-    .map((x) => ({ text: String(x.text || ''), refs: (Array.isArray(x.refs) ? x.refs : []).map(Number).filter((n) => valid.has(n)) }))
+    .map((x) => ({ text: textOf(x?.text), refs: (Array.isArray(x?.refs) ? x.refs : []).map(Number).filter((n) => valid.has(n)) }))
     .filter((x) => x.text && x.refs.length > 0) // istinadsız iddia atılır
   const causes = (Array.isArray(out.causes) ? out.causes : [])
-    .map((c) => ({ category: String(c.category || 'digər'), checks: String(c.checks || ''), text: String(c.text || ''), refs: (Array.isArray(c.refs) ? c.refs : []).map(Number).filter((n) => valid.has(n)) }))
+    .map((c) => ({ category: textOf(c?.category) || 'digər', checks: textOf(c?.checks), text: textOf(c?.text), refs: (Array.isArray(c?.refs) ? c.refs : []).map(Number).filter((n) => valid.has(n)) }))
     .filter((c) => c.text && c.refs.length > 0)
-  return { summary: keep(out.summary), causes, considerations: keep(out.considerations), redFlags: keep(out.redFlags), gaps: (Array.isArray(out.gaps) ? out.gaps : []).map(String).slice(0, 6) }
+  return { summary: keep(out.summary), causes, considerations: keep(out.considerations), redFlags: keep(out.redFlags), gaps: (Array.isArray(out.gaps) ? out.gaps : []).map((g) => textOf(g)).filter(Boolean).slice(0, 6) }
 }
 
 /* ---------- Əsas axın ---------- */
@@ -214,10 +223,10 @@ JSON: {"query":"(\\"postpartum depression\\" OR \\"postnatal depression\\") AND 
 
   let rejected = 0
   for (const it of results) {
-    const a = list.find((x) => x.n === Number(it.n))
+    const a = list.find((x) => x.n === Number(it?.n))
     if (!a) continue
     a.relevant = !!it.relevant
-    a.finding = String(it.finding || '')
+    a.finding = textOf(it.finding)
     for (const q of Array.isArray(it.quotes) ? it.quotes : []) {
       const span = verifyQuote(a.abstract, String(q))
       if (span) a.quotes.push(span); else rejected++
