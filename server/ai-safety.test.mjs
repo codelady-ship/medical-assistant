@@ -112,6 +112,32 @@ describe('checkRx (prescription reminders)', () => {
     expect(results[1].incomplete).toContain('Birinci, Üçüncü')
   })
 
+  it('swapped or shifted numbers and similar names never give a drug someone else\'s ingredient', async () => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {} }] }]])
+    const names = async (items, drugs, meds = []) => {
+      geminiMock.mockReset(); geminiMock.mockResolvedValueOnce({ items }).mockResolvedValue({ reminders: [] })
+      return (await checkRx({ drugs, patient: { ...patient, currentMeds: meds } })).results.map((r) => r.ingredients)
+    }
+    const N = { input: 'Nurofen', ingredients: ['ibuprofen'] }, V = { input: 'VARFARİN', ingredients: ['warfarin'] }
+    expect(await names([{ i: 2, ...N }, { i: 1, ...V }], ['Nurofen', 'Varfarin'])).toEqual([['ibuprofen'], ['warfarin']])
+    expect(await names([{ i: 0, ...N }, { i: 1, ...V }], ['Nurofen', 'Varfarin'])).toEqual([['ibuprofen'], ['warfarin']])
+    expect(await names([{ i: 1, input: 'Vitamin C', ingredients: ['ascorbic acid'] }], ['Vitamin C', 'Vitamin K'])).toEqual([['ascorbic acid'], []])
+    expect(await names([{ i: 1, input: 'Nurofen 400', ingredients: ['ibuprofen'] }], ['Nurofen'])).toEqual([['ibuprofen']])
+    expect(await names([{ i: 1, input: 'Varfarin (hazırda qəbul edir)', ingredients: ['warfarin'] }], ['Nurofen'], ['Varfarin'])).toEqual([[]])
+  })
+
+  it('five drugs are checked at most three at a time and keep their order', async () => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {} }] }]])
+    const drugs = ['A1', 'B2', 'C3', 'D4', 'E5']
+    let active = 0, most = 0
+    geminiMock.mockResolvedValueOnce({ items: drugs.map((input, i) => ({ i: i + 1, input, ingredients: ['x' + i] })) }).mockImplementation(async () => {
+      most = Math.max(most, ++active); await new Promise((r) => setTimeout(r, 5 * (5 - active))); active--; return { reminders: [] }
+    })
+    const { results, timing } = await checkRx({ drugs, patient })
+    expect(results.map((r) => r.drug)).toEqual(drugs); expect(most).toBe(3)
+    expect(Object.keys(timing)).toEqual(['names', 'labels', 'compare'])
+  })
+
   it('a drug the model cannot map, or with no official label, is never marked verified', async () => {
     stubFetch([['api.fda.gov', { error: 'not found' }, 404]])
     geminiMock.mockResolvedValueOnce({ items: [
@@ -134,17 +160,20 @@ describe('evidence analyze', () => {
     stubFetch([['ebi.ac.uk', epmc]])
     geminiMock
       .mockResolvedValueOnce({ query: 'haemodialysis AND weight gain', keyTerms: ['haemodialysis', 'weight gain'] })
-      .mockResolvedValueOnce({ items: [{ n: 1, relevant: true, finding: 'f', quotes: [
+      .mockResolvedValueOnce({ items: [null, { n: 1, relevant: true, finding: { text: 'f' }, quotes: [
         'higher interdialytic weight gain was associated with increased all-cause mortality',
         'weight gain doubles mortality in everyone',
       ] }] })
-      .mockResolvedValueOnce({ summary: [{ text: 'cited', refs: [1] }, { text: 'uncited', refs: [] }, { text: 'bad ref', refs: [99] }],
-        causes: [], considerations: [], redFlags: [], gaps: [] })
+      .mockResolvedValueOnce({ summary: [{ text: 'cited', refs: [1] }, { text: 'uncited', refs: [] }, { text: 'bad ref', refs: [99] }, null, 'no refs', { text: { az: 'nested' }, refs: [1] }],
+        causes: [null, { text: 'cause', refs: [1], checks: ['a', { text: 'b' }], category: null }], considerations: [], redFlags: [], gaps: ['plain', { text: 'as object', refs: [1] }, { id: 'q1', question: 'other key' }, { text: '', gap: { text: 'deep' } }, {}, null, 7, ' '] })
     const out = await analyze({ problem: 'synthetic question' })
     expect(out.counts).toMatchObject({ analyzed: 1, withEvidence: 1, rejectedQuotes: 1 })
     expect(out.articles[0].quotes).toHaveLength(1)
+    expect(out.articles[0].finding).toBe('f')
     expect(out.articles[0]).not.toHaveProperty('pubTypes')
-    expect(out.synthesis.summary.map((s) => s.text)).toEqual(['cited'])
+    expect(out.synthesis.summary.map((s) => s.text)).toEqual(['cited', 'nested'])
+    expect(out.synthesis.causes).toEqual([{ category: 'digər', checks: 'a; b', text: 'cause', refs: [1] }])
+    expect(out.synthesis.gaps).toEqual(['plain', 'as object', 'other key', 'deep']) // never "[object Object]"
   })
 
   it('with no verifiable evidence it says so instead of synthesising', async () => {
