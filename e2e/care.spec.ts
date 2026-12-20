@@ -12,6 +12,7 @@ test.describe('a visitor with an English phone', () => {
   test.use({ locale: 'en-US', geolocation: { latitude: 40.4029, longitude: 49.8707 }, permissions: ['geolocation'] })
 
   test('without login: finds an English-speaking doctor near the current place and the cheapest pharmacy with the medicine', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }) // contrast is measured on finished cards, not during the fade-in
     const errors: string[] = []; page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
     const asked = await tiles(page)
     await page.goto('/')
