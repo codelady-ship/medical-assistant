@@ -31,11 +31,14 @@ describe('pharmacy stock', () => {
   it('a pack size, a part of a combination or another product is not the strength asked for', () => {
     for (const [name, query] of [['Omeprazol 40 mg №20', 'Omeprazol 20'], ['Omeprazol 40 mg №20', 'Omeprazol 20 mg'], ['Omeprazol 40 mg N20', 'Omeprazol 20'], ['Omeprazol 40 mg 20 tablet', 'Omeprazol 20'],
       ['Amoksiklav 875 mg/125 mg', 'Amoksiklav 125 mg'], ['Amoksiklav 875/125 mg', 'Amoksiklav 875'], ['Exforge 5 mg/160 mg', 'Exforge 160 mg/5 mg'],
-      ['Panadol Extra 500 mg', 'Panadol 500 mg'], ['Panadol Extra 500 mg', 'Panadol 500'], ['Voltaren Retard 100 mg', 'Voltaren 100 mg'], ['Drug 1,000 mg', 'Drug 1 mg'], ['Panadol 500 mg', '500 mg'], ['Panadol 120 mg/5 ml', 'Panadol 120 mg']]) expect(matches(name, query), name + ' ← ' + query).toBe(false)
+      ['Panadol Extra 500 mg', 'Panadol 500 mg'], ['Panadol Extra 500 mg', 'Panadol 500'], ['Voltaren Retard 100 mg', 'Voltaren 100 mg'], ['Drug 1,000 mg', 'Drug 1 mg'], ['Panadol 500 mg', '500 mg'], ['Panadol 120 mg/5 ml', 'Panadol 120 mg'],
+      ['Omeprazol 40 mg 20 kapsul', 'Omeprazol 20 kapsul'], ['Omeprazol 40 mg №20 kaps', 'Omeprazol 20 kaps'], ['Vitamin Complex 500 mg', 'Vitamin C 500 mg'], ['Vitamin Complex', 'Vitamin C'], ['Vitamin B12 500 mkg', 'Vitamin B 500 mkg'], ['Vitamin Complex 500 mg', '500 mg vitamin c'],
+      ['Lorazepam 5 mg', 'Lorazepam .5 mg'], ['Mixtard 30 100 IU', 'Mixtard 100 IU'], ['Concor 10 №30', 'Concor 5'], ['Concor 10 №5', 'Concor 5']]) expect(matches(name, query), name + ' ← ' + query).toBe(false)
   })
   it('the same medicine written another way is found', () => {
     for (const [name, query] of [['Omeprazol 20 mg №28', 'Omeprazol 20'], ['Omeprazol 20 mg №28', 'omeprazol 20 mg №28'], ['Panadol, 500 mg.', 'Panadol 500 mg'], ['Panadol 500 mg tablet', 'Panadol 500 mg'], ['Drug 2,5 mg', 'Drug 2.5 mg'], ['Amoksiklav 875 mg/125 mg', 'Amoksiklav 875/125 mg'],
-      ['Amoksiklav 875 mg/125 mg', 'Amoksiklav 875/125'], ['Amoksiklav 1 q', 'Amoksiklav 1000 mg'], ['L-Tiroksin 50 mkg', 'L-Tiroksin 0.05 mg'], ['Vitamin D3 2000 BV', 'vitamin d3 2000 IU'], ['Panadol Extra 500 mg', 'Panadol'], ['Panadol Extra 500 mg', 'panadol ext']]) expect(matches(name, query), name + ' ← ' + query).toBe(true)
+      ['Amoksiklav 875 mg/125 mg', 'Amoksiklav 875/125'], ['Amoksiklav 1 q', 'Amoksiklav 1000 mg'], ['L-Tiroksin 50 mkg', 'L-Tiroksin 0.05 mg'], ['Vitamin D3 2000 BV', 'vitamin d3 2000 IU'], ['Panadol Extra 500 mg', 'Panadol'], ['Panadol Extra 500 mg', 'panadol ext'], ['Omeprazol 20 mg kapsul', 'Omeprazol 20 kapsul'], ['Omeprazol 20 mg həb', 'Omeprazol 20 mg'], ['Panadol 500 mg tablet', 'Panadol 500 tab'],
+      ['Concor 5 №30', 'Concor 5'], ['Omega-3 1000 mg', 'Omega-3'], ['5-NOK 50 mg', '5-NOK'], ['Omeprazol 20 мг', 'Omeprazol 20 mg'], ['Lorazepam 0.5 mg', 'Lorazepam .5 mg'], ['Omeprazol-20 mg', 'Omeprazol 20'], ['Vitamin C 500 mg', 'vitamin c']]) expect(matches(name, query), name + ' ← ' + query).toBe(true)
   })
   it('the pharmacist confirms: blank rows are ignored, wrong rows are named', () => {
     expect(confirmStock('ph1', [{ name: ' Panadol 500 mg ', qty: '3', price: '4,50' }, { name: 'Vitamin C', qty: '', price: '' }, { name: '', qty: '', price: '' }], now).items).toEqual([{ name: 'Panadol 500 mg', qty: 3, price: 4.5 }, { name: 'Vitamin C', qty: null, price: null }])

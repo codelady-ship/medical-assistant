@@ -8,6 +8,7 @@ const read = (f: File) => new Promise<string>((ok, no) => { const r = new FileRe
 /** Pharmacist: PDF → rows read by AI → checked by a person → published. Nothing is published without the confirmation. */
 export function StockUpload({ pharmacyId, current, verified, onConfirm }: { pharmacyId: string; current?: StockList; verified: boolean; onConfirm: (s: StockList) => void }) {
   const [rows, setRows] = useState<Row[] | null>(null)
+  const [more, setMore] = useState(false) // the last PDF was cut: the next one continues the same list
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ bad: boolean; text: string } | null>(null)
   const str = (n: number | null) => (n === null ? '' : String(n))
@@ -24,12 +25,13 @@ export function StockUpload({ pharmacyId, current, verified, onConfirm }: { phar
       const d = await r.json().catch(() => ({})) as { error?: string; cut?: boolean; items?: { name: string; qty: number | null; price: number | null }[] }
       if (!r.ok || !d.items) throw new Error(d.error || 'PDF oxunmadı')
       if (!d.items.length) throw new Error('PDF-də dərman siyahısı tapılmadı')
-      setRows(d.items.map((x) => ({ name: x.name, qty: str(x.qty), price: str(x.price) })))
-      setMsg(d.cut ? { bad: true, text: `Siyahı uzundur: yalnız ilk ${d.items.length} dərman oxundu, qalanını ayrıca PDF kimi yükləyin və ya əl ilə yazın` } : null)
+      const found = d.items.map((x) => ({ name: x.name, qty: str(x.qty), price: str(x.price) }))
+      setRows((old) => (more && old ? [...old, ...found] : found)); setMore(!!d.cut)
+      setMsg(d.cut ? { bad: true, text: `Siyahı uzundur: yalnız ilk ${d.items.length} dərman oxundu, qalanını ayrıca PDF kimi yükləyin, bu sətirlərə əlavə olunacaq` } : null)
     } catch (e) { setMsg({ bad: true, text: (e as Error).message }) } finally { setBusy(false) }
   }
   const publish = () => {
-    try { onConfirm(confirmStock(pharmacyId, rows!, new Date())); setRows(null); setMsg({ bad: false, text: 'Stok yalnız bu brauzerdə dərc olundu (demo). 24 saatdan sonra yenidən təsdiqləyin.' }) }
+    try { onConfirm(confirmStock(pharmacyId, rows!, new Date())); setRows(null); setMore(false); setMsg({ bad: false, text: 'Stok yalnız bu brauzerdə dərc olundu (demo). 24 saatdan sonra yenidən təsdiqləyin.' }) }
     catch (e) { setMsg({ bad: true, text: (e as Error).message }) }
   }
 
@@ -54,7 +56,7 @@ export function StockUpload({ pharmacyId, current, verified, onConfirm }: { phar
               </tr>)}</tbody></table>
           </div>
           <div className="row"><button onClick={() => setRows([...rows, { name: '', qty: '', price: '' }])}>Sətir əlavə et</button>
-            <button className="primary" onClick={publish}>Yoxladım, dərc et</button><button onClick={() => { setRows(null); setMsg(null) }}>İmtina</button></div>
+            <button className="primary" onClick={publish}>Yoxladım, dərc et</button><button onClick={() => { setRows(null); setMore(false); setMsg(null) }}>İmtina</button></div>
         </>}
       </>}
       {msg && <p className={msg.bad ? 'error' : undefined} role={msg.bad ? 'alert' : 'status'}>{msg.text}</p>}
