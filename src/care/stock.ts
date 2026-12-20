@@ -32,7 +32,7 @@ export const drugKey = (s: string) => plain(s).replace(/(\d)\s*(mq|mg|ml|mkg|mcg
 const UNIT = 'mq|mg|mkg|mcg|µg|ml|q|g|%|bv|iu'
 const SHARED = new RegExp(`((?:\\d+(?:\\.\\d+)?\\s*/\\s*)+)(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?!\\p{L})`, 'gu') // 875/125 mg
 const PACK = new RegExp(`(?:№|(?<![\\p{L}\\p{N}])(?:n|no|x|×))\\s*(\\d+)(?![\\d.]|\\s*(?:${UNIT})(?!\\p{L}))`, 'gu') // №20, N20, x20
-const COUNT = /(?<![\d.])(\d+)(?=\s*(?:ədəd|tab|kaps|caps|ampul|pcs))/gu // 20 tablet
+const COUNT = /(?<![\d.])(\d+)(?=\s*(?:ədəd|həb|tab|kaps|caps|ampul|pcs))/gu // 20 tablet
 const STRENGTH = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?!\\p{L})`, 'gu')
 const BARE = /(?<![\p{L}\p{N}.])\d+(?:\.\d+)?(?![\p{L}\p{N}])/gu
 const UNIT_END = new RegExp(`\\d\\s*(?:${UNIT})$`, 'u')
@@ -47,7 +47,7 @@ function parts(s: string, isQuery = false) {
     .replace(COUNT, (n) => { counts.push(String(Number(n))); return ' ' })
     .replace(STRENGTH, (_, n: string, u: string) => {
       const [k, unit] = { q: [1000, 'mg'], g: [1000, 'mg'], mkg: [0.001, 'mg'], mcg: [0.001, 'mg'], 'µg': [0.001, 'mg'], mq: [1, 'mg'], bv: [1, 'iu'] }[u] as [number, string] ?? [1, u]
-      strengths.push(Number((Number(n) * k).toFixed(6)) + unit); values.push(String(Number(n))); return ' '
+      strengths.push(Number((Number(n) * k).toFixed(6)) + unit); values.push(String(Number(n)) + (/^(ml|q|g)$/.test(u) ? u : '')); /* 200 ml or 50 g may be the bottle or tube, so a bare "200" does not find it */ return ' '
     })
     .replace(BARE, (n) => { bare.push(String(Number(n))); return ' ' })
     .split(/[^\p{L}\p{N}]+/u).filter(Boolean)

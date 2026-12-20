@@ -33,7 +33,8 @@ describe('pharmacy stock', () => {
       ['Amoksiklav 875 mg/125 mg', 'Amoksiklav 125 mg'], ['Amoksiklav 875/125 mg', 'Amoksiklav 875'], ['Exforge 5 mg/160 mg', 'Exforge 160 mg/5 mg'],
       ['Panadol Extra 500 mg', 'Panadol 500 mg'], ['Panadol Extra 500 mg', 'Panadol 500'], ['Voltaren Retard 100 mg', 'Voltaren 100 mg'], ['Drug 1,000 mg', 'Drug 1 mg'], ['Panadol 500 mg', '500 mg'], ['Panadol 120 mg/5 ml', 'Panadol 120 mg'],
       ['Omeprazol 40 mg 20 kapsul', 'Omeprazol 20 kapsul'], ['Omeprazol 40 mg №20 kaps', 'Omeprazol 20 kaps'], ['Vitamin Complex 500 mg', 'Vitamin C 500 mg'], ['Vitamin Complex', 'Vitamin C'], ['Vitamin B12 500 mkg', 'Vitamin B 500 mkg'], ['Vitamin Complex 500 mg', '500 mg vitamin c'],
-      ['Lorazepam 5 mg', 'Lorazepam .5 mg'], ['Mixtard 30 100 IU', 'Mixtard 100 IU'], ['Concor 10 №30', 'Concor 5'], ['Concor 10 №5', 'Concor 5']]) expect(matches(name, query), name + ' ← ' + query).toBe(false)
+      ['Lorazepam 5 mg', 'Lorazepam .5 mg'], ['Mixtard 30 100 IU', 'Mixtard 100 IU'], ['Concor 10 №30', 'Concor 5'], ['Concor 10 №5', 'Concor 5'],
+      ['Nurofen şərbət 200 ml', 'Nurofen 200'], ['Voltaren gel 50 q', 'Voltaren 50'], ['Omeprazol 20 həb', 'Omeprazol 20']]) expect(matches(name, query), name + ' ← ' + query).toBe(false)
   })
   it('the same medicine written another way is found', () => {
     for (const [name, query] of [['Omeprazol 20 mg №28', 'Omeprazol 20'], ['Omeprazol 20 mg №28', 'omeprazol 20 mg №28'], ['Panadol, 500 mg.', 'Panadol 500 mg'], ['Panadol 500 mg tablet', 'Panadol 500 mg'], ['Drug 2,5 mg', 'Drug 2.5 mg'], ['Amoksiklav 875 mg/125 mg', 'Amoksiklav 875/125 mg'],

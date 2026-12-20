@@ -80,6 +80,28 @@ test('pharmacist: PDF rows are checked before they are published, then visitors 
   await expect(page.locator('#care-ph1')).toContainText('2.50 AZN, 6 ədəd qalıb')
 })
 
+test('pharmacist: after a cut list the next PDF continues it, and nothing can be published while it is read', async ({ page }) => {
+  let n = 0, release = () => {}
+  const held = new Promise<void>((ok) => { release = ok })
+  await page.route('**/api/pharmacy/read-stock', async (r) => {
+    if (++n === 1) return r.fulfill({ json: { cut: true, items: [{ name: 'Panadol 500 mg', qty: 7, price: 2.5 }] } })
+    await held
+    return r.fulfill({ json: { cut: false, items: [{ name: 'Nurofen 400 mg', qty: 3, price: 9 }] } })
+  })
+  await login(page, '1APT001', 'Aptekçi (demo)')
+  const pdf = { name: 'stok.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic') }
+  await page.getByLabel(/Stok PDF-i/).setInputFiles(pdf)
+  await expect(page.getByRole('alert')).toContainText('yalnız ilk 1 dərman oxundu')
+  await page.getByLabel(/Stok PDF-i/).setInputFiles(pdf)
+  const publish = page.getByRole('button', { name: 'Yoxladım, dərc et' })
+  await expect(publish).toBeDisabled()
+  release()
+  await expect(page.getByLabel('Dərman 2')).toHaveValue('Nurofen 400 mg')
+  await expect(page.getByLabel('Dərman 1')).toHaveValue('Panadol 500 mg')
+  await publish.click()
+  await expect(page.getByText(/Son təsdiq: .*, 2 dərman/)).toBeVisible()
+})
+
 test('a pharmacy that is not verified cannot publish stock', async ({ page }) => {
   await login(page, '1APT002', 'Aptekçi (demo)')
   await expect(page.getByText('stok dərc oluna bilməz')).toBeVisible()

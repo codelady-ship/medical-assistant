@@ -56,7 +56,7 @@ export function StockUpload({ pharmacyId, current, verified, onConfirm }: { phar
               </tr>)}</tbody></table>
           </div>
           <div className="row"><button onClick={() => setRows([...rows, { name: '', qty: '', price: '' }])}>Sətir əlavə et</button>
-            <button className="primary" onClick={publish}>Yoxladım, dərc et</button><button onClick={() => { setRows(null); setMore(false); setMsg(null) }}>İmtina</button></div>
+            <button className="primary" disabled={busy} onClick={publish}>Yoxladım, dərc et</button><button disabled={busy} onClick={() => { setRows(null); setMore(false); setMsg(null) }}>İmtina</button></div>
         </>}
       </>}
       {msg && <p className={msg.bad ? 'error' : undefined} role={msg.bad ? 'alert' : 'status'}>{msg.text}</p>}
