@@ -27,6 +27,9 @@ export async function checkPin(fin: string, pin: string, verify?: (pin: string) 
   if (before && before.lockUntil > Date.now()) return { ok: false, left: 0, lockedMs: before.lockUntil - Date.now() }
   const ok = before?.hash && before.salt ? (await hash(pin, before.salt)) === before.hash : !!verify && await verify(pin)
   const all = read<Partial<PinRec> & Fails>(key)
+  // another check (a second tab) may have locked it meanwhile: that lock stays, also for a right PIN
+  const locked = (all[fin]?.lockUntil ?? 0) - Date.now()
+  if (locked > 0) return { ok: false, left: 0, lockedMs: locked }
   const rec = { ...all[fin], fails: ok ? 0 : (all[fin]?.fails ?? 0) + 1, lockUntil: 0 }
   if (rec.fails >= MAX) { rec.fails = 0; rec.lockUntil = Date.now() + LOCK_MS }
   localStorage.setItem(key, JSON.stringify({ ...all, [fin]: rec }))

@@ -17,6 +17,12 @@ it('locks after five wrong PINs, also for the right one, and opens after five mi
   expect(await checkPin('AAA0001', '2580')).toEqual({ ok: true })
   expect(loadPins().AAA0001.fails).toBe(0)
 })
+it('checks that run at the same time cannot clear the lock', async () => {
+  await rememberPin('AAA0001', '2580')
+  await Promise.all(Array.from({ length: 8 }, () => checkPin('AAA0001', '0000')))
+  expect(loadPins().AAA0001.lockUntil).toBeGreaterThan(Date.now())
+  expect((await checkPin('AAA0001', '2580')).ok).toBe(false)
+})
 it('a linked computer without a PIN record has the same limit and gets no PIN record', async () => {
   const verify = async (p: string) => p === '2580'
   expect(await checkPin('AAA0001', '2580', verify)).toEqual({ ok: true })

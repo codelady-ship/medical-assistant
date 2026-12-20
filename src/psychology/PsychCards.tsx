@@ -86,7 +86,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
       <h3 id="pp-h">Psixoloji dəstək (məxfi)</h3>
       {viewer.isPatient && (
         <>
-          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Verilən dərmanların siyahısını psixoloq yalnız ayrıca icazə ilə görür. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
+          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Verilən dərmanların siyahısını psixoloqun görməsi üçün hər iki icazə lazımdır: giriş və dərmanlar. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
           <label htmlFor="pp-fin">Mütəxəssisin FİN kodu</label>
           <input id="pp-fin" value={fin} onChange={(e) => setFin(e.target.value)} />
           <div className="row">

@@ -77,5 +77,5 @@ const newest = (a: GivenDose, b: GivenDose) => b.at.localeCompare(a.at)
 export const patientLog = (d: NurseData, memberId: string) => d.given.filter((g) => g.memberId === memberId).sort(newest)
 /** One nurse's own day, limited to patients whose consent is still valid. */
 export const dayLog = (d: NurseData, nurseFin: string, day: string) =>
-  d.given.filter((g) => g.nurseFin === nurseFin && g.at.startsWith(day) && hasConsent(d, g.memberId, nurseFin)).sort(newest)
+  d.given.filter((g) => !!day && g.nurseFin === nurseFin && g.at.startsWith(day) && hasConsent(d, g.memberId, nurseFin)).sort(newest)
 export const nurseName = (d: NurseData, fin: string) => d.names[fin] || fin
