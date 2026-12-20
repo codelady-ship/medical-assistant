@@ -6,6 +6,7 @@ import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
+import { waitFor } from './limit.mjs'
 import { readStock } from './stock.mjs'
 import { cloudRoutes } from './cloud.mjs'
 import { recoveryRoutes } from './recovery.mjs'
@@ -108,8 +109,15 @@ export async function handle(req, res) {
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
   // B240 (CSRF): HTML forms and no-preflight requests from other sites cannot send application/json, so they stop here
   if (req.method === 'POST' && !/^application\/json\s*(;|$)/i.test(String(req.headers['content-type'] || ''))) return send(415, { error: 'Content-Type application/json olmalıdır' })
+  const ip = String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-real-ip'] ?? '').split(',')[0].trim()
+  const overLimit = () => {
+    const wait = waitFor(ip, url)
+    if (wait) { res.setHeader('Retry-After', String(wait)); send(429, { error: `Çox sorğu göndərildi. ${Math.ceil(wait / 60)} dəqiqə sonra yenidən cəhd edin. Təcili haldırsa, dərhal 103-ə zəng edin.` }) }
+    return wait > 0
+  }
   if (req.method === 'POST' && url === '/api/tts') {
     if (!hasKey()) return send(503, { error: 'AI qoşulmayıb' })
+    if (overLimit()) return
     let b = ''; for await (const c of req) { b += c; if (b.length > 20_000) return send(413, { error: 'çox uzun' }) }
     try {
       const audio = await tts(String(JSON.parse(b || '{}').text || ''))
@@ -120,10 +128,11 @@ export async function handle(req, res) {
   const handler = cloud || (req.method === 'POST' && routes[url])
   if (!handler) return send(404, { error: 'not found' })
   if (!cloud && !hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })
+  if (!cloud && overLimit()) return
   let body = ''
   for await (const chunk of req) { body += chunk; if (body.length > 12_000_000) return send(413, { error: 'Fayl çox böyükdür (maks. ~8 MB)' }) }
   try {
-    send(200, await handler(JSON.parse(body || '{}'), { ip: String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-real-ip'] ?? '').split(',')[0].trim() }))
+    send(200, await handler(JSON.parse(body || '{}'), { ip }))
   } catch (e) {
     console.error(url, e.message)
     const ok = Number.isInteger(e.code) && e.code >= 400 && e.code < 600
