@@ -18,11 +18,11 @@ beforeEach(() => { resetLimits(); geminiMock.mockReset(); geminiMock.mockResolve
 const post = (path, ip, body = { messages: [{ role: 'user', text: 'x' }] }) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-vercel-forwarded-for': ip }, body: JSON.stringify(body) })
 
 describe('AI budget per address', () => {
-  it('150 light or 30 heavy requests in ten minutes, then a wait; a new window starts afresh', () => {
-    for (let i = 0; i < 150; i++) expect(waitFor('1.1.1.1', '/api/ask', 0)).toBe(0)
+  it('300 light or 60 heavy requests in ten minutes, then a wait; a new window starts afresh', () => {
+    for (let i = 0; i < 300; i++) expect(waitFor('1.1.1.1', '/api/ask', 0)).toBe(0)
     expect(waitFor('1.1.1.1', '/api/ask', 60_000)).toBe(540)
     expect(waitFor('1.1.1.1', '/api/ask', 600_000)).toBe(0)
-    for (let i = 0; i < 30; i++) expect(waitFor('2.2.2.2', '/api/evidence/analyze', 0)).toBe(0)
+    for (let i = 0; i < 60; i++) expect(waitFor('2.2.2.2', '/api/evidence/analyze', 0)).toBe(0)
     expect(waitFor('2.2.2.2', '/api/evidence/analyze', 0)).toBe(600)
   })
   it('one IPv6 network is one visitor; other networks and IPv4 addresses are not mixed', () => {
@@ -32,8 +32,8 @@ describe('AI budget per address', () => {
     expect(clientKey('::ffff:1.2.3.4')).not.toBe(clientKey('::ffff:1.2.3.5'))
     expect(clientKey('')).toBe('unknown')
   })
-  it('many addresses do not free an address that is already over the limit', () => {
-    for (let i = 0; i < 150; i++) waitFor('3.3.3.3', '/api/ask', 0)
+  it('thousands of other addresses (below the memory cap) do not free an address that is already over the limit', () => {
+    for (let i = 0; i < 300; i++) waitFor('3.3.3.3', '/api/ask', 0)
     for (let i = 0; i < 4_000; i++) waitFor('10.0.' + (i >> 8) + '.' + (i & 255), '/api/ask', 0)
     expect(waitFor('3.3.3.3', '/api/ask', 0)).toBeGreaterThan(0)
   })
@@ -41,7 +41,7 @@ describe('AI budget per address', () => {
 
 describe('the server applies it', () => {
   it('refuses before the AI is called, names 103, and leaves other visitors alone', async () => {
-    for (let i = 0; i < 150; i++) waitFor('4.4.4.4', '/api/ask')
+    for (let i = 0; i < 300; i++) waitFor('4.4.4.4', '/api/ask')
     for (const p of ['/api/ask', '/api/tts', '/api/psych/turn', '/api/rx/check', '/api/evidence/read-file']) {
       const r = await post(p, '4.4.4.4')
       expect(r.status, p).toBe(429)
@@ -52,7 +52,7 @@ describe('the server applies it', () => {
     expect((await post('/api/ask', '5.5.5.5')).status).toBe(200)
   })
   it('backup, recovery and deletion routes do not use the AI budget', async () => {
-    for (let i = 0; i < 150; i++) waitFor('6.6.6.6', '/api/ask')
+    for (let i = 0; i < 300; i++) waitFor('6.6.6.6', '/api/ask')
     expect((await post('/api/backup/exists', '6.6.6.6', { id: 'b'.repeat(64) })).status).toBe(200)
     expect((await post('/api/nope', '6.6.6.6')).status).toBe(404)
   })

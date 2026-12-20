@@ -1,6 +1,7 @@
 // AI sorğularının limiti: bir ünvan pulsuz Gemini kvotasını təkbaşına bitirməsin.
+// Bir Wi-Fi-dakı hamı eyni ünvanı bölüşür, ona görə hədd geniş götürülüb; böyük tədbir üçün AI_BUDGET ilə artırılır.
 // Yaddaşdadır, yəni hər server nüsxəsi ayrıca sayır və çox ünvanlı hücumu dayandırmır; Redis qoşulsa, kvTry-a keçirilə bilər.
-const WINDOW = 10 * 60_000, BUDGET = 150, MAX_KEYS = 5_000
+const WINDOW = 10 * 60_000, BUDGET = Number(process.env.AI_BUDGET) || 300, MAX_KEYS = 5_000
 // Bir sorğuda bir neçə model çağırışı və ya böyük fayl
 const HEAVY = new Set(['/api/evidence/analyze', '/api/evidence/read-file', '/api/rx/check', '/api/psych/explore', '/api/psych/family', '/api/pharmacy/read-stock'])
 const used = new Map()

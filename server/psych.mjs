@@ -1,7 +1,7 @@
 // Rəqəmsal psixoloq: seans (mətn/səs), sübut tələb edən suallarda elmi analizə yönləndirmə, seans xülasəsi, səsli oxuma (TTS).
 // Prinsip: psixoloq uşağa/insana təsir haqqında FAKT uydurmur — belə suallarda "evidenceQuestion" qaytarır,
 // tətbiq elmi analizi (30+ məqalə, yoxlanılmış sitatlar) işlədir və növbəti cavab YALNIZ həmin sübuta əsaslanır.
-import { fold } from '../src/urgent.ts'
+import { crisisWords } from '../src/urgent.ts'
 import { gemini } from './gemini.mjs'
 import { analyze } from './evidence.mjs'
 
@@ -54,12 +54,7 @@ export async function sessionTurn({ messages, profile = '', evidence = null, nam
     messages: messages.slice(-24).map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: String(m.text).slice(0, 3000) })),
   }).catch((e) => { if (!e.blocked) throw e; return { reply: e.message } }) // blok olsa da, aşağıdakı böhran yoxlaması işləyir
   // Təhlükəsizlik AI-ın qərarına buraxılmır: açar sözlər həmişə resursları göstərir
-  const last = fold(String([...messages].reverse().find((m) => m.role === 'user')?.text || ''))
-  const CHILD = /silkələ|silkələy|vurur|vurdum|vururam|döy|şillə|kəmərlə|yandir|ac qoy|bağlayib|qapiya bağla|cinsi|toxunur|zorla/
-  const SELF = /intihar|özümü öldür|yaşamaq istəmir|özümə zərər|ölmək istəyir/
-  let crisis = ['child', 'self'].includes(out.crisis) ? out.crisis : null
-  if (!crisis && SELF.test(last)) crisis = 'self'
-  if (!crisis && CHILD.test(last)) crisis = 'child'
+  const crisis = ['child', 'self'].includes(out.crisis) ? out.crisis : crisisWords(String([...messages].reverse().find((m) => m.role === 'user')?.text || ''))
   return {
     reply: String(out.reply || 'Bir az da ətraflı danışa bilərsiniz?'),
     evidenceQuestion: out.evidenceQuestion && !evidence ? String(out.evidenceQuestion).slice(0, 600) : null,

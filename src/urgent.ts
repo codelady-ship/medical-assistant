@@ -12,3 +12,12 @@ export function isUrgent(text: string) {
   const t = fold(text)
   return WORDS.test(t) || SEVERE_PAIN.test(t) || (BABY.test(t) && BABY_SIGNS.test(t))
 }
+
+const CHILD = /silkələ|silkələy|vurur|vurdum|vururam|döy|şillə|kəmərlə|yandir|ac qoy|bağlayib|qapiya bağla|cinsi|toxunur|zorla/
+const SELF = /intihar|özümü öldür|yaşamaq istəmir|özümə zərər|ölmək istəyir/
+
+/** Psixoloq söhbətində böhran sözləri: tətbiq cavabı gözləmədən, server isə AI cavabından asılı olmadan yoxlayır. */
+export function crisisWords(text: string): 'child' | 'self' | null {
+  const t = fold(text)
+  return SELF.test(t) ? 'self' : CHILD.test(t) ? 'child' : null
+}

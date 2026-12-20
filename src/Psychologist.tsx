@@ -3,6 +3,7 @@ import type { CarePlan, Explore, FamilyReport, MedEvent, Member, PsychCheck, Ses
 import { ArticleCard, type Article, type Result } from './Research'
 import { uid } from './store'
 import { gad2, phq2 } from './rules'
+import { crisisWords } from './urgent'
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -144,8 +145,9 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
   const send = async (q: string, opts: { voice?: boolean; image?: string } = {}) => {
     q = q.trim()
     if ((!q && !opts.image) || busy) return
-    const nonverbal = cam === 'on' ? await look() : undefined
-    let msgs: SessionMsg[] = [...s.messages, { role: 'user', text: q || 'Şəkil əlavə etdim', at: now(), ...opts, ...(nonverbal ? { nonverbal } : {}) }]
+    const crisis = crisisWords(q) ?? undefined // the help box appears with the message itself: no camera, no AI, no network before it
+    const nonverbal = cam === 'on' && !crisis ? await look() : undefined
+    let msgs: SessionMsg[] = [...s.messages, { role: 'user', text: q || 'Şəkil əlavə etdim', at: now(), ...opts, ...(nonverbal ? { nonverbal } : {}), ...(crisis ? { crisis } : {}) }]
     const voiceReply = autoRead || !!opts.voice // səsli mesaja səsli cavab
     save(msgs); setText(''); setErr('')
     try {
@@ -271,7 +273,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
             {m.image && <p className="msub">🖼 Şəklin təsviri: {m.image}</p>}
             <p>{m.text}</p>
             {m.nonverbal && <details className="nv"><summary>📷 Görünən davranış</summary><ul>{m.nonverbal.map((c, j) => <li key={j}>{c}</li>)}</ul></details>}
-            {m.crisis && (
+            {m.crisis && !(m.role === 'ai' && s.messages[i - 1]?.crisis === m.crisis) && (
               <div className="alertbox danger">
                 {m.crisis === 'child'
                   ? <><b>Uşağın təhlükəsizliyi birinci:</b> <a className="callbtn" href="tel:116111">📞 116 111</a> Uşaq Qaynar Xətti (24 saat) · təcili: <a href="tel:102">102</a> / <a href="tel:103">103</a></>
