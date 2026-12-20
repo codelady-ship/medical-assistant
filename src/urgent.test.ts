@@ -13,3 +13,8 @@ describe('103 banner, shown before any AI answer', () => {
 describe('crisis words in the psychologist chat, checked without the AI', () => {
   it.each([['İntihar haqqında düşünürəm', 'self'], ['ÖLMƏK İSTƏYİRƏM', 'self'], ['INTIHAR', 'self'], ['Uşağı QAPIYA BAĞLAYIB', 'child'], ['uşağımı döyürəm', 'child'], ['Uşağı vurdum, yaşamaq istəmirəm', 'self'], ['Salam', null], ['', null]])('%s → %s', (text, crisis) => expect(crisisWords(text)).toBe(crisis))
 })
+
+it('warns for other common phrases and in English, not for everyday ones', () => {
+  for (const t of ['Sinəm ağrıyır', 'ürəyim çox ağrıyır', 'nəfəsi daralır', 'nəfəs almaqda çətinlik çəkir', 'Cannot breathe', "can't breathe", 'chest pain', 'unbearable pain', 'She fainted', 'shortness of breath']) expect(isUrgent(t), t).toBe(true)
+  for (const t of ['my knee hurts a little', 'mild pain in the hand', 'dizim ağrıyır', 'breathing is fine', 'ürəyim istəyir']) expect(isUrgent(t), t).toBe(false)
+})

@@ -31,15 +31,28 @@ test('a relative shows where it hurts for a patient who cannot speak; the doctor
   await ok(page)
   await card.getByRole('button', { name: 'Yadda saxla' }).click()
   await expect(card.locator('.painlog li')).toContainText(['qarnın aşağısı, sol diz (arxa) · Deyə bilmir'])
-  await expect(card.locator('.painlog')).toContainText('yaxını')
+  await expect(card.locator('.painlog')).toContainText('yaxını: Qızı (demo)')
+  await expect(card.getByText('Saxlanıldı.')).toBeVisible()
+  await card.getByLabel(/öz sözləri/).fill('nəfəsi daralır')
+  await expect(card.getByText('Saxlanıldı.')).toHaveCount(0) // not beside something unsaved
+  await expect(card.getByRole('link', { name: /103/ }).last()).toBeInViewport()
+  await card.getByLabel(/öz sözləri/).fill('')
 
   await card.getByRole('button', { name: 'Dözülməz' }).click()
-  await expect(card.getByRole('link', { name: /103/ })).toBeVisible()
+  await expect(card.getByRole('link', { name: /103/ }).first()).toBeVisible()
   await card.getByRole('button', { name: 'Ön', exact: true }).click()
   await card.locator('[data-place="front:head"]').click()
   await card.getByRole('button', { name: 'Yadda saxla' }).click()
-  await expect(card.getByRole('link', { name: /103/ })).toBeVisible() // stays after saving
-  await card.locator('.painlog li').first().getByRole('button', { name: 'Səhv yazılıb' }).click()
+  await expect(card.getByRole('link', { name: /103/ }).last()).toBeInViewport()
+  await card.locator('[data-place="front:hand:L"]').click()
+  await card.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(card.locator('.painlog li').first()).toContainText('sol əl · gücü qeyd edilməyib') // not the same as "cannot say"
+  await expect(card.getByRole('link', { name: /103/ }).last()).toBeInViewport() // an ordinary note does not remove it
+  await card.locator('.painlog li').first().getByRole('button', { name: 'Səhv yazılıb: sol əl' }).click()
+  await card.getByRole('button', { name: 'Xeyr, saxla' }).click()
+  await expect(card.locator('.painlog .off')).toHaveCount(0)
+  await card.locator('.painlog li').first().getByRole('button', { name: 'Səhv yazılıb: sol əl' }).click()
+  await card.getByRole('button', { name: 'Bəli, səhv kimi işarələ' }).click()
   await expect(card.locator('.painlog .off')).toContainText('səhv kimi işarələnib')
   await ok(page)
 
@@ -47,6 +60,13 @@ test('a relative shows where it hurts for a patient who cannot speak; the doctor
   await page.locator('#pf').fill('5ABC123'); await page.locator('#pf').press('Enter')
   await expect(card.locator('.painlog')).toContainText('inildəyir')
   await expect(card.getByRole('button')).toHaveCount(0) // read only
+  await switchUser(page, '5ABC123', 'Ailə / pasiyent') // a relative on the patient's own phone
+  await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
+  await expect(card.getByLabel('inildəyir')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Yaxını', exact: true }).click()
+  await card.getByLabel('inildəyir').check()
+  await card.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(card.locator('.painlog li').first()).toContainText('yaxını')
   await switchUser(page, '4NRS004', 'Tibb bacısı (demo)')
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   await expect(card.locator('.painlog')).toContainText('qarnın aşağısı')

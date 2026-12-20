@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import { localNow } from '../nurse/nurse'
 import { uid } from '../store'
-import { addPain, key, markWrong, needsHelpNow, painOf, placesOf, type Author, type Feel, type Level, type PainReport, type Part, type Place, type Sign } from './pain'
+import { addPain, key, markWrong, needsHelpNow, painOf, placesOf, type Author, type Feel, type Level, type PainReport, type Part, type Place, type Sign, type Strength } from './pain'
 import { AUTHORS, FEELS, LEVELS, SIGNS, painText, placeName } from './text'
 
 /** x, y, width, height; paired parts are drawn for the left edge of the picture and mirrored. */
@@ -32,21 +32,28 @@ const Face = ({ level }: { level: Level }) => (
 )
 
 /** On the patient's page. `by` missing = read only (doctor). */
-export function PainCard({ memberId, fin, by, list, onChange }: { memberId: string; fin: string; by?: Author; list: PainReport[]; onChange?: (f: (l: PainReport[]) => PainReport[]) => void }) {
+export function PainCard({ memberId, fin, by: login, byName, list, onChange }: { memberId: string; fin: string; by?: Author; byName?: string; list: PainReport[]; onChange?: (f: (l: PainReport[]) => PainReport[]) => void }) {
   const { lang } = useI18n(); const s = painText(lang); const name = (k: string) => placeName(lang, k)
   const [view, setView] = useState<Place['view']>('front'); const [places, setPlaces] = useState<string[]>([])
-  const [level, setLevel] = useState<Level | null>(null); const [cannot, setCannot] = useState(false)
+  const [level, setLevel] = useState<Strength>(null)
+  // a relative often holds the patient's own phone: ask, so that their words are not shown as the patient's
+  const [helper, setHelper] = useState(false); const by: Author | undefined = login === 'self' && helper ? 'relative' : login
+  const [sure, setSure] = useState(''); const help = useRef<HTMLDivElement>(null)
   const [feels, setFeels] = useState<Feel[]>([]); const [signs, setSigns] = useState<Sign[]>([]); const [note, setNote] = useState('')
   const [err, setErr] = useState(false); const [saved, setSaved] = useState(false); const [alarm, setAlarm] = useState(false)
-  const x = { memberId, byFin: fin, by: by ?? 'relative', places, level, feels, signs, note }
+  const x = { memberId, byFin: fin, by: by ?? 'relative', byName: login === 'self' ? undefined : byName, places, level, feels, signs: by === 'self' ? [] : signs, note }
+  const touched = () => { setErr(false); setSaved(false) }
   const urgent = alarm || needsHelpNow(x)
-  const pick = (k: string) => { setPlaces((l) => toggle(l, k)); setErr(false); setSaved(false) }
+  const pick = (k: string) => { setPlaces((l) => toggle(l, k)); touched() }
+  // the 103 button must be on the screen, not only in the page
+  const showHelp = (block: ScrollLogicalPosition) => setTimeout(() => help.current?.scrollIntoView({ block }))
   const save = () => {
     const at = localNow(); const id = uid()
-    if (!addPain([], x, id, at)) return setErr(true)
+    if (!addPain([], x, id, at)) { setSaved(false); return setErr(true) }
     onChange?.((l) => addPain(l, x, id, at) ?? l)
-    setAlarm(needsHelpNow(x)) // the 103 message must not vanish because the form was cleared
-    setPlaces([]); setLevel(null); setCannot(false); setFeels([]); setSigns([]); setNote(''); setErr(false); setSaved(true)
+    setAlarm((a) => a || needsHelpNow(x)) // once shown, 103 stays until the page is left
+    setPlaces([]); setLevel(null); setFeels([]); setSigns([]); setNote(''); setErr(false); setSaved(true)
+    if (urgent) showHelp('center')
   }
   const items = painOf(list, memberId)
   return (
@@ -54,6 +61,10 @@ export function PainCard({ memberId, fin, by, list, onChange }: { memberId: stri
       {by && <>
         <h3>{s.title}</h3>
         <p>{s.lead}</p>
+        {login === 'self' && <div className="row" role="group" aria-labelledby="pain-who">
+          <p id="pain-who"><b>{s.filler}</b></p>
+          {([false, true] as const).map((h) => <button key={String(h)} aria-pressed={helper === h} className={helper === h ? 'primary' : ''} onClick={() => { setHelper(h); touched() }}>{h ? s.relative : s.patient}</button>)}
+        </div>}
         <div className="row" role="group" aria-label={s.view}>
           {(['front', 'back'] as const).map((v) => <button key={v} aria-pressed={view === v} className={view === v ? 'primary' : ''} onClick={() => setView(v)}>{s[v]}</button>)}
         </div>
@@ -69,26 +80,33 @@ export function PainCard({ memberId, fin, by, list, onChange }: { memberId: stri
         <div role="group" aria-labelledby="pain-how">
           <p id="pain-how"><b>{s.how}</b></p>
           <div className="faces">
-            {([1, 2, 3, 4] as const).map((n) => <button key={n} aria-pressed={level === n} className={level === n ? 'primary' : ''} onClick={() => { setLevel(level === n ? null : n); setCannot(false); setSaved(false) }}><Face level={n} /><span>{LEVELS[lang][n]}</span></button>)}
-            <button aria-pressed={cannot} className={cannot ? 'primary' : ''} onClick={() => { setCannot(!cannot); setLevel(null); setSaved(false) }}><span>{s.cannot}</span></button>
+            {([1, 2, 3, 4] as const).map((n) => <button key={n} aria-pressed={level === n} className={level === n ? 'primary' : ''} onClick={() => { setLevel(level === n ? null : n); touched() }}><Face level={n} /><span>{LEVELS[lang][n]}</span></button>)}
+            <button aria-pressed={level === 'cannot'} className={level === 'cannot' ? 'primary' : ''} onClick={() => { setLevel(level === 'cannot' ? null : 'cannot'); touched() }}><span>{s.cannot}</span></button>
           </div>
         </div>
         {urgent && <div className="alertbox danger" role="alert"><p>{s.urgent}</p><a className="callbtn" href="tel:103">📞 103</a></div>}
-        <fieldset><legend>{s.feel}</legend>{(Object.keys(FEELS[lang]) as Feel[]).map((f) => <label key={f} className="check"><input type="checkbox" checked={feels.includes(f)} onChange={() => setFeels(toggle(feels, f))} /> {FEELS[lang][f]}</label>)}</fieldset>
-        {by !== 'self' && <fieldset><legend>{s.signs}</legend>{(Object.keys(SIGNS[lang]) as Sign[]).map((f) => <label key={f} className="check"><input type="checkbox" checked={signs.includes(f)} onChange={() => { setSigns(toggle(signs, f)); setErr(false) }} /> {SIGNS[lang][f]}</label>)}</fieldset>}
-        <label>{s.note} <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <fieldset><legend>{s.feel}</legend>{(Object.keys(FEELS[lang]) as Feel[]).map((f) => <label key={f} className="check"><input type="checkbox" checked={feels.includes(f)} onChange={() => { setFeels(toggle(feels, f)); touched() }} /> {FEELS[lang][f]}</label>)}</fieldset>
+        {by !== 'self' && <fieldset><legend>{s.signs}</legend>{(Object.keys(SIGNS[lang]) as Sign[]).map((f) => <label key={f} className="check"><input type="checkbox" checked={signs.includes(f)} onChange={() => { setSigns(toggle(signs, f)); touched() }} /> {SIGNS[lang][f]}</label>)}</fieldset>}
+        <label>{s.note} <textarea rows={2} maxLength={300} value={note} onChange={(e) => { setNote(e.target.value); touched(); if (!urgent && needsHelpNow({ ...x, note: e.target.value })) showHelp('nearest') }} /></label>
         {err && <p className="error" role="alert">{s.empty}</p>}
         <p role="status">{saved ? s.saved : ''}</p>
+        {/* the same warning beside Save: on a phone the first one is already off the screen here */}
+        {urgent && <div className="alertbox danger" ref={help}><p>{s.urgent}</p><a className="callbtn" href="tel:103">📞 103</a></div>}
         <button className="primary big" onClick={save}>{s.save}</button>
       </>}
-      <h3>{s.history}</h3>
+      <h3 id="pain-history" tabIndex={-1}>{s.history}</h3>
       {!items.length ? <p>{s.none}</p> : <ul className="doselog painlog">{items.map((r) => (
         <li key={r.id} className={r.wrong ? 'off' : undefined}>
-          <p><b>{r.places.map(name).join(', ') || s.notSaid}</b> · {r.level ? LEVELS[lang][r.level] : s.cannot}</p>
-          <p className="msub">{r.at.replace('T', ' ')} · {AUTHORS[lang][r.by]}</p>
+          <p><b>{r.places.map(name).join(', ') || s.notSaid}</b> · {r.level === 'cannot' ? s.cannot : r.level ? LEVELS[lang][r.level] : s.strengthOpen}</p>
+          <p className="msub">{r.at.replace('T', ' ')} · {AUTHORS[lang][r.by]}{r.byName ? `: ${r.byName}` : ''}</p>
           {(r.feels.length > 0 || r.signs.length > 0) && <p>{[...r.feels.map((f) => FEELS[lang][f]), ...r.signs.map((f) => SIGNS[lang][f])].join(', ')}</p>}
           {r.note && <p>“{r.note}”</p>}
-          {r.wrong ? <p className="badge warn">{s.marked}</p> : by && r.byFin === fin && <button onClick={() => onChange?.((l) => markWrong(l, r.id, fin, localNow()))}>{s.wrong}</button>}
+          {r.wrong ? <p className="badge warn">{s.marked}</p> : by && r.byFin === fin && (sure === r.id ? (
+            <div className="row">
+              <button autoFocus onClick={() => { onChange?.((l) => markWrong(l, r.id, fin, localNow())); setSure(''); setTimeout(() => document.getElementById('pain-history')?.focus()) }}>{s.sureWrong}</button>
+              <button onClick={() => { setSure(''); setTimeout(() => document.getElementById('wrong-' + r.id)?.focus()) }}>{s.keep}</button>
+            </div>
+          ) : <button id={'wrong-' + r.id} aria-label={`${s.wrong}: ${r.places.map(name).join(', ') || s.notSaid}, ${r.at.replace('T', ' ')}`} onClick={() => setSure(r.id)}>{s.wrong}</button>)}
         </li>
       ))}</ul>}
       <p className="hint">{s.who}</p>

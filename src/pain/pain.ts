@@ -8,17 +8,20 @@ export type Side = 'R' | 'L' // the patient's own right and left
 export type Part = 'head' | 'neck' | 'chest' | 'upper' | 'lower' | 'shoulder' | 'arm' | 'hand' | 'thigh' | 'knee' | 'leg' | 'foot'
 export interface Place { view: 'front' | 'back'; part: Part; side?: Side }
 export type Level = 1 | 2 | 3 | 4
+/** 'cannot' = the patient could not say; null = nobody answered. The doctor must be able to tell them apart. */
+export type Strength = Level | 'cannot' | null
 export type Feel = 'sharp' | 'burning' | 'pressing' | 'throbbing' | 'cramping'
 export type Sign = 'face' | 'moan' | 'holds' | 'restless'
 export type Author = 'self' | 'relative' | 'nurse'
 export interface PainReport {
   id: string; memberId: string; byFin: string; by: Author
+  byName?: string // which relative or nurse, as it was at that time
   at: string // local time, YYYY-MM-DDTHH:MM
-  places: string[]; level: Level | null // null = the patient could not say
+  places: string[]; level: Strength
   feels: Feel[]; signs: Sign[]; note: string
   wrong?: string // when the author marked it as a mistake; it stays visible
 }
-export type PainInput = Pick<PainReport, 'memberId' | 'byFin' | 'by' | 'places' | 'level' | 'feels' | 'signs' | 'note'>
+export type PainInput = Pick<PainReport, 'memberId' | 'byFin' | 'by' | 'byName' | 'places' | 'level' | 'feels' | 'signs' | 'note'>
 
 const PAIRED: Part[] = ['shoulder', 'arm', 'hand', 'thigh', 'knee', 'leg', 'foot']
 const PARTS: Part[] = ['head', 'neck', 'chest', 'upper', 'lower', ...PAIRED]
@@ -40,4 +43,4 @@ export function addPain(list: PainReport[], x: PainInput, id: string, at: string
 /** Only the author, once; nothing is erased. */
 export const markWrong = (list: PainReport[], id: string, fin: string, at: string) =>
   list.map((r) => (r.id === id && r.byFin === fin && !r.wrong ? { ...r, wrong: at } : r))
-export const painOf = (list: PainReport[], memberId: string) => list.filter((r) => r.memberId === memberId).sort((a, b) => b.at.localeCompare(a.at))
+export const painOf = (list: PainReport[], memberId: string) => list.filter((r) => r.memberId === memberId).reverse().sort((a, b) => b.at.localeCompare(a.at))

@@ -9,7 +9,7 @@ describe('pain notes', () => {
   it('need a place or something observed; unknown places and repeats are dropped', () => {
     expect(addPain([], input({ places: [] }), '1', 'T')).toBeNull()
     expect(addPain([], input({ places: ['front:tail'] }), '1', 'T')).toBeNull()
-    expect(addPain([], input({ places: [], signs: ['moan'], level: null }), '1', 'T')).toHaveLength(1)
+    expect(addPain([], input({ places: [], signs: ['moan'], level: 'cannot' }), '1', 'T')).toHaveLength(1)
     expect(addPain([], input({ places: ['front:lower', 'front:lower', 'x'] }), '1', 'T')![0].places).toEqual(['front:lower'])
   })
   it('only the author marks a mistake, once, and nothing is erased', () => {
@@ -22,6 +22,7 @@ describe('pain notes', () => {
   it('lists one patient, newest first', () => {
     const l = addPain(addPain(addPain([], input(), '1', '2026-12-19T09:00')!, input({ memberId: 'other' }), '2', '2026-12-20T08:00')!, input(), '3', '2026-12-20T09:00')!
     expect(painOf(l, 'm').map((r) => r.id)).toEqual(['3', '1'])
+    expect(painOf(addPain(l, input(), '4', '2026-12-20T09:00')!, 'm').map((r) => r.id)).toEqual(['4', '3', '1']) // same minute: the later one first
   })
   it('shows 103 for the strongest pain, the chest and urgent words, not for an ordinary note', () => {
     expect(needsHelpNow(input())).toBe(false)
