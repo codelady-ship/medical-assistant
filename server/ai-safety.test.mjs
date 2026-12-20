@@ -112,6 +112,32 @@ describe('checkRx (prescription reminders)', () => {
     expect(results[1].incomplete).toContain('Birinci, Üçüncü')
   })
 
+  it('swapped or shifted numbers and similar names never give a drug someone else\'s ingredient', async () => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {} }] }]])
+    const names = async (items, drugs, meds = []) => {
+      geminiMock.mockReset(); geminiMock.mockResolvedValueOnce({ items }).mockResolvedValue({ reminders: [] })
+      return (await checkRx({ drugs, patient: { ...patient, currentMeds: meds } })).results.map((r) => r.ingredients)
+    }
+    const N = { input: 'Nurofen', ingredients: ['ibuprofen'] }, V = { input: 'VARFARİN', ingredients: ['warfarin'] }
+    expect(await names([{ i: 2, ...N }, { i: 1, ...V }], ['Nurofen', 'Varfarin'])).toEqual([['ibuprofen'], ['warfarin']])
+    expect(await names([{ i: 0, ...N }, { i: 1, ...V }], ['Nurofen', 'Varfarin'])).toEqual([['ibuprofen'], ['warfarin']])
+    expect(await names([{ i: 1, input: 'Vitamin C', ingredients: ['ascorbic acid'] }], ['Vitamin C', 'Vitamin K'])).toEqual([['ascorbic acid'], []])
+    expect(await names([{ i: 1, input: 'Nurofen 400', ingredients: ['ibuprofen'] }], ['Nurofen'])).toEqual([['ibuprofen']])
+    expect(await names([{ i: 1, input: 'Varfarin (hazırda qəbul edir)', ingredients: ['warfarin'] }], ['Nurofen'], ['Varfarin'])).toEqual([[]])
+  })
+
+  it('five drugs are checked at most three at a time and keep their order', async () => {
+    stubFetch([['api.fda.gov', { results: [{ contraindications: [LABEL_TEXT], openfda: {} }] }]])
+    const drugs = ['A1', 'B2', 'C3', 'D4', 'E5']
+    let active = 0, most = 0
+    geminiMock.mockResolvedValueOnce({ items: drugs.map((input, i) => ({ i: i + 1, input, ingredients: ['x' + i] })) }).mockImplementation(async () => {
+      most = Math.max(most, ++active); await new Promise((r) => setTimeout(r, 5 * (5 - active))); active--; return { reminders: [] }
+    })
+    const { results, timing } = await checkRx({ drugs, patient })
+    expect(results.map((r) => r.drug)).toEqual(drugs); expect(most).toBe(3)
+    expect(Object.keys(timing)).toEqual(['names', 'labels', 'compare'])
+  })
+
   it('a drug the model cannot map, or with no official label, is never marked verified', async () => {
     stubFetch([['api.fda.gov', { error: 'not found' }, 404]])
     geminiMock.mockResolvedValueOnce({ items: [
