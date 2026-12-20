@@ -42,9 +42,10 @@ import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
 import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/PsychCards'
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
+import { CareFinder } from './care/CareFinder'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
-type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
+type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
 
 const SIZES = [20, 24, 30]
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
@@ -142,6 +143,7 @@ export default function App() {
         <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
         <nav className="navlinks" aria-label={t('nav.menu')}>
           {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
+          <button onClick={() => setScreen({ name: 'care' })}>{t('nav.care')}</button>
           <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'advisor' })}>{t('nav.ai')}</button>}
@@ -184,7 +186,8 @@ export default function App() {
             onResume: async () => { const r = await uploadBackup(keys, db, true); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
           } : undefined} />}
 
-        {!user && screen.name !== 'support' && screen.name !== 'dataNote' && (
+        {screen.name === 'care' && <CareFinder pros={db.pros} stock={db.pharmacy.stock ?? []} onBack={() => setScreen({ name: 'home' })} />}
+        {!user && screen.name !== 'support' && screen.name !== 'dataNote' && screen.name !== 'care' && (
           <div className="landing">
             <Hero onStart={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}
               onHow={() => document.getElementById('nece')?.scrollIntoView({ behavior: 'smooth' })} />

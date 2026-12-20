@@ -68,7 +68,7 @@ export const DEMO_PROS: Pro[] = [
   { id: 'p2', fin: '1PSY002', kind: 'psixoloq', name: 'Leyla Həsənova (demo)', specialty: 'Ailə və uşaq psixoloqu', license: 'DEMO-PSY-0002', verified: true,
     hospital: 'Demo Psixoloji Mərkəz', sector: 'özəl', address: 'Bakı (demo ünvan)', hours: [2, 4, 6].map((day) => ({ day, from: '10:00', to: '18:00' })), modes: ['onlayn', 'oflayn'], price: 50, slotMin: 50,
     bio: 'Valideyn–uşaq münasibətləri, doğuşdan sonrakı depressiya, ailə seansları. KDT və sübut əsaslı valideynlik proqramları.', education: 'Psixologiya magistri (demo), KDT sertifikatı',
-    works: [{ title: 'Yeni valideynlərdə stress: qrup proqramı nəticələri (demo)', year: 2025 }], languages: ['az', 'tr'], demo: true },
+    works: [{ title: 'Yeni valideynlərdə stress: qrup proqramı nəticələri (demo)', year: 2025 }], languages: ['az', 'tr', 'en'], demo: true },
   { id: 'p3', fin: '1DOC003', kind: 'həkim', name: 'Dr. Rauf Quliyev (demo)', specialty: 'Nefroloq — böyrək, dializ', license: 'DEMO-NEF-0003', verified: false,
     hospital: 'Demo Dializ Mərkəzi', sector: 'dövlət', address: 'Sumqayıt (demo ünvan)', hours: WEEK.map((day) => ({ day, from: '14:00', to: '18:00' })), modes: ['oflayn'], price: 35, slotMin: 30,
     bio: 'Hemodializ xəstələrinin izlənməsi, maye və təzyiq nəzarəti.', education: 'Tibb Universiteti (demo), nefrologiya', works: [], languages: ['az', 'ru'], demo: true },
@@ -123,7 +123,7 @@ export function load(rawOverride?: string): DB {
     const raw = rawOverride ?? localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl' })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy() }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy() }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

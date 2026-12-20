@@ -6,6 +6,7 @@ import { TOPICS, ROLE_TITLES } from '../src/supportContent.ts'
 import { gemini, hasKey, modelName } from './gemini.mjs'
 import { analyze, describeImage, extractDocument, questions } from './evidence.mjs'
 import { checkRx } from './rx.mjs'
+import { readStock } from './stock.mjs'
 import { cloudRoutes } from './cloud.mjs'
 import { recoveryRoutes } from './recovery.mjs'
 import { deletionRoutes } from './deletion.mjs'
@@ -88,6 +89,10 @@ const routes = {
       currentMeds: (Array.isArray(p.currentMeds) ? p.currentMeds : []).map((m) => String(m).slice(0, 100)).slice(0, 30),
       recent: p.recent ? String(p.recent).slice(0, 500) : undefined,
     } })
+  },
+  '/api/pharmacy/read-stock': async ({ data, mime }) => {
+    if (typeof data !== 'string' || !data || mime !== 'application/pdf') throw bad('PDF faylı seçin')
+    return readStock({ data }) // fayl saxlanılmır
   },
   '/api/evidence/read-file': async ({ data, mime }) => {
     if (!data || !mime) throw bad('Fayl lazımdır')
