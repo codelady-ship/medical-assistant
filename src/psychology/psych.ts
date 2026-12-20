@@ -15,7 +15,7 @@ export interface PsychData { grants: PsychGrant[]; notes: PsychNote[]; homework:
 
 export const emptyPsych = (): PsychData => ({ grants: [], notes: [], homework: [], chronic: [] })
 
-export type Viewer = { fin: string; role: 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist'; isPatient: boolean }
+export type Viewer = { fin: string; role: 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist' | 'nurse'; isPatient: boolean }
 
 export const hasGrant = (d: PsychData, memberId: string, fin: string, scope: PsychGrant['scope']) =>
   d.grants.some((g) => g.memberId === memberId && g.granteeFin === fin && g.scope === scope)

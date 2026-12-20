@@ -650,3 +650,14 @@ table.changes td.changed { font-weight: 700; }
 .caremap-zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
 .caremap-zoom button { width: 44px; min-height: 44px; padding: 0; background: #fff; color: #0b3558; font-size: 22px; }
 .caremap-credit { position: absolute; right: 0; bottom: 0; background: rgba(255, 255, 255, .9); color: #0b3558; font-size: 12px; padding: 2px 8px; }
+
+/* Nurse desk */
+.nursedesk label, .nursecard label { display: block; margin: .5rem 0; }
+.nursedesk .memberrow { width: 100%; }
+.nursegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 1rem; }
+.doselog { list-style: none; padding: 0; }
+.doselog li { padding: .75rem 0; border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.doselog .off > p:first-child { text-decoration: line-through; }
+.doselog .badge { white-space: normal; }
+.signbox { border: 2px solid var(--border); border-radius: var(--radius-control); padding: .75rem; }
+.workstats th, .workstats td { text-align: left; padding: .35rem .75rem .35rem 0; }

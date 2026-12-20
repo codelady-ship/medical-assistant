@@ -24,7 +24,7 @@ import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
 import { PinLogin, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
-import { deleteBackup, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
+import { deleteBackup, deriveKeys, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
@@ -43,6 +43,7 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
+import { GivenList, NurseCard, NurseDesk } from './nurse/NurseDesk'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
@@ -253,6 +254,10 @@ export default function App() {
         {user?.role === 'pharmacist' && screen.name === 'home' && (
           <PharmacyDesk fin={user.fin} rxs={db.prescriptions} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />
         )}
+        {user?.role === 'nurse' && screen.name === 'home' && (
+          <NurseDesk key={user.fin} sign={async (pin) => !!keys && (await deriveKeys(user.fin, pin)).auth === keys.auth} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={(nurse) => update({ ...db, nurse })}
+            onAddReading={(r) => addReading(r) !== null} />
+        )}
         {user?.role === 'researcher' && screen.name === 'home' && (
           <ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} />
         )}
@@ -310,7 +315,7 @@ export default function App() {
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <PsychWorkspace fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
+          <PsychWorkspace extra={(id) => <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
         )}
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
           <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
@@ -368,6 +373,7 @@ export default function App() {
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
+              <NurseCard member={m} fin={user.fin} data={db.nurse} onChange={(nurse) => update({ ...db, nurse })} />
               <PsychPatientCard onDataNote={() => openNote('dn-link-psych')} member={m} pros={db.pros} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })}
                 viewer={{ fin: user.fin, role: user.role, isPatient: user.role === 'family' && m.fin === user.fin }} />
               <ChronicCard member={m} readings={db.readings} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}

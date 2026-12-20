@@ -7,7 +7,8 @@ const TIER_TEXT: Record<Tier, string> = { private: 'Şəxsi (yalnız müəllif)'
 const id = () => Math.random().toString(36).slice(2, 10)
 
 /** #12 A156/A157/A160/A162 — psychologist workspace: only patients who granted access are listed. */
-export function PsychWorkspace({ fin, members, data, today, onChange }: {
+export function PsychWorkspace({ fin, members, data, today, onChange, extra }: {
+  extra?: (memberId: string) => React.ReactNode
   fin: string; members: Member[]; data: PsychData; today: string; onChange: (d: PsychData) => void
 }) {
   const mine = members.filter((m) => data.grants.some((g) => g.memberId === m.id && g.granteeFin === fin && g.scope === 'psychology'))
@@ -30,6 +31,7 @@ export function PsychWorkspace({ fin, members, data, today, onChange }: {
           <ul aria-label="Psixoloji qeydlər" className="list">
             {notes.map((n) => <li key={n.id}><span className="badge">{TIER_TEXT[n.tier]}</span> {n.body} <small>{n.at}</small></li>)}
           </ul>
+          {m && extra?.(m.id)}
           <label htmlFor="pw-tier">Qeydin səviyyəsi</label>
           <select id="pw-tier" value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
             {(Object.keys(TIER_TEXT) as Tier[]).map((t) => <option key={t} value={t}>{TIER_TEXT[t]}</option>)}
@@ -84,7 +86,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
       <h3 id="pp-h">Psixoloji dəstək (məxfi)</h3>
       {viewer.isPatient && (
         <>
-          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
+          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. O, sizə verilən dərmanların siyahısını da görür. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
           <label htmlFor="pp-fin">Mütəxəssisin FİN kodu</label>
           <input id="pp-fin" value={fin} onChange={(e) => setFin(e.target.value)} />
           <div className="row">

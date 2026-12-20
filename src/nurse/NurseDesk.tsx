@@ -1,0 +1,228 @@
+import { useState } from 'react'
+import type { DialysisReading, Member } from '../types'
+import { useI18n } from '../i18n/I18n'
+import { isValidFin, normFin, uid } from '../store'
+import { num, validate, type Draft } from '../dialysis/entry'
+import { allow, cancelDose, dayLog, findPatient, giveDose, hasConsent, localNow, mayConsent, myPatients, nurseName, patientLog, withdraw, type DoseError, type GivenDose, type NurseData } from './nurse'
+import { nurseStats, yearsWorked } from './stats'
+import { WorkStats } from './WorkStats'
+import { nurseText } from './text'
+
+const useText = () => nurseText(useI18n().lang)
+/** Asks for the PIN again; false = wrong. */
+export type Sign = (pin: string) => Promise<boolean>
+const clock = (at: string) => at.replace('T', ' ')
+
+/** Medicines given. `me` = a nurse who may cancel own entries; without it the list is read-only. */
+function Log({ items, data, me, sign, nameOf, onChange }: { sign?: Sign; items: GivenDose[]; data: NurseData; me?: string; nameOf?: (id: string) => string; onChange?: (d: NurseData) => void }) {
+  const s = useText()
+  const [open, setOpen] = useState('')
+  const [reason, setReason] = useState('')
+  const [pin, setPin] = useState(''); const [state, setState] = useState<'' | 'busy' | 'wrong'>('')
+  const show = (id: string) => { setOpen(id); setReason(''); setPin(''); setState('') }
+  const cancel = async (id: string) => {
+    if (!me || !sign) return
+    setState('busy')
+    const ok = await sign(pin).catch(() => false)
+    setPin('')
+    if (!ok) return setState('wrong')
+    const r = cancelDose(data, me, id, reason, localNow(), 'DEMO-PIN')
+    if (r) { onChange?.(r); show('') }
+  }
+  return (
+    <ul className="doselog">
+      {items.map((g) => (
+        <li key={g.id} className={g.cancelled ? 'off' : undefined}>
+          <p><b>{g.drug}</b>, {g.dose}{nameOf ? <> → <b>{nameOf(g.memberId)}</b></> : null}</p>
+          <p className="msub">{clock(g.at)} · {s.by}: {nurseName(data, g.nurseFin)}{g.note ? ` · ${g.note}` : ''}</p>
+          {g.cancelled && <p className="badge warn">{s.cancelled}: {g.cancelled.reason} · {clock(g.cancelled.at)} · {s.signed}</p>}
+          {me === g.nurseFin && !g.cancelled && (open === g.id ? (
+            <div role="group" aria-label={s.signTitle} className="signbox">
+              <p className="hint">{s.signHint}</p>
+              <label>{s.reason} <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
+              <label>{s.pin} <input type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setState('') }} /></label>
+              {state === 'wrong' && <p className="error" role="alert">{s.wrongPin}</p>}
+              <div className="row">
+                <button onClick={() => cancel(g.id)} disabled={reason.trim().length < 3 || pin.length !== 4 || state === 'busy'}>{state === 'busy' ? s.signing : s.confirmCancel}</button>
+                <button onClick={() => show('')}>{s.keep}</button>
+              </div>
+            </div>
+          ) : <button aria-label={`${s.cancel}: ${g.drug}, ${clock(g.at)}`} onClick={() => show(g.id)}>{s.cancel}</button>)}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function GiveForm({ member, me, data, onChange }: { member: Member; me: string; data: NurseData; onChange: (d: NurseData) => void }) {
+  const s = useText()
+  const [drug, setDrug] = useState(''); const [dose, setDose] = useState(''); const [note, setNote] = useState('')
+  const [at, setAt] = useState(() => localNow())
+  const [err, setErr] = useState<DoseError | ''>(''); const [ok, setOk] = useState(false)
+  const text: Record<DoseError, string> = { 'no-access': s.eAccess, drug: s.eDrug, dose: s.eDose, time: s.eTime, future: s.eFuture, repeat: s.eRepeat }
+  const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setErr(''); setOk(false) }
+  const save = () => {
+    const r = giveDose(data, me, { memberId: member.id, drug, dose, note, at }, uid(), localNow(), err === 'repeat')
+    if (typeof r === 'string') { setOk(false); return setErr(r) }
+    onChange(r); setErr(''); setOk(true); setDrug(''); setDose(''); setNote(''); setAt(localNow())
+  }
+  return (
+    <section className="card">
+      <h3>{s.give}</h3>
+      <p className="hint">{s.record}</p>
+      <label>{s.drug} <input list="nurse-meds" value={drug} maxLength={100} onChange={edit(setDrug)} /></label>
+      <datalist id="nurse-meds">{(member.meds ?? []).map((m) => <option key={m} value={m} />)}</datalist>
+      <label>{s.dose} <input value={dose} maxLength={60} placeholder={s.doseHint} onChange={edit(setDose)} /></label>
+      <label>{s.at} <input type="datetime-local" value={at} onChange={edit(setAt)} /></label>
+      <label>{s.note} <input value={note} maxLength={200} onChange={edit(setNote)} /></label>
+      {err && <p className="error" role="alert">{text[err]}</p>}
+      <p role="status">{ok ? s.saved : ''}</p>
+      <button className="primary big" onClick={save}>{err === 'repeat' ? s.again : s.save}</button>
+    </section>
+  )
+}
+
+const EMPTY = { weightBefore: '', weightAfter: '', sysBefore: '', diaBefore: '', sysAfter: '', diaAfter: '', pulse: '', ufLiters: '' }
+
+function SessionForm({ me, member, onAdd }: { me: string; member: Member; onAdd: (r: DialysisReading) => boolean }) {
+  const s = useText()
+  const [form, setForm] = useState(EMPTY); const [date, setDate] = useState(() => localNow().slice(0, 10)); const [bad, setBad] = useState(false)
+  const [err, setErr] = useState(''); const [done, setDone] = useState<'' | 'ok' | 'danger'>('')
+  const fields: [keyof typeof EMPTY, string][] = [['weightBefore', s.wBefore], ['weightAfter', s.wAfter], ['sysBefore', s.sysB], ['diaBefore', s.diaB], ['sysAfter', s.sysA], ['diaAfter', s.diaA], ['pulse', s.pulse], ['ufLiters', s.uf]]
+  const save = () => {
+    const d = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(v)])) as Draft
+    const p = validate(d, date, localNow().slice(0, 10))[0]
+    setDone('')
+    if (!date || p) return setErr(!date ? s.eTime : { required: s.eRequired, range: s.eRange, bp: s.eBp, future: s.eFutureDate }[p.code])
+    const danger = onAdd({ ...(d as DialysisReading), id: uid(), memberId: member.id, date, feelsBad: bad, note: '', by: me, source: 'CENTRE', verification: 'UNVERIFIED' })
+    setErr(''); setForm(EMPTY); setBad(false); setDone(danger ? 'danger' : 'ok')
+  }
+  return (
+    <details className="card">
+      <summary><b>{s.add}</b></summary>
+      <label>{s.when} <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <div className="nursegrid">
+        {fields.map(([k, label]) => <label key={k}>{label} <input inputMode="decimal" value={form[k]} onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setErr(''); setDone('') }} /></label>)}
+      </div>
+      <label className="check"><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} /> {s.bad}</label>
+      {err && <p className="error" role="alert">{err}</p>}
+      {done === 'danger' && <div className="alertbox danger" role="alert"><p>{s.danger}</p></div>}
+      <p role="status">{done ? s.sessionSaved : ''}</p>
+      <button className="primary big" onClick={save}>{s.saveSession}</button>
+    </details>
+  )
+}
+
+/** Nurse's home: find by FIN, patients who allowed access, today's medicines, and one patient's record. */
+export function NurseDesk({ sign, fin, members, readings, data, onChange, onAddReading }: {
+  sign: Sign; fin: string; members: Member[]; readings: DialysisReading[]; data: NurseData; onChange: (d: NurseData) => void; onAddReading: (r: DialysisReading) => boolean
+}) {
+  const s = useText()
+  const [query, setQuery] = useState(''); const [miss, setMiss] = useState(false); const [id, setId] = useState('')
+  const [day, setDay] = useState(() => localNow().slice(0, 10))
+  const [name, setName] = useState(data.names[fin] ?? ''); const [named, setNamed] = useState<'' | 'ok' | 'bad'>('')
+  const [since, setSince] = useState(String(data.since[fin] ?? ''))
+  const saveProfile = () => {
+    const y = Number(since)
+    if (since && yearsWorked(y, new Date().getFullYear()) === null) return setNamed('bad')
+    const years = { ...data.since }
+    if (since) years[fin] = y; else delete years[fin]
+    onChange({ ...data, names: { ...data.names, [fin]: name.trim() }, since: years }); setNamed('ok')
+  }
+  const of = (m: Member) => readings.filter((r) => r.memberId === m.id).sort((a, b) => b.date.localeCompare(a.date))
+  const open = (m?: Member) => { setMiss(!m); setId(m?.id ?? ''); if (m) { setQuery(''); window.scrollTo(0, 0) } }
+  const search = () => open(findPatient(data, members, fin, normFin(query)))
+  const patient = members.find((m) => m.id === id && hasConsent(data, m.id, fin))
+  const list = myPatients(data, members, fin)
+  const log = dayLog(data, fin, day); const valid = log.filter((g) => !g.cancelled)
+
+  if (patient) return (
+    <section className="nursedesk">
+      <button onClick={() => setId('')}>← {s.back}</button>
+      <h2>{patient.name}</h2>
+      <p className="msub">FİN {patient.fin}{patient.birthYear ? ` · ${s.born}: ${patient.birthYear}` : ''}</p>
+      <p><b>{s.meds}:</b> {patient.meds?.length ? patient.meds.join(', ') : s.noMeds}</p>
+      <GiveForm member={patient} me={fin} data={data} onChange={onChange} />
+      <section className="card"><h3>{s.log}</h3>
+        {patientLog(data, patient.id).length ? <Log items={patientLog(data, patient.id)} data={data} me={fin} sign={sign} onChange={onChange} /> : <p>{s.logEmpty}</p>}
+      </section>
+      <SessionForm me={fin} member={patient} onAdd={onAddReading} />
+      <h3>{s.dialysis}</h3>
+      <div className="tablewrap" tabIndex={0} role="region" aria-label={s.dialysis}>
+        <table>
+          <thead><tr><th>{s.when}</th><th>{s.weight}</th><th>{s.bpBefore}</th><th>{s.bpAfter}</th><th>{s.pulse}</th><th>{s.source}</th></tr></thead>
+          <tbody>{of(patient).map((r) => (
+            <tr key={r.id}><td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td><td>{r.pulse}</td><td>{s[r.source ?? 'PATIENT']}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  )
+  return (
+    <section className="nursedesk">
+      <h2>{s.title}</h2>
+      <p className="hint">{s.demo}</p>
+      <section className="card">
+        <h3>{s.find}</h3>
+        <label>{s.fin} <input value={query} maxLength={7} autoComplete="off" onChange={(e) => { setQuery(e.target.value.toUpperCase()); setMiss(false) }} onKeyDown={(e) => e.key === 'Enter' && search()} /></label>
+        {miss && <p className="error" role="alert">{s.notFound}</p>}
+        <button className="primary big" onClick={search}>{s.open}</button>
+      </section>
+      <section className="card">
+        <h3>{s.mine}</h3>
+        {!list.length ? <p>{s.none}</p> : <div className="list">{list.map((m) => (
+          <button key={m.id} className="memberrow" onClick={() => open(m)}><span className="mname">{m.name}</span><span className="msub">{s.last}: {of(m)[0]?.date ?? s.noDialysis}</span></button>
+        ))}</div>}
+      </section>
+      <section className="card daylog">
+        <h3>{s.today}</h3>
+        <label>{s.day} <input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        <p>{s.count}: <b>{new Set(valid.map((g) => g.memberId)).size}</b> · {s.doses}: <b>{valid.length}</b></p>
+        {day && log.length ? <Log items={log} data={data} me={fin} sign={sign} nameOf={(mid) => members.find((m) => m.id === mid)?.name ?? ''} onChange={onChange} /> : <p>{s.nobody}</p>}
+      </section>
+      <section className="card">
+        <label>{s.yourName} <input value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setNamed('') }} /></label>
+        <label>{s.since} <input inputMode="numeric" maxLength={4} value={since} onChange={(e) => { setSince(e.target.value.replace(/\D/g, '')); setNamed('') }} /></label>
+        {named === 'bad' && <p className="error" role="alert">{s.badYear}</p>}
+        <p role="status">{named === 'ok' ? s.nameSaved : ''}</p>
+        <button onClick={saveProfile}>{s.saveName}</button>
+        <WorkStats nurse since={data.since[fin]} stats={nurseStats(data, readings, fin)} />
+      </section>
+    </section>
+  )
+}
+
+/** Read-only list for a psychologist the patient has allowed. */
+export function GivenList({ memberId, data }: { memberId: string; data: NurseData }) {
+  const s = useText(); const items = patientLog(data, memberId)
+  return <div className="nursecard"><h3>{s.log}</h3>{items.length ? <Log items={items} data={data} /> : <p>{s.logEmpty}</p>}</div>
+}
+
+/** On the patient's page: medicines given, and (patient or account owner only) which nurses may see and write. */
+export function NurseCard({ member, fin, data, onChange }: { member: Member; fin: string; data: NurseData; onChange: (d: NurseData) => void }) {
+  const s = useText()
+  const [nurse, setNurse] = useState(''); const [bad, setBad] = useState(false)
+  const items = patientLog(data, member.id); const given = data.consents.filter((c) => c.memberId === member.id)
+  const add = () => {
+    const f = normFin(nurse)
+    if (!isValidFin(f) || f === member.fin) return setBad(true)
+    onChange(allow(data, member, fin, f, localNow().slice(0, 10))); setNurse('')
+  }
+  return (
+    <section className="card nursecard">
+      <h3>{s.log}</h3>
+      {items.length ? <Log items={items} data={data} /> : <p>{s.logEmpty}</p>}
+      {mayConsent(member, fin) && <>
+        <h3>{s.allowTitle}</h3>
+        <p className="hint">{s.allowHint}</p>
+        {given.length ? <ul aria-label={s.allowed}>{given.map((c) => (
+          <li key={c.nurseFin} className="row"><span>{nurseName(data, c.nurseFin)} · FİN {c.nurseFin} · {c.at}</span>
+            <button onClick={() => onChange(withdraw(data, member, fin, c.nurseFin))}>{s.withdraw}</button></li>
+        ))}</ul> : <p>{s.nobodyAllowed}</p>}
+        <label>{s.nurseFin} <input value={nurse} maxLength={7} autoComplete="off" onChange={(e) => { setNurse(e.target.value.toUpperCase()); setBad(false) }} /></label>
+        {bad && <p className="error" role="alert">{s.badFin}</p>}
+        <button className="primary" onClick={add}>{s.allow}</button>
+      </>}
+    </section>
+  )
+}

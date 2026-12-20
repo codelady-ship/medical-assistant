@@ -6,11 +6,11 @@ import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startL
 import { ForgotPin } from './recovery/ForgotPin'
 import { recoveryEnabled } from './recovery/recovery'
 
-export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist'
+export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist' | 'nurse'
 const ROLES: { r: Role; t: string; i: string }[] = [
   { r: 'family', t: 'Ailə / pasiyent', i: '👨‍👩‍👧' }, { r: 'doctor', t: 'Həkim', i: '🩺' }, { r: 'psychologist', t: 'Psixoloq', i: '🧠' },
   { r: 'admin', t: 'Admin (demo)', i: '⚙️' }, { r: 'researcher', t: 'Tədqiqatçı (demo)', i: '📊' },
-  { r: 'pharmacist', t: 'Aptekçi (demo)', i: '💊' },
+  { r: 'pharmacist', t: 'Aptekçi (demo)', i: '💊' }, { r: 'nurse', t: 'Tibb bacısı (demo)', i: '🩹' },
 ]
 const KEY = 'medasist.pins'
 const LEN = 4
