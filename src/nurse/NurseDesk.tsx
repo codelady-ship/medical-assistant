@@ -38,7 +38,11 @@ function Log({ items, data, me, sign, nameOf, onChange }: { sign?: Sign; items: 
     const r = await sign(pin).catch((): PinResult => ({ ok: false, left: 0, lockedMs: 0 }))
     if (!alive.current) return // left the page or logged out while the PIN was checked
     setPin('')
-    if (!r.ok) { setState(r.lockedMs ? 'locked' : 'wrong'); setTimeout(() => document.getElementById('sign-pin')?.focus()); return }
+    if (!r.ok) { setState(r.lockedMs ? 'locked' : 'wrong'); setTimeout(() => {
+      // only if the nurse is still at the signature: keys meant for a dose must never land in another field
+      const a = document.activeElement
+      if (a === document.body || a?.closest('.signbox')) document.getElementById('sign-pin')?.focus()
+    }); return }
     onChange?.((cur) => cancelDose(cur, me, id, reason, localNow(), 'DEMO-PIN') ?? cur)
     show(''); setMsg(s.deleted)
     // the signature box is gone; take the focus only if the nurse has not moved on to another field
