@@ -579,7 +579,7 @@ Ziddiyyətlər: A010 (Kafka) ↔ B007 (v1-də Kafka yox) → v1-də Kafka yoxdur
 - [ ] **A258** Patient drug-supply request to a pharmacy when a drug is unavailable <sub>1836-1841, 2363, 2410</sub>
 - [ ] **A259** Supply order statuses: REQUESTED, ACCEPTED, IN_TRANSIT, AVAILABLE, REJECTED, CANCELLED, with patient notification <sub>1840-1841, 2364-2365</sub>
 - [ ] **A260** Stock shown as available only with real-time pharmacy or supplier confirmation <sub>1843, 2366</sub>
-- [ ] **A261** Supply feature is not price comparison <sub>1842</sub>
+- [ ] **A261** Supply feature is not price comparison <sub>1842</sub> — owner decision 2026-12-19: the public care finder may show and sort by the price each pharmacy confirmed (with its date); the supply request itself stays without prices
 - [ ] **A262** Inventory items and supply requests data <sub>2298-2299</sub>
 - [ ] **A263** QR code generated after doctor approves prescription <sub>1416, 1863, 2355</sub>
 - [ ] **A264** QR carries only an opaque, random, expiring, revocable token; no FIN, diagnosis or drug list <sub>1421, 1870, 2359, 2390</sub>

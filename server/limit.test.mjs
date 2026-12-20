@@ -42,7 +42,7 @@ describe('AI budget per address', () => {
 describe('the server applies it', () => {
   it('refuses before the AI is called, names 103, and leaves other visitors alone', async () => {
     for (let i = 0; i < 300; i++) waitFor('4.4.4.4', '/api/ask')
-    for (const p of ['/api/ask', '/api/tts', '/api/psych/turn', '/api/rx/check', '/api/evidence/read-file']) {
+    for (const p of ['/api/ask', '/api/tts', '/api/psych/turn', '/api/rx/check', '/api/evidence/read-file', '/api/pharmacy/read-stock']) {
       const r = await post(p, '4.4.4.4')
       expect(r.status, p).toBe(429)
       expect(Number(r.headers.get('retry-after'))).toBeGreaterThan(0)
