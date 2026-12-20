@@ -43,6 +43,9 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
+import { mayConsent, type NurseData } from './nurse/nurse'
+import { hasGrant } from './psychology/psych'
+import { checkPin } from './pin'
 import { GivenList, NurseCard, NurseDesk } from './nurse/NurseDesk'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
@@ -115,6 +118,8 @@ export default function App() {
   }, [contrast])
 
   const update = (next: typeof db) => { setDb(next); save(next) }
+  /** Applied to the current state, never to a copy taken before a wait (the signature check takes about a second). */
+  const changeNurse = (f: (d: NurseData) => NurseData) => setDb((cur) => { const next = { ...cur, nurse: f(cur.nurse) }; save(next); return next })
   const research = (problem: string) => setScreen({ name: 'research', problem })
 
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
@@ -255,7 +260,7 @@ export default function App() {
           <PharmacyDesk fin={user.fin} rxs={db.prescriptions} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />
         )}
         {user?.role === 'nurse' && screen.name === 'home' && (
-          <NurseDesk key={user.fin} sign={async (pin) => !!keys && (await deriveKeys(user.fin, pin)).auth === keys.auth} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={(nurse) => update({ ...db, nurse })}
+          <NurseDesk key={user.fin} sign={(pin) => checkPin(user.fin, pin, async (p) => !!keys && (await deriveKeys(user.fin, p)).auth === keys.auth)} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={changeNurse}
             onAddReading={(r) => addReading(r) !== null} />
         )}
         {user?.role === 'researcher' && screen.name === 'home' && (
@@ -315,7 +320,7 @@ export default function App() {
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <PsychWorkspace extra={(id) => <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
+          <PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
         )}
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
           <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
@@ -373,7 +378,7 @@ export default function App() {
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
-              <NurseCard member={m} fin={user.fin} data={db.nurse} onChange={(nurse) => update({ ...db, nurse })} />
+              {(user.role === 'doctor' || (user.role === 'family' && mayConsent(m, user.fin))) && <NurseCard member={m} fin={user.fin} data={db.nurse} onChange={changeNurse} />}
               <PsychPatientCard onDataNote={() => openNote('dn-link-psych')} member={m} pros={db.pros} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })}
                 viewer={{ fin: user.fin, role: user.role, isPatient: user.role === 'family' && m.fin === user.fin }} />
               <ChronicCard member={m} readings={db.readings} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}

@@ -10,6 +10,7 @@ export interface NurseConsent { memberId: string; nurseFin: string; at: string }
 export type Signature = 'DEMO-PIN'
 export interface GivenDose {
   id: string; memberId: string; nurseFin: string
+  nurseName?: string // as it was when the entry was made
   drug: string; dose: string; note: string
   at: string // local time, YYYY-MM-DDTHH:MM
   cancelled?: { at: string; reason: string; signature: Signature }
@@ -45,17 +46,24 @@ export const findPatient = (d: NurseData, members: Member[], nurseFin: string, f
 
 export type DoseError = 'no-access' | 'drug' | 'dose' | 'time' | 'future' | 'repeat'
 export type DoseInput = Pick<GivenDose, 'memberId' | 'drug' | 'dose' | 'note' | 'at'>
-const same = (a: string, b: string) => a.trim().toLocaleLowerCase('az') === b.trim().toLocaleLowerCase('az')
+/** Latin I and Turkic İ/ı count as one letter: "Insulin", "INSULIN" and "insulin" are the same medicine. */
+const fold = (x: string) => x.trim().replace(/[İIı]/g, 'i').toLowerCase().replace(/\s+/g, ' ')
+/** DEMO value, waiting for a clinician's decision: how close two records of one medicine must be to ask again. */
+export const REPEAT_HOURS = 12
+const hoursApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 3_600_000
+/** The latest record of this medicine for the patient on the same day or within REPEAT_HOURS, by any nurse. */
+export const findRepeat = (d: NurseData, x: Pick<DoseInput, 'memberId' | 'drug' | 'at'>) =>
+  patientLog(d, x.memberId).find((g) => !g.cancelled && fold(g.drug) === fold(x.drug) && (g.at.slice(0, 10) === x.at.slice(0, 10) || hoursApart(g.at, x.at) <= REPEAT_HOURS))
 
-/** 'repeat' = this medicine is already recorded for the patient on that day, by any nurse; the nurse has to confirm. */
+/** 'repeat' = see findRepeat; the nurse has to confirm. 'time' also refuses a mistyped year. */
 export function giveDose(d: NurseData, nurseFin: string, x: DoseInput, id: string, now: string, confirmed = false): NurseData | DoseError {
   if (!hasConsent(d, x.memberId, nurseFin)) return 'no-access'
   if (x.drug.trim().length < 2) return 'drug'
   if (!x.dose.trim()) return 'dose'
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(x.at)) return 'time'
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(x.at) || Number(x.at.slice(0, 4)) < Number(now.slice(0, 4)) - 1) return 'time'
   if (x.at > now) return 'future'
-  if (!confirmed && d.given.some((g) => !g.cancelled && g.memberId === x.memberId && g.at.slice(0, 10) === x.at.slice(0, 10) && same(g.drug, x.drug))) return 'repeat'
-  return { ...d, given: [...d.given, { id, nurseFin, memberId: x.memberId, drug: x.drug.trim(), dose: x.dose.trim(), note: x.note.trim(), at: x.at }] }
+  if (!confirmed && findRepeat(d, x)) return 'repeat'
+  return { ...d, given: [...d.given, { id, nurseFin, nurseName: d.names[nurseFin] || undefined, memberId: x.memberId, drug: x.drug.trim(), dose: x.dose.trim(), note: x.note.trim(), at: x.at }] }
 }
 
 /** Only the author, only once, with a reason and a signature; the entry stays visible as cancelled. */

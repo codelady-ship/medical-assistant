@@ -5,6 +5,7 @@ import { useI18n } from './i18n/I18n'
 import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, startLink, type CloudKeys } from './cloud'
 import { ForgotPin } from './recovery/ForgotPin'
 import { recoveryEnabled } from './recovery/recovery'
+import { checkPin, loadPins, rememberPin } from './pin'
 
 export type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist' | 'nurse'
 const ROLES: { r: Role; t: string; i: string }[] = [
@@ -12,21 +13,7 @@ const ROLES: { r: Role; t: string; i: string }[] = [
   { r: 'admin', t: 'Admin (demo)', i: '⚙️' }, { r: 'researcher', t: 'Tədqiqatçı (demo)', i: '📊' },
   { r: 'pharmacist', t: 'Aptekçi (demo)', i: '💊' }, { r: 'nurse', t: 'Tibb bacısı (demo)', i: '🩹' },
 ]
-const KEY = 'medasist.pins'
 const LEN = 4
-interface PinRec { salt: string; hash: string; fails: number; lockUntil: number }
-const loadPins = (): Record<string, PinRec> => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') } catch { return {} } }
-const savePins = (p: Record<string, PinRec>) => localStorage.setItem(KEY, JSON.stringify(p))
-async function hash(pin: string, salt: string) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${pin}`))
-  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
-}
-async function rememberPin(fin: string, pin: string) {
-  const pins = loadPins()
-  const salt = crypto.getRandomValues(new Uint32Array(2)).join('-')
-  pins[fin] = { salt, hash: await hash(pin, salt), fails: 0, lockUntil: 0 }
-  savePins(pins)
-}
 
 type Login = (fin: string, role: Role, keys: CloudKeys, restored?: unknown) => void
 
@@ -76,17 +63,10 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
       } catch (e) { setErr((e as Error).message === 'The operation failed for an operation-specific reason' ? 'PIN səhvdir' : (e as Error).message); setPin('') } finally { setBusy('') }
       return
     }
-    const pins = loadPins()
-    const rec = pins[fin]
-    if (rec.lockUntil > Date.now()) { setPin(''); return setErr(`Çox səhv cəhd. ${Math.ceil((rec.lockUntil - Date.now()) / 60000)} dəq sonra yenidən yoxlayın.`) }
-    if (await hash(p, rec.salt) === rec.hash) {
-      rec.fails = 0; savePins(pins); setBusy('Açar hazırlanır…')
-      return onLogin(fin, role, await deriveKeys(fin, p))
-    }
-    rec.fails += 1
-    if (rec.fails >= 5) { rec.lockUntil = Date.now() + 5 * 60_000; rec.fails = 0 }
-    savePins(pins); setPin('')
-    setErr(rec.lockUntil > Date.now() ? 'Çox səhv cəhd. 5 dəqiqə gözləyin.' : `Səhv PIN. Qalan cəhd: ${5 - rec.fails}`)
+    const r = await checkPin(fin, p)
+    if (r.ok) { setBusy('Açar hazırlanır…'); return onLogin(fin, role, await deriveKeys(fin, p)) }
+    setPin('')
+    setErr(r.lockedMs ? `Çox səhv cəhd. ${Math.ceil(r.lockedMs / 60_000)} dəq sonra yenidən yoxlayın.` : `Səhv PIN. Qalan cəhd: ${r.left}`)
   }
 
   const title = { pin: 'PIN-kodu daxil edin', new: 'Yeni 4 rəqəmli PIN yaradın', confirm: 'PIN-i təkrarlayın', restore: 'Köhnə PIN-i daxil edin', fin: '', forgot: '' }[step]
@@ -113,7 +93,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
             onChange={(e) => { setFin(e.target.value.toUpperCase()); setErr('') }} onKeyDown={(e) => e.key === 'Enter' && next()} placeholder="7XYZ789" />
           {err && <p className="error" role="alert">{err}</p>}
           <button className="primary big" onClick={next}>{t('login.continue')}</button>
-          <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
+          <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'nurse' ? 'Demo tibb bacısı FİN 4NRS004. Yalnız sizə icazə vermiş xəstəni görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
         </>
       ) : (
         <>

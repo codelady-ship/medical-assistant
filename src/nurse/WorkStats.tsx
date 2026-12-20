@@ -3,9 +3,11 @@ import { yearsWorked, type YearStat } from './stats'
 import { nurseText } from './text'
 
 /** Years of work (declared by the person) and yearly numbers (counted by the system). */
-export function WorkStats({ since, stats, nurse }: { since?: number; stats: YearStat[]; nurse?: boolean }) {
+export function WorkStats({ since, stats, nurse, open }: { since?: number; stats: YearStat[]; nurse?: boolean; open?: boolean }) {
   const s = nurseText(useI18n().lang)
   const years = yearsWorked(since, new Date().getFullYear())
+  /** On the page everyone sees, a very small number could point to one person. */
+  const n = (v: number) => (open && v < 5 ? s.fewer : v)
   return (
     <div className="workstats">
       <h3>{s.stats}</h3>
@@ -13,7 +15,7 @@ export function WorkStats({ since, stats, nurse }: { since?: number; stats: Year
       {stats.length ? (
         <table>
           <thead><tr><th scope="col">{s.year}</th><th scope="col">{s.patientsSeen}</th><th scope="col">{nurse ? s.entries : s.visits}</th></tr></thead>
-          <tbody>{stats.map((y) => <tr key={y.year}><th scope="row">{y.year}</th><td>{y.patients}</td><td>{y.visits}</td></tr>)}</tbody>
+          <tbody>{stats.map((y) => <tr key={y.year}><th scope="row">{y.year}</th><td>{n(y.patients)}</td><td>{n(y.visits)}</td></tr>)}</tbody>
         </table>
       ) : <p className="msub">{s.noStats}</p>}
       <p className="hint">{s.statsHint}</p>

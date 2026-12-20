@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Appointment, DialysisReading, Member } from '../types'
 import { load } from '../store'
-import { allow, cancelDose, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
+import { findRepeat, allow, cancelDose, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
 import { nurseStats, proStats, yearsWorked } from './stats'
 import { nurseText } from './text'
 
@@ -36,6 +36,7 @@ describe('medicine log', () => {
     expect(giveDose(base(), 'NRS0001', dose({ dose: '' }), '1', NOW)).toBe('dose')
     expect(giveDose(base(), 'NRS0001', dose({ at: '' }), '1', NOW)).toBe('time')
     expect(giveDose(base(), 'NRS0001', dose({ at: '2026-12-20T10:01' }), '1', NOW)).toBe('future')
+    expect(giveDose(base(), 'NRS0001', dose({ at: '0202-12-20T09:00' }), '1', NOW)).toBe('time')
   })
   it('asks before the same medicine is recorded twice on one day, also when another nurse gave it', () => {
     const d = ok(giveDose(allow(base(), A, 'OWN0001', 'NRS0002', NOW), 'NRS0001', dose(), '1', NOW))
@@ -44,6 +45,20 @@ describe('medicine log', () => {
     expect(ok(giveDose(d, 'NRS0001', dose({ at: '2026-12-19T09:00' }), '2', NOW)).given).toHaveLength(2)
     const c = ok(cancelDose(d, 'NRS0001', '1', 'səhv xəstə', NOW, 'DEMO-PIN'))
     expect(ok(giveDose(c, 'NRS0001', dose(), '2', NOW)).given).toHaveLength(2)
+  })
+  it('finds a repeat in any spelling with I, and shortly before or after midnight, but not a daily medicine', () => {
+    for (const [a, b] of [['Insulin', 'insulin'], ['VARFARIN', 'Varfarin'], ['İbuprofen', 'ibuprofen'], ['Panadol  500', 'panadol 500']]) {
+      expect(giveDose(ok(giveDose(base(), 'NRS0001', dose({ drug: a }), '1', NOW)), 'NRS0001', dose({ drug: b }), '2', NOW), a).toBe('repeat')
+    }
+    const late = ok(giveDose(base(), 'NRS0001', dose({ at: '2026-12-18T23:50' }), '1', NOW))
+    expect(giveDose(late, 'NRS0001', dose({ at: '2026-12-19T00:10' }), '2', NOW)).toBe('repeat')
+    expect(findRepeat(late, dose({ at: '2026-12-19T00:10' }))?.id).toBe('1')
+    expect(findRepeat(late, dose({ at: '2026-12-19T23:50' }))).toBeUndefined()
+    expect(findRepeat(late, dose({ drug: 'Dəmir', at: '2026-12-18T23:55' }))).toBeUndefined()
+  })
+  it('keeps the author’s name as it was', () => {
+    const d = ok(giveDose({ ...base(), names: { NRS0001: 'Nigar' } }, 'NRS0001', dose(), '1', NOW))
+    expect({ ...d, names: { NRS0001: 'Başqa' } }.given[0].nurseName).toBe('Nigar')
   })
   it('is deleted only by its author with a reason and a signature, and stays visible', () => {
     const d = ok(giveDose(base(), 'NRS0001', dose(), '1', NOW))

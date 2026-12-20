@@ -216,7 +216,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
         <div className="card">
           <p>🌐 Dillər: {p.languages.join(', ')} · Forma: {p.modes.join(' / ')} · {p.slotMin} dəq</p>
           <p className="msub">Təhsil: {p.education}</p>
-          <WorkStats since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
+          <WorkStats open since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
           <h3>İş saatları</h3>
           <table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table>
         </div>
