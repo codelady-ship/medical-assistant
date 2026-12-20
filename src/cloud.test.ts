@@ -27,6 +27,9 @@ afterAll(() => new Promise<void>((r) => server.close(() => r())))
 // Synthetic, randomised identifiers so parallel/re-runs never collide (not real FINs: 8 chars).
 const fin = () => 'SYN' + Math.floor(Math.random() * 1e5).toString().padStart(5, '0')
 
+// Real PBKDF2 (310 000 rounds) several times per test: 5 s is too tight when the whole suite runs in parallel
+vi.setConfig({ testTimeout: 20_000 })
+
 describe('key derivation', () => {
   it('is deterministic for FIN+PIN and differs for another PIN', async () => {
     const f = fin()

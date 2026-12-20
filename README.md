@@ -193,3 +193,11 @@ This is a 7-day sprint (4–10 Dec 2026) MVP: **a synthetic-data demo, not a cli
 - [Threat model](docs/security/THREAT-MODEL.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [FHIR mapping](docs/FHIR-MAPPING.md)
 - [Clinical rules](docs/CLINICAL-RULES.md) · [Design](docs/DESIGN.md) · [Features (631 requirements)](docs/FEATURES.md)
 - [Sprint plan](docs/WEEK-PLAN.md) · [Progress](docs/PROGRESS.md) · [Daily reports](docs/reports)
+
+---
+
+## 🔒 Lisenziya və icazə / License & access
+
+**AZ:** Bütün hüquqlar qorunur, bu açıq mənbəli layihə deyil. Kodu yalnız [LICENSE](LICENSE) faylındakı qaydada, jalilova.antiqa@gmail.com ünvanından yazılı icazə aldıqdan sonra istifadə etmək olar. Repozitoriyaya dəvət özü istifadə icazəsi deyil.
+
+**EN:** All rights reserved; this is not open source. The code may be used only after written permission from jalilova.antiqa@gmail.com, as described in [LICENSE](LICENSE). An invitation to the repository is not by itself a permission to use the code.

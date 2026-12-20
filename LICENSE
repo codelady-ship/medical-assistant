@@ -1,0 +1,54 @@
+PROPRIETARY LICENSE - ALL RIGHTS RESERVED
+Medical Assistant
+Copyright (c) 2026 Antiqa Jalilova
+
+1. Ownership. The source code, design, texts, documentation and other original
+   materials in this repository (the "Work") belong to the copyright holder.
+   This is not open-source software.
+
+2. No use without written permission. Unless the copyright holder has given you
+   prior written permission by email, you may not use, run, copy, modify, merge,
+   publish, distribute, sublicense, sell or host the Work or any part of it,
+   create derivative works from it, or use it to train machine-learning models.
+   Being able to see the Work, or being invited to the repository, is not a
+   permission to use it.
+
+3. How to get permission. Write to jalilova.antiqa@gmail.com and state your
+   name, your GitHub username, which parts you want to use, for what purpose and
+   for how long. Permission exists only when the copyright holder replies from
+   that address and expressly agrees. No reply means no permission.
+
+4. Scope of a permission. A permission is personal, cannot be transferred, and
+   covers only what the email names. Unless the email says otherwise, the
+   copyright holder may withdraw it at any time by email. When it ends you must
+   stop using the Work and delete your copies.
+
+5. Public website. Visitors may use the public demo website in a browser as it is
+   offered. This gives no rights to its source code, design or content.
+
+6. Third-party materials. Libraries and other third-party materials remain under
+   their own licenses. This license does not limit rights you have under those
+   licenses or under mandatory law. While the repository is public on GitHub, it
+   also does not limit the rights that GitHub's Terms of Service give to GitHub
+   users (viewing and forking on GitHub). Those terms give no other right to use
+   the Work.
+
+7. Not a medical device. The Work is a demonstration that uses synthetic data. It
+   is not a medical device and must not be used for diagnosis or treatment.
+
+8. No warranty. The Work is provided "as is", without warranty of any kind. To
+   the extent permitted by law, the copyright holder is not liable for any
+   damage arising from the Work.
+
+-------------------------------------------------------------------------------
+Azərbaycanca xülasə (fərq olarsa, ingiliscə mətn əsas götürülür)
+
+Bütün hüquqlar qorunur. Bu, açıq mənbəli proqram deyil. Müəllif hüququ sahibinin
+email ilə verdiyi yazılı icazə olmadan kodu, dizaynı və mətnləri istifadə etmək,
+işə salmaq, köçürmək, dəyişmək, yaymaq, yerləşdirmək, satmaq və ya onlarla süni
+intellekt modeli öyrətmək qadağandır. GitHub qaydaları yalnız GitHub-da baxmağa və
+fork etməyə icazə verir, bundan başqa hüquq vermir. Verilmiş icazə geri alına bilər. Kodu görmək və ya repozitoriyaya dəvət almaq istifadə icazəsi deyil.
+
+İcazə üçün: jalilova.antiqa@gmail.com. Adınızı, GitHub istifadəçi adınızı, nəyi,
+hansı məqsədlə və nə qədər müddətə istifadə etmək istədiyinizi yazın. Yalnız
+həmin ünvandan gələn açıq razılıq icazə sayılır. Cavab yoxdursa, icazə yoxdur.
