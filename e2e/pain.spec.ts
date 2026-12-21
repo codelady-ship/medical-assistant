@@ -67,10 +67,16 @@ test('a relative shows where it hurts for a patient who cannot speak; the doctor
   await card.locator('[data-place="front:neck"]').click()
   await card.getByRole('button', { name: 'Yadda saxla' }).click()
   await expect(card.getByRole('alert')).toContainText('Bunu kimin doldurduğunu seçin')
+  await expect(card.locator('#pain-who')).toBeFocused() // #106: the question is at the top of the card, off the screen on a phone
+  await expect(card.locator('#pain-who')).toBeInViewport()
+  await expect(card.getByLabel(/Adınız/)).toHaveCount(0) // the patient fills it in: no name to ask
   await card.getByRole('button', { name: 'Yaxını', exact: true }).click()
+  await card.getByLabel(/Adınız/).fill('Oğlu (demo)') // #106: a relative on the patient's login can say who they are
   await card.getByLabel('inildəyir').check()
+  await ok(page)
   await card.getByRole('button', { name: 'Yadda saxla' }).click()
-  await expect(card.locator('.painlog li').first()).toContainText('yaxını')
+  await expect(card.locator('.painlog li').first()).toContainText('yaxını: Oğlu (demo)')
+  await expect(card.getByLabel(/Adınız/)).toHaveCount(0) // cleared with the form; the next note asks again
   await switchUser(page, '4NRS004', 'Tibb bacısı (demo)')
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   await expect(card.locator('.painlog')).toContainText('qarnın aşağısı')

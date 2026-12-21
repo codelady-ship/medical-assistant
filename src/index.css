@@ -671,3 +671,6 @@ table.changes td.changed { font-weight: 700; }
 .faces { display: flex; flex-wrap: wrap; gap: .5rem; }
 .faces button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-width: 6rem; }
 .paincard fieldset { border: 1px solid var(--hairline); border-radius: var(--radius-control); margin: .75rem 0; }
+
+/* #106 the who-question gets the focus after Save: make it visible */
+.paincard #pain-who:focus { outline: 3px solid var(--primary); outline-offset: 4px; border-radius: 6px; }
