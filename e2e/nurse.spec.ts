@@ -65,6 +65,11 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   // #103 a mistyped session: only its nurse cancels it, with a reason and the PIN; it stays, marked
   await page.getByRole('button', { name: /^Bu seansı sil \(yazı səhvi\): .*62 \/ 60/ }).click()
   await page.getByLabel('Niyə silinir?').fill('çəki səhv yazılıb')
+  await page.getByLabel('PIN kodunuz').fill('1111')
+  await page.getByRole('button', { name: 'İmzala və sil' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'PIN səhvdir' })).toBeVisible()
+  await expect(page.getByLabel('PIN kodunuz')).toBeFocused() // its own box, not the medicines' one
+  await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).not.toContainText('Silinib')
   await page.getByLabel('PIN kodunuz').fill('2580')
   await page.getByRole('button', { name: 'İmzala və sil' }).click()
   await expect(page.getByText('Seans silinmiş kimi işarələndi')).toBeVisible()

@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { DialysisReading, Member } from '../types'
 import { useI18n } from '../i18n/I18n'
 import { isValidFin, normFin, uid } from '../store'
 import { num, validate, type Draft } from '../dialysis/entry'
 import type { PinResult } from '../pin'
-import { allow, cancelDose, dayLog, findPatient, findRepeat, giveDose, hasConsent, localNow, mayConsent, myPatients, nurseName, patientLog, withdraw, type DoseError, type GivenDose, type NurseData } from './nurse'
+import { allow, cancelDose, liveReadings, dayLog, findPatient, findRepeat, giveDose, hasConsent, localNow, mayConsent, myPatients, nurseName, patientLog, withdraw, type DoseError, type GivenDose, type NurseData } from './nurse'
 import { nurseStats, yearsWorked } from './stats'
 import { WorkStats } from './WorkStats'
 import { nurseText } from './text'
@@ -26,26 +26,29 @@ function SignBox({ sign, onSigned, onKeep }: { sign: Sign; onSigned: (reason: st
   const s = useText()
   const [reason, setReason] = useState('')
   const [pin, setPin] = useState(''); const [state, setState] = useState<'' | 'busy' | 'wrong' | 'locked'>('')
-  const alive = useRef(true)
+  const alive = useRef(true); const box = useRef<HTMLDivElement>(null); const pinId = useId() // two boxes can be open on one page
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const go = async () => {
     setState('busy')
     const r = await sign(pin).catch((): PinResult => ({ ok: false, left: 0, lockedMs: 0 }))
     if (!alive.current) return // left the page, logged out or closed the box while the PIN was checked
     setPin('')
-    if (!r.ok) { setState(r.lockedMs ? 'locked' : 'wrong'); setTimeout(() => {
-      // only if the nurse is still at the signature: keys meant for a dose must never land in another field
-      const a = document.activeElement
-      if (a === document.body || a?.closest('.signbox')) document.getElementById('sign-pin')?.focus()
-    }); return }
+    if (!r.ok) return setState(r.lockedMs ? 'locked' : 'wrong')
     onSigned(reason)
   }
+  // after the render that enables the PIN field again; only if the nurse is still at this signature:
+  // keys meant for a dose must never land in another field
+  useEffect(() => {
+    if (state !== 'wrong' && state !== 'locked') return
+    const a = document.activeElement
+    if (a === document.body || (a && box.current?.contains(a))) document.getElementById(pinId)?.focus()
+  }, [state, pinId])
   const busy = state === 'busy'
   return (
-    <div role="group" aria-label={s.signTitle} className="signbox">
+    <div role="group" aria-label={s.signTitle} className="signbox" ref={box}>
       <p className="hint">{s.signHint}</p>
       <label>{s.reason} <input autoFocus disabled={busy} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
-      <label>{s.pin} <input id="sign-pin" disabled={busy} type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setState('') }} /></label>
+      <label>{s.pin} <input id={pinId} disabled={busy} type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setState('') }} /></label>
       {(state === 'wrong' || state === 'locked') && <p className="error" role="alert">{state === 'locked' ? s.locked : s.wrongPin}</p>}
       <div className="row">
         <button onClick={go} disabled={reason.trim().length < 3 || pin.length !== 4 || busy}>{busy ? s.signing : s.confirmCancel}</button>
@@ -237,7 +240,7 @@ export function NurseDesk({ extra, sign, fin, members, readings, data, onChange,
       <section className="card">
         <h3>{s.mine}</h3>
         {!list.length ? <p>{s.none}</p> : <div className="list">{list.map((m) => (
-          <button key={m.id} className="memberrow" onClick={() => open(m)}><span className="mname">{m.name}</span><span className="msub">{s.last}: {of(m)[0]?.date ?? s.noDialysis}</span></button>
+          <button key={m.id} className="memberrow" onClick={() => open(m)}><span className="mname">{m.name}</span><span className="msub">{s.last}: {liveReadings(of(m))[0]?.date ?? s.noDialysis}</span></button>
         ))}</div>}
       </section>
       <section className="card daylog">
