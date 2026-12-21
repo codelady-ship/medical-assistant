@@ -62,6 +62,20 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await page.getByRole('button', { name: 'Seansı saxla' }).click()
   await expect(page.getByText('Artıq xəstənin profilindədir')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).toContainText('tibb bacısı')
+  // #103 a mistyped session: only its nurse cancels it, with a reason and the PIN; it stays, marked
+  await page.getByRole('button', { name: /^Bu seansı sil \(yazı səhvi\): .*62 \/ 60/ }).click()
+  await page.getByLabel('Niyə silinir?').fill('çəki səhv yazılıb')
+  await page.getByLabel('PIN kodunuz').fill('1111')
+  await page.getByRole('button', { name: 'İmzala və sil' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'PIN səhvdir' })).toBeVisible()
+  await expect(page.getByLabel('PIN kodunuz')).toBeFocused() // its own box, not the medicines' one
+  await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).not.toContainText('Silinib')
+  await page.getByLabel('PIN kodunuz').fill('2580')
+  await page.getByRole('button', { name: 'İmzala və sil' }).click()
+  await expect(page.getByText('Seans silinmiş kimi işarələndi')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).toContainText('Silinib: çəki səhv yazılıb')
+  await expect(page.getByRole('button', { name: /^Bu seansı sil/ })).toHaveCount(0) // demo sessions were not entered by this nurse
+  await axe(page)
 
   await page.getByRole('button', { name: /Siyahıya qayıt/ }).click()
   await expect(page.locator('.daylog')).toContainText('Verilən dərman sayı: 2')
@@ -69,7 +83,7 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await page.getByLabel('İşə başladığınız il').fill(String(new Date().getFullYear() - 20))
   await page.getByRole('button', { name: 'Profili saxla' }).click()
   await expect(page.locator('.workstats')).toContainText('20 il')
-  await expect(page.locator('.workstats tbody tr')).toHaveText(new RegExp(`${new Date().getFullYear()}13`))
+  await expect(page.locator('.workstats tbody tr')).toHaveText(new RegExp(`${new Date().getFullYear()}12`)) // the cancelled session is not counted
   await axe(page); await fits(page)
 
   await switchUser(page, 'SYNDOC1', 'Həkim')
