@@ -58,9 +58,10 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await expect(page.locator('.doselog')).toContainText('Dəmir')
 
   await page.getByText('Xəstənin yerinə seans yaz').click()
-  for (const [l, v] of [['Çəki əvvəl (kq)', '62'], ['Çəki sonra (kq)', '60'], ['Təzyiq əvvəl, yuxarı', '140'], ['Təzyiq əvvəl, aşağı', '85'], ['Təzyiq sonra, yuxarı', '125'], ['Təzyiq sonra, aşağı', '75'], ['Nəbz', '76']]) await page.getByLabel(l, { exact: true }).fill(v)
+  for (const [l, v] of [['Çəki əvvəl (kq)', '62'], ['Çəki sonra (kq)', '60'], ['Təzyiq əvvəl, yuxarı', '190'], ['Təzyiq əvvəl, aşağı', '85'], ['Təzyiq sonra, yuxarı', '125'], ['Təzyiq sonra, aşağı', '75'], ['Nəbz', '76']]) await page.getByLabel(l, { exact: true }).fill(v)
   await page.getByRole('button', { name: 'Seansı saxla' }).click()
   await expect(page.getByText('Artıq xəstənin profilindədir')).toBeVisible()
+  await expect(page.getByText('Təhlükəli göstərici')).toBeVisible() // 190 was a typo for 140: the family is warned
   await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).toContainText('tibb bacısı')
   // #103 a mistyped session: only its nurse cancels it, with a reason and the PIN; it stays, marked
   await page.getByRole('button', { name: /^Bu seansı sil \(yazı səhvi\): .*62 \/ 60/ }).click()
@@ -93,6 +94,9 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await expect(page.locator('.nursecard').getByRole('button')).toHaveCount(0) // a doctor reads, never deletes or allows
 
   await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
+  // #111 the warning stays for the family, marked: its session was cancelled as a typo
+  await expect(page.locator('.alarm').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seans sonra tibb bacısı tərəfindən silinib (yazı səhvi): çəki səhv yazılıb')
+  await axe(page)
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const card = page.locator('.nursecard')
   await expect(card).toContainText('Verən: Nigar (demo)')

@@ -20,6 +20,10 @@ describe('#9 doctor dashboard', () => {
       ['c', null, true, 1], ['b', '2026-12-03', true, 0], ['a', '2026-12-07', false, 0],
     ])
   })
+  it('#111 a notice whose session was cancelled is not an open alert', () => {
+    const c = { ...n('c', []), sessionCancelled: { at: '2026-12-08T10:00', reason: 'yazı səhvi' } }
+    expect(dashboard([m('c', 'Cəmilə')], ['c'], [], [c], 'DOC1', '2026-12-08')[0].openAlerts).toBe(0)
+  })
 })
 
 describe('#9 clinical notes', () => {

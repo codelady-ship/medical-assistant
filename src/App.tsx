@@ -43,7 +43,7 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
-import { cancelReading, hasConsent, liveReadings, localNow, mayConsent, type NurseData } from './nurse/nurse'
+import { cancelReading, hasConsent, liveReadings, markNotices, localNow, mayConsent, type NurseData } from './nurse/nurse'
 import { hasGrant } from './psychology/psych'
 import { checkPin } from './pin'
 import { PainCard } from './pain/PainCard'
@@ -134,7 +134,7 @@ export default function App() {
     let notices = db.notices
     if (m && danger.length) {
       const toFins = [...new Set([m.ownerFin, m.fin, ...(m.contacts ?? []).map((c) => c.fin)])]
-      const n: Notice = { id: uid(), memberId: m.id, date: r.date, level: 'danger', text: danger.map((a) => a.text).join('; '),
+      const n: Notice = { id: uid(), memberId: m.id, readingId: r.id, date: r.date, level: 'danger', text: danger.map((a) => a.text).join('; '),
         toFins, phones: (m.contacts ?? []).map((c) => c.phone), sms: smsStatus(m), readBy: user ? [user.fin] : [] }
       notices = [...notices, n]
     }
@@ -267,7 +267,7 @@ export default function App() {
             onAddReading={(r) => addReading(r) !== null}
             onCancelReading={(id, reason) => setDb((cur) => {
               const r = cur.readings.find((x) => x.id === id); const readings = r && hasConsent(cur.nurse, r.memberId, user.fin) && cancelReading(cur.readings, user.fin, id, reason, localNow(), 'DEMO-PIN')
-              if (!readings) return cur; const next = { ...cur, readings }; save(next); return next })}
+              if (!readings) return cur; const next = { ...cur, readings, notices: markNotices(cur.notices, readings, id) }; save(next); return next })}
             extra={(id) => <PainCard key={id} memberId={id} fin={user.fin} by="nurse" byName={db.nurse.names[user.fin]} list={db.pain}
               onChange={(f) => setDb((cur) => { if (!hasConsent(cur.nurse, id, user.fin)) return cur; const next = { ...cur, pain: f(cur.pain) }; save(next); return next })} />} />
         )}

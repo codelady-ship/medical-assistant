@@ -32,7 +32,7 @@ export function dashboard(members: Member[], ids: string[], readings: DialysisRe
   return ids.map((id) => members.find((m) => m.id === id)).filter((m): m is Member => !!m).map((member) => {
     const last = readings.filter((r) => r.memberId === member.id).map((r) => r.date).sort().pop()
     const missing = !last || (t - Date.parse(last + 'T00:00:00Z')) / 86_400_000 > MISSING_DAYS
-    const openAlerts = notices.filter((n) => n.memberId === member.id && !n.readBy.includes(fin)).length
+    const openAlerts = notices.filter((n) => n.memberId === member.id && !n.readBy.includes(fin) && !n.sessionCancelled).length
     return { member, last, missing, openAlerts }
   }).sort((a, b) => b.openAlerts - a.openAlerts || Number(b.missing) - Number(a.missing) || a.member.name.localeCompare(b.member.name))
 }

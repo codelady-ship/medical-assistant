@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Limits } from '../rules'
 import type { LimitSet, Member, Notice } from '../types'
+import { CancelledMark } from '../Alarm'
 import { activeLimits, approveLimits, draftLimits, validateLimits, versionsOf, type LimitProblem } from './limits'
 
 const FIELDS: { k: keyof Limits; label: string; unit: string }[] = [
@@ -91,7 +92,7 @@ export function DoctorAlerts({ notices, me, onAck }: { notices: Notice[]; me: st
       <ul>
         {[...notices].sort((a, b) => b.date.localeCompare(a.date)).map((n) => (
           <li key={n.id}>
-            <span className={'badge ' + n.level}>{n.level === 'danger' ? 'Təcili' : 'Diqqət'}</span> {n.date} — {n.text}
+            <span className={'badge ' + n.level}>{n.level === 'danger' ? 'Təcili' : 'Diqqət'}</span> {n.date} — {n.text} <CancelledMark n={n} />
             {n.readBy.includes(me) ? <span className="hint"> · qəbul etdiniz</span> : <button onClick={() => onAck(n.id)}>Qəbul etdim</button>}
           </li>
         ))}
