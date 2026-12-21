@@ -110,7 +110,7 @@ label.check input { width: 32px; height: 32px; flex-shrink: 0; }
 .alertbox h2, .alertbox h3 { margin-top: 0; }
 .alertbox li { margin: .25rem 0; font-weight: 600; }
 
-.tablewrap { overflow-x: auto; }
+.tablewrap { overflow-x: auto; position: relative; } /* keeps .sr-only cells inside the scroll area */
 table { border-collapse: collapse; width: 100%; min-width: 640px; }
 th, td { border: 1px solid var(--border); padding: .5rem; text-align: left; }
 th { background: var(--bg); }
@@ -674,3 +674,6 @@ table.changes td.changed { font-weight: 700; }
 
 /* #106 the who-question gets the focus after Save: make it visible */
 .paincard #pain-who:focus { outline: 3px solid var(--primary); outline-offset: 4px; border-radius: 6px; }
+
+/* #103 a cancelled dialysis session stays in the table, struck through */
+tr.off td:not(:last-child) { text-decoration: line-through; }

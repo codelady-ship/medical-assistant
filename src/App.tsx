@@ -43,7 +43,7 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
-import { hasConsent, mayConsent, type NurseData } from './nurse/nurse'
+import { cancelReading, hasConsent, liveReadings, localNow, mayConsent, type NurseData } from './nurse/nurse'
 import { hasGrant } from './psychology/psych'
 import { checkPin } from './pin'
 import { PainCard } from './pain/PainCard'
@@ -128,7 +128,7 @@ export default function App() {
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
-    const prev = db.readings.filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
+    const prev = liveReadings(db.readings).filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
     const { L, source } = activeLimits(db.limitSets, r.memberId)
     const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
@@ -240,7 +240,7 @@ export default function App() {
         )}
         {user?.role === 'family' && screen.name === 'home' && (
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
-            readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
+            readings={liveReadings(db.readings)} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
             onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} limitsFor={(id) => activeLimits(db.limitSets, id)} />
         )}
@@ -265,6 +265,9 @@ export default function App() {
         {user?.role === 'nurse' && screen.name === 'home' && (
           <NurseDesk key={user.fin} sign={(pin) => checkPin(user.fin, pin, async (p) => !!keys && (await deriveKeys(user.fin, p)).auth === keys.auth)} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={changeNurse}
             onAddReading={(r) => addReading(r) !== null}
+            onCancelReading={(id, reason) => setDb((cur) => {
+              const r = cur.readings.find((x) => x.id === id); const readings = r && hasConsent(cur.nurse, r.memberId, user.fin) && cancelReading(cur.readings, user.fin, id, reason, localNow(), 'DEMO-PIN')
+              if (!readings) return cur; const next = { ...cur, readings }; save(next); return next })}
             extra={(id) => <PainCard key={id} memberId={id} fin={user.fin} by="nurse" byName={db.nurse.names[user.fin]} list={db.pain}
               onChange={(f) => setDb((cur) => { if (!hasConsent(cur.nurse, id, user.fin)) return cur; const next = { ...cur, pain: f(cur.pain) }; save(next); return next })} />} />
         )}
@@ -354,7 +357,7 @@ export default function App() {
           }} />
         )}
         {user?.role === 'doctor' && screen.name === 'home' && (
-          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={db.readings} notices={db.notices}
+          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
             fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} />
         )}
 
@@ -388,9 +391,9 @@ export default function App() {
               {(user.role === 'doctor' || (user.role === 'family' && mayConsent(m, user.fin))) && <NurseCard member={m} fin={user.fin} data={db.nurse} onChange={changeNurse} />}
               <PsychPatientCard onDataNote={() => openNote('dn-link-psych')} member={m} pros={db.pros} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })}
                 viewer={{ fin: user.fin, role: user.role, isPatient: user.role === 'family' && m.fin === user.fin }} />
-              <ChronicCard member={m} readings={db.readings} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}
+              <ChronicCard member={m} readings={liveReadings(db.readings)} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}
                 onChange={(psychology) => update({ ...db, psychology })} /></>}
-              readings={db.readings.filter((r) => r.memberId === m.id)}
+              readings={liveReadings(db.readings).filter((r) => r.memberId === m.id)}
               psych={db.psych.filter((c) => c.memberId === m.id)} isDoctor={user.role === 'doctor'}
               onAddPsych={(c) => update({ ...db, psych: [...db.psych, c] })}
               onBack={() => setScreen({ name: 'home' })}

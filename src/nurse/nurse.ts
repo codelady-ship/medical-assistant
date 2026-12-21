@@ -1,4 +1,4 @@
-import type { Member } from '../types'
+import type { DialysisReading, Member } from '../types'
 
 /**
  * Nurse desk (prototype logic). The FIN only finds a patient; the record opens with the consent that the patient or the
@@ -65,6 +65,15 @@ export function giveDose(d: NurseData, nurseFin: string, x: DoseInput, id: strin
   if (!confirmed && findRepeat(d, x)) return 'repeat'
   return { ...d, given: [...d.given, { id, nurseFin, nurseName: d.names[nurseFin] || undefined, memberId: x.memberId, drug: x.drug.trim(), dose: x.dose.trim(), note: x.note.trim(), at: x.at }] }
 }
+
+/** #103 the same rule for a dialysis session the nurse entered: only the author, once, with a reason and a signature. */
+export function cancelReading(list: DialysisReading[], nurseFin: string, id: string, reason: string, at: string, signature: Signature | null): DialysisReading[] | null {
+  const r = list.find((x) => x.id === id)
+  if (!r || r.by !== nurseFin || r.cancelled || !signature || reason.trim().length < 3) return null
+  return list.map((x) => (x.id === id ? { ...x, cancelled: { at, reason: reason.trim().slice(0, 200), signature } } : x))
+}
+/** Cancelled sessions are kept for the record but never feed trends, alerts or counts. */
+export const liveReadings = <T extends { cancelled?: unknown }>(list: T[]) => list.filter((r) => !r.cancelled)
 
 /** Only the author, only once, with a reason and a signature; the entry stays visible as cancelled. */
 export function cancelDose(d: NurseData, nurseFin: string, id: string, reason: string, at: string, signature: Signature | null): NurseData | null {
