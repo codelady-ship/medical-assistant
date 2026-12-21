@@ -95,7 +95,7 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
 
   await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
   // #111 the warning stays for the family, marked: its session was cancelled as a typo
-  await expect(page.locator('.alarm').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seans sonra tibb bacısı tərəfindən silinib (yazı səhvi): çəki səhv yazılıb')
+  await expect(page.locator('.alarm').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi. Səbəb: çəki səhv yazılıb')
   await axe(page)
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const card = page.locator('.nursecard')

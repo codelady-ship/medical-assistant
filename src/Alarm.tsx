@@ -27,7 +27,7 @@ export function AlertList({ alerts, onResearch }: { alerts: Alert[]; onResearch:
 /** #111 shown wherever the notice is shown; no new SMS is sent (whether the family must be told separately is a clinician's call). */
 export function CancelledMark({ n }: { n: Notice }) {
   if (!n.sessionCancelled) return null
-  return <span className="badge warn cancelmark">Bu xəbərdarlığın səbəbi olan seans sonra tibb bacısı tərəfindən silinib (yazı səhvi): {n.sessionCancelled.reason} · {n.sessionCancelled.at.replace('T', ' ')}</span>
+  return <span className="badge warn cancelmark">Bu xəbərdarlığın səbəbi olan seansı tibb bacısı sonra sildi. Səbəb: {n.sessionCancelled.reason} · {n.sessionCancelled.at.replace('T', ' ')}. Narahatlıq qalırsa, həkimə müraciət edin.</span>
 }
 
 export function NoticeBanner({ notices, members, onRead, onOpen, seen }: {
