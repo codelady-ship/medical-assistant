@@ -120,10 +120,31 @@ jobs:
             id=$(curl -fs -X POST localhost:8081/api/v1/auth/otp/start -H 'Content-Type: application/json' -d '{"phone":"+994000000001"}' | jq -er .challengeId)
             curl -fs -X POST localhost:8081/api/v1/auth/otp/verify -H 'Content-Type: application/json' -d "{\"challengeId\":\"$id\",\"code\":\"246810\"}" | jq -e .accessToken > /dev/null
           }
-          up && login
+          healthy() { test "$(docker inspect -f '{{.State.OOMKilled}}' demo)" = false; }
+          # One command per line: under `bash -e` a failure on the left of && would not stop the step.
+          up
+          login
           docker stats --no-stream demo
-          docker restart demo && up && login   # wakes up again after a stop
-          test "$(docker inspect -f '{{.State.OOMKilled}}' demo)" = false
+          healthy
+          docker restart demo      # an ordinary stop
+          up
+          login
+          healthy
+          docker kill demo         # a hard stop leaves a stale postmaster.pid
+          docker start demo
+          up
+          login
+          healthy
+          docker rm -f demo
+      - name: Embedded demo database on a tenth of a CPU (Render free plan)
+        run: |
+          docker run -d --name slow --cpus 0.1 --memory 512m --memory-swap 512m -p 8082:8082 -e PORT=8082 -e MEDASSIST_EMBEDDED_DB=true medassist-core
+          for i in $(seq 1 140); do
+            if curl -fs -m 5 localhost:8082/actuator/health; then echo " up after ${SECONDS}s"; exit 0; fi
+            sleep 3
+          done
+          docker logs slow
+          exit 1
       - name: The embedded database refuses anything but synthetic data
         run: |
           if out=$(docker run --rm -e MEDASSIST_EMBEDDED_DB=true -e MEDASSIST_DATA_MODE=real medassist-core 2>&1); then exit 1; fi

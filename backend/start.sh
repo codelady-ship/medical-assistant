@@ -22,7 +22,12 @@ trap 'stop; exit 143' TERM INT
   -c shared_buffers=16MB -c max_connections=20 -c fsync=off -c synchronous_commit=off -c full_page_writes=off &
 pids+=($!)
 ready=false
-for _ in $(seq 1 60); do "$bin/pg_isready" -q -h 127.0.0.1 -p 5432 && { ready=true; break; }; sleep 0.5; done
+# Up to 3 minutes: a free instance has a tenth of a CPU. Stop early if PostgreSQL has already ended.
+for _ in $(seq 1 180); do
+  "$bin/pg_isready" -q -h 127.0.0.1 -p 5432 && { ready=true; break; }
+  kill -0 "${pids[0]}" 2>/dev/null || break
+  sleep 1
+done
 [ "$ready" = true ] || { echo "Embedded PostgreSQL did not start." >&2; stop; exit 1; }
 
 # These win over any DB_* value left over from an external database.

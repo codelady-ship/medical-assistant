@@ -24,8 +24,8 @@ A helper for families to track chronic care at home (first module: **dialysis**)
 | 📘 API sözləşməsi / Contract (OpenAPI 3.1) | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
 | 📝 Buraxılış qeydləri / Release notes | [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) |
 
-> Backend Render-in pulsuz planındadır: istifadə olunmayanda yatır, ilk sorğu ~50 saniyə çəkə bilər.
-> The backend runs on Render's free plan, so the first request after idle can take about 50 seconds.
+> Backend Render-in pulsuz planındadır: istifadə olunmayanda yatır, ilk sorğu bir neçə dəqiqə çəkə bilər.
+> The backend runs on Render's free plan, so the first request after idle can take a few minutes.
 
 ---
 
