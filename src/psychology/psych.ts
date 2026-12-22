@@ -8,14 +8,14 @@ import type { DialysisReading } from '../types'
  *   safety         → also a doctor the patient granted "safety" to (a care relationship is not enough)
  */
 export type Tier = 'private' | 'shared-summary' | 'safety'
-export interface PsychGrant { memberId: string; granteeFin: string; scope: 'psychology' | 'safety'; at: string }
+export interface PsychGrant { memberId: string; granteeFin: string; scope: 'psychology' | 'safety' | 'medicines'; at: string }
 export interface PsychNote { id: string; memberId: string; authorFin: string; tier: Tier; body: string; at: string }
 export interface Homework { id: string; memberId: string; psyFin: string; title: string; due?: string; doneAt?: string }
 export interface PsychData { grants: PsychGrant[]; notes: PsychNote[]; homework: Homework[]; chronic: { memberId: string; template: TemplateKey }[] }
 
 export const emptyPsych = (): PsychData => ({ grants: [], notes: [], homework: [], chronic: [] })
 
-export type Viewer = { fin: string; role: 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist'; isPatient: boolean }
+export type Viewer = { fin: string; role: 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist' | 'nurse'; isPatient: boolean }
 
 export const hasGrant = (d: PsychData, memberId: string, fin: string, scope: PsychGrant['scope']) =>
   d.grants.some((g) => g.memberId === memberId && g.granteeFin === fin && g.scope === scope)
@@ -31,6 +31,7 @@ export function visibleNotes(d: PsychData, memberId: string, v: Viewer): PsychNo
 /** Grants follow the backend rule: psychology → psychologist only; safety → doctor only. */
 export function grant(d: PsychData, memberId: string, granteeFin: string, granteeRole: 'doctor' | 'psychologist', scope: PsychGrant['scope'], at: string): PsychData {
   if (scope === 'psychology' && granteeRole !== 'psychologist') throw new Error('Psixoloji qeydlər yalnız psixoloqla paylaşılır')
+  if (scope === 'medicines' && granteeRole !== 'psychologist') throw new Error('Bu icazə psixoloq üçündür')
   if (scope === 'safety' && granteeRole !== 'doctor') throw new Error('Təhlükəsizlik məlumatı yalnız həkimlə paylaşılır')
   if (hasGrant(d, memberId, granteeFin, scope)) return d
   return { ...d, grants: [...d.grants, { memberId, granteeFin, scope, at }] }

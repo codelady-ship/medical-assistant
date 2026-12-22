@@ -20,5 +20,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "plist": "^5.2.2"
+  }
 }

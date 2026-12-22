@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { WorkStats } from './nurse/WorkStats'
+import { proStats } from './nurse/stats'
 import type { Appointment, Pro, Review, Work } from './types'
 import { uid } from './store'
 
@@ -214,6 +216,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
         <div className="card">
           <p>🌐 Dillər: {p.languages.join(', ')} · Forma: {p.modes.join(' / ')} · {p.slotMin} dəq</p>
           <p className="msub">Təhsil: {p.education}</p>
+          <WorkStats open since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
           <h3>İş saatları</h3>
           <table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table>
         </div>
@@ -352,6 +355,7 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
           <div className="posthead"><Avatar p={existing} size={56} /><span><b>{existing.name}</b><br /><span className="msub">{existing.specialty} · {existing.hospital} ({existing.sector})</span><br />
             {r && <Stars v={r.avg} count={r.count} />}</span></div>
           <button onClick={() => setEdit(true)}>Profili redaktə et</button>
+          <WorkStats since={existing.since} stats={proStats(existing.id, apps, ymd(new Date()))} />
           <h4>Qarşıdakı görüşlər ({upcoming.length})</h4>
           {upcoming.length ? <ul className="history">{upcoming.map((a) => <li key={a.id}><span className="tdate">{a.date} {a.time}</span> FİN {a.patientFin} · {a.mode} · {a.reason || '—'}</li>)}</ul> : <p className="msub">Yoxdur.</p>}
         </>
@@ -371,6 +375,7 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
             <div><label htmlFor="pa">Ünvan</label><input id="pa" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
             <div><label htmlFor="pp">Qiymət (₼)</label><input id="pp" inputMode="numeric" value={f.price} onChange={(e) => set('price', Number(e.target.value.replace(/\D/g, '')) || 0)} /></div>
             <div><label htmlFor="pm">Görüş müddəti (dəq)</label><input id="pm" inputMode="numeric" value={f.slotMin} onChange={(e) => set('slotMin', Math.max(10, Number(e.target.value.replace(/\D/g, '')) || 30))} /></div>
+            <div><label htmlFor="py">İşə başladığınız il</label><input id="py" inputMode="numeric" maxLength={4} value={f.since ?? ''} onChange={(e) => set('since', Number(e.target.value.replace(/\D/g, '')) || undefined)} /></div>
             <div><label htmlFor="pe">Təhsil</label><input id="pe" value={f.education} onChange={(e) => set('education', e.target.value)} /></div>
           </div>
           <label htmlFor="pb">Haqqında</label>

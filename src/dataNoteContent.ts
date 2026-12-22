@@ -21,6 +21,8 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
           'Bu demoda: həkim rolu həkim ekranını göstərmək üçün uydurma pasiyenti FİN ilə aça bilir. Bu, real razılıq yoxlaması deyil.',
           'Server versiyasında (pilot): həkim yalnız müalicə əlaqəsi və ya pasiyentin razılığı ilə görür. Yaxınlar da yalnız pasiyentin razılığı ilə görür; ailə üzvü olmaq kifayət deyil.',
           'Psixoloq seanslarının qeydləri ayrıca saxlanılır və yalnız pasiyentin açıq razılığı ilə görünür.',
+          'Tibb bacısı (demo) yalnız pasiyentin və ya hesab sahibinin icazə verdiyi üzvün dializ və ağrı qeydlərini, dərman siyahısını və verilən dərmanları görür, yeni qeyd əlavə edir.',
+          'Verilən dərmanların jurnalını pasiyent, hesab sahibi, icazəli tibb bacısı, demoda həkim və ayrıca icazə ilə psixoloq görür. Digər yaxınlar görmür. Qeydi silmək üçün PIN istənilir (demo imza, SİMA deyil), silinmiş qeyd işarələnmiş halda qalır.',
           'Admin tibbi qeydləri görmür. Admin hesabları, planları, mütəxəssis yoxlamasını və tədqiqat təsdiqlərini idarə edir.',
           'Abunə və ödəniş heç kimə tibbi məlumata giriş vermir.',
           'Tədqiqat: yalnız könüllü qoşulanlar, yalnız qrup cəmi kimi. Kiçik qruplar gizlədilir, ad və FİN göstərilmir.',
@@ -51,6 +53,7 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         title: 'Razılığı necə geri götürmək olar',
         items: [
           'Psixoloqa və ya həkimə verilən giriş: üzvün səhifəsində "Psixoloji dəstək (məxfi)" bölməsində "Ləğv et" düyməsi (pasiyent öz FİN-i ilə daxil olduqda görünür).',
+          'Tibb bacısına verilən icazə: üzvün səhifəsində "Tibb bacısına icazə" bölməsində "İcazəni geri al" düyməsi. Artıq yazılmış qeydlər üzvün profilində qalır.',
           'Yaxını siyahıdan çıxarmaq: üzvün səhifəsində "Təhlükədə xəbər veriləcək yaxınlar" bölməsində "Sil" düyməsi.',
           'Tədqiqatdan çıxmaq: ana səhifədə "Tədqiqatda iştirak" bölməsində işarəni götürün.',
           'Server versiyasında razılıq istənilən vaxt geri götürülür. Yeni giriş dərhal dayanır, çünki razılıq hər sorğuda yenidən yoxlanılır. Artıq baxılmış və ya yüklənmiş nüsxəni geri almaq mümkün deyil.',
@@ -84,6 +87,8 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
           'In this demo: the doctor role can open a made-up patient by FIN to show the doctor screen. This is not a real consent check.',
           'In the server version (pilot): a doctor sees data only with a treatment relationship or the patient\'s consent. Close contacts also see it only with the patient\'s consent; being a family member is not enough.',
           'Notes from psychologist sessions are kept separately and can be seen only with the patient\'s explicit consent.',
+          'A nurse (demo) sees the dialysis records, the pain notes, the medicine list and the medicines given only for a member whose patient or account owner allowed it, and can add entries.',
+          'The log of medicines given is seen by the patient, the account owner, an allowed nurse, in the demo a doctor, and a psychologist with a separate permission. Other relatives do not see it. Deleting an entry asks for the PIN (a demo signature, not SİMA), and a deleted entry stays marked.',
           'Admins do not see medical records. Admins manage accounts, plans, specialist checks and study approvals.',
           'A subscription or payment gives no one access to medical data.',
           'Research: only people who opt in, and only as group totals. Small groups are hidden; names and FINs are not shown.',
@@ -114,6 +119,7 @@ export const DATA_NOTE: Record<Lang, DataNote> = {
         title: 'How to withdraw consent',
         items: [
           'Access given to a psychologist or doctor: on the member\'s page, in the section "Psixoloji dəstək (məxfi)" (confidential psychological support), press "Ləğv et" (Revoke). This shows when the patient signs in with their own FIN.',
+          'Access given to a nurse: on the member\'s page, in the section "Tibb bacısına icazə" (Nurse access), press "İcazəni geri al" (Withdraw). Entries already written stay in the member\'s profile.',
           'Remove a close contact: on the member\'s page, in the section "Təhlükədə xəbər veriləcək yaxınlar" (close contacts to alert), press "Sil" (Remove).',
           'Leave research: on the home page, untick the box in "Tədqiqatda iştirak" (research participation).',
           'In the server version, consent can be withdrawn at any time. New access stops at once, because consent is checked again on every request. A copy that was already viewed or downloaded cannot be taken back.',

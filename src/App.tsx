@@ -24,11 +24,11 @@ import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
 import { PinLogin, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
-import { deleteBackup, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
+import { deleteBackup, deriveKeys, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
-import { planPrice } from './family/family'
+import { familyNotices, planPrice, visibleMembers } from './family/family'
 import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
 import { activeLimits } from './alerts/limits'
 import { ackByDoctor, careGap, doctorConnected, seenStatus } from './alerts/doctorSeen'
@@ -43,6 +43,12 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
+import { cancelReading, hasConsent, liveReadings, markNotices, localNow, mayConsent, type NurseData } from './nurse/nurse'
+import { hasGrant } from './psychology/psych'
+import { checkPin } from './pin'
+import { PainCard } from './pain/PainCard'
+import type { PainReport } from './pain/pain'
+import { GivenList, NurseCard, NurseDesk } from './nurse/NurseDesk'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
@@ -114,18 +120,21 @@ export default function App() {
   }, [contrast])
 
   const update = (next: typeof db) => { setDb(next); save(next) }
+  /** Applied to the current state, never to a copy taken before a wait (the signature check takes about a second). */
+  const changeNurse = (f: (d: NurseData) => NurseData) => setDb((cur) => { const next = { ...cur, nurse: f(cur.nurse) }; save(next); return next })
+  const changePain = (f: (l: PainReport[]) => PainReport[]) => setDb((cur) => { const next = { ...cur, pain: f(cur.pain) }; save(next); return next })
   const research = (problem: string) => setScreen({ name: 'research', problem })
 
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
-    const prev = db.readings.filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
+    const prev = liveReadings(db.readings).filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
     const { L, source } = activeLimits(db.limitSets, r.memberId)
     const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
     if (m && danger.length) {
       const toFins = [...new Set([m.ownerFin, m.fin, ...(m.contacts ?? []).map((c) => c.fin)])]
-      const n: Notice = { id: uid(), memberId: m.id, date: r.date, level: 'danger', text: danger.map((a) => a.text).join('; '),
+      const n: Notice = { id: uid(), memberId: m.id, readingId: r.id, date: r.date, level: 'danger', text: danger.map((a) => a.text).join('; '),
         toFins, phones: (m.contacts ?? []).map((c) => c.phone), sms: smsStatus(m), readBy: user ? [user.fin] : [] }
       notices = [...notices, n]
     }
@@ -225,13 +234,13 @@ export default function App() {
 
         {user?.role === 'family' && screen.name === 'home' && (
           <NoticeBanner members={db.members}
-            notices={db.notices.filter((n) => n.toFins.includes(user.fin) && !n.readBy.includes(user.fin))}
+            notices={familyNotices(db.notices, visibleMembers(db.members, user.fin).map((m) => m.id), user.fin).filter((n) => !n.readBy.includes(user.fin))}
             onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
             onOpen={(id) => setScreen({ name: 'member', id })} seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} />
         )}
         {user?.role === 'family' && screen.name === 'home' && (
           <FamilyHome members={db.members.filter((m) => canSee(m, user.fin))} onResearch={research}
-            readings={db.readings} onOpen={(id) => setScreen({ name: 'member', id })}
+            readings={liveReadings(db.readings)} onOpen={(id) => setScreen({ name: 'member', id })}
             onAdd={() => setScreen({ name: 'addMember' })} sub={activeSub(db, user.fin)}
             onPlans={() => setScreen({ name: 'plans' })} onHub={() => setScreen({ name: 'hub' })} limitsFor={(id) => activeLimits(db.limitSets, id)} />
         )}
@@ -252,6 +261,15 @@ export default function App() {
         )}
         {user?.role === 'pharmacist' && screen.name === 'home' && (
           <PharmacyDesk fin={user.fin} rxs={db.prescriptions} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />
+        )}
+        {user?.role === 'nurse' && screen.name === 'home' && (
+          <NurseDesk key={user.fin} sign={(pin) => checkPin(user.fin, pin, async (p) => !!keys && (await deriveKeys(user.fin, p)).auth === keys.auth)} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={changeNurse}
+            onAddReading={(r) => addReading(r) !== null}
+            onCancelReading={(id, reason) => setDb((cur) => {
+              const r = cur.readings.find((x) => x.id === id); const readings = r && hasConsent(cur.nurse, r.memberId, user.fin) && cancelReading(cur.readings, user.fin, id, reason, localNow(), 'DEMO-PIN')
+              if (!readings) return cur; const next = { ...cur, readings, notices: markNotices(cur.notices, readings, id) }; save(next); return next })}
+            extra={(id) => <PainCard key={id} memberId={id} fin={user.fin} by="nurse" byName={db.nurse.names[user.fin]} list={db.pain}
+              onChange={(f) => setDb((cur) => { if (!hasConsent(cur.nurse, id, user.fin)) return cur; const next = { ...cur, pain: f(cur.pain) }; save(next); return next })} />} />
         )}
         {user?.role === 'researcher' && screen.name === 'home' && (
           <ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} />
@@ -310,7 +328,7 @@ export default function App() {
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <PsychWorkspace fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
+          <PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
         )}
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
           <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
@@ -339,7 +357,7 @@ export default function App() {
           }} />
         )}
         {user?.role === 'doctor' && screen.name === 'home' && (
-          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={db.readings} notices={db.notices}
+          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
             fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} />
         )}
 
@@ -368,11 +386,14 @@ export default function App() {
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
+              {(user.role === 'doctor' || (user.role === 'family' && canSee(m, user.fin))) && (
+                <PainCard memberId={m.id} fin={user.fin} list={db.pain} onChange={changePain} byName={m.contacts?.find((c) => c.fin === user.fin)?.name} by={user.role === 'doctor' ? undefined : m.fin === user.fin ? 'self' : 'relative'} />)}
+              {(user.role === 'doctor' || (user.role === 'family' && mayConsent(m, user.fin))) && <NurseCard member={m} fin={user.fin} data={db.nurse} onChange={changeNurse} />}
               <PsychPatientCard onDataNote={() => openNote('dn-link-psych')} member={m} pros={db.pros} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })}
                 viewer={{ fin: user.fin, role: user.role, isPatient: user.role === 'family' && m.fin === user.fin }} />
-              <ChronicCard member={m} readings={db.readings} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}
+              <ChronicCard member={m} readings={liveReadings(db.readings)} data={db.psychology} canEdit={user.role === 'family' || user.role === 'doctor'}
                 onChange={(psychology) => update({ ...db, psychology })} /></>}
-              readings={db.readings.filter((r) => r.memberId === m.id)}
+              readings={liveReadings(db.readings).filter((r) => r.memberId === m.id)}
               psych={db.psych.filter((c) => c.memberId === m.id)} isDoctor={user.role === 'doctor'}
               onAddPsych={(c) => update({ ...db, psych: [...db.psych, c] })}
               onBack={() => setScreen({ name: 'home' })}

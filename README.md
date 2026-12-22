@@ -61,6 +61,7 @@ The screenshots come from a local build with synthetic accounts. To regenerate t
 | Rol / Role | Nə edir / What it does |
 |---|---|
 | **Ailə / pasiyent** | Ailə üzvü əlavə edir, dializ seansını yazır (əl ilə və ya mətn), trendlərə və xəbərdarlıqlara baxır. Ailə paneli, psixoloq, mütəxəssis axtarışı, AI məsləhətçi və sübut analizi də buradadır. |
+| **Tibb bacısı (demo)** | Yalnız icazə vermiş xəstəni FİN ilə açır, dializ qeydlərini görür və yazır, verilən dərmanları qeyd edir. Silmək PIN ilə təsdiqlənir (demo imza, SİMA qoşulmayıb) |
 | **Həkim** | Pasiyenti FİN ilə tapır (yalnız müalicə əlaqəsi və ya razılıq ilə, auditlə), pasiyentə xas hədlər təyin edir, xəbərdarlıqları təsdiqləyir, qeydlər yazır. |
 | **Psixoloq** | Seanslar, ev tapşırıqları, gizli qeydlər. Giriş yalnız pasiyentin ayrıca razılığı ilə. |
 | **Aptekçi** | Resepti yalnız pasiyentin QR kodu ilə açır, FİN ilə axtarış yoxdur. Stok və dərman sorğuları da buradadır. |

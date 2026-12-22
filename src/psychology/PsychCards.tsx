@@ -7,7 +7,8 @@ const TIER_TEXT: Record<Tier, string> = { private: 'Şəxsi (yalnız müəllif)'
 const id = () => Math.random().toString(36).slice(2, 10)
 
 /** #12 A156/A157/A160/A162 — psychologist workspace: only patients who granted access are listed. */
-export function PsychWorkspace({ fin, members, data, today, onChange }: {
+export function PsychWorkspace({ fin, members, data, today, onChange, extra }: {
+  extra?: (memberId: string) => React.ReactNode
   fin: string; members: Member[]; data: PsychData; today: string; onChange: (d: PsychData) => void
 }) {
   const mine = members.filter((m) => data.grants.some((g) => g.memberId === m.id && g.granteeFin === fin && g.scope === 'psychology'))
@@ -30,6 +31,7 @@ export function PsychWorkspace({ fin, members, data, today, onChange }: {
           <ul aria-label="Psixoloji qeydlər" className="list">
             {notes.map((n) => <li key={n.id}><span className="badge">{TIER_TEXT[n.tier]}</span> {n.body} <small>{n.at}</small></li>)}
           </ul>
+          {m && extra?.(m.id)}
           <label htmlFor="pw-tier">Qeydin səviyyəsi</label>
           <select id="pw-tier" value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
             {(Object.keys(TIER_TEXT) as Tier[]).map((t) => <option key={t} value={t}>{TIER_TEXT[t]}</option>)}
@@ -71,7 +73,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
   const notes = visibleNotes(data, member.id, viewer)
   if (notes === null) return null   // family members, admins, researchers: nothing, not even that it exists
   const grants = data.grants.filter((g) => g.memberId === member.id)
-  const add = (scope: 'psychology' | 'safety') => {
+  const add = (scope: 'psychology' | 'safety' | 'medicines') => {
     const p = pros.find((x) => x.fin === fin.trim().toUpperCase())
     if (!p) return setErr('Bu FİN ilə təsdiqli mütəxəssis tapılmadı')
     try {
@@ -84,17 +86,18 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
       <h3 id="pp-h">Psixoloji dəstək (məxfi)</h3>
       {viewer.isPatient && (
         <>
-          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
+          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Verilən dərmanların siyahısını psixoloqun görməsi üçün hər iki icazə lazımdır: giriş və dərmanlar. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
           <label htmlFor="pp-fin">Mütəxəssisin FİN kodu</label>
           <input id="pp-fin" value={fin} onChange={(e) => setFin(e.target.value)} />
           <div className="row">
             <button onClick={() => add('psychology')}>Psixoloqa giriş ver</button>
+            <button onClick={() => add('medicines')}>Psixoloqa verilən dərmanları göstər</button>
             <button onClick={() => add('safety')}>Həkimə təhlükəsizlik məlumatı ver</button>
           </div>
           {err && <p className="error" role="alert">{err}</p>}
           <ul aria-label="Verilmiş icazələr" className="list">
             {grants.map((g) => (
-              <li key={g.granteeFin + g.scope}>{pros.find((p) => p.fin === g.granteeFin)?.name ?? g.granteeFin} — {g.scope === 'psychology' ? 'psixoloji qeydlər' : 'təhlükəsizlik məlumatı'}
+              <li key={g.granteeFin + g.scope}>{pros.find((p) => p.fin === g.granteeFin)?.name ?? g.granteeFin} — {{ psychology: 'psixoloji qeydlər', medicines: 'verilən dərmanlar', safety: 'təhlükəsizlik məlumatı' }[g.scope]}
                 <button onClick={() => onChange(revoke(data, member.id, g.granteeFin, g.scope))}>Ləğv et</button></li>
             ))}
           </ul>
