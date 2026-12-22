@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { useI18n } from './i18n/I18n'
-import { focusHeading } from './focusHeading'
+import { focusHeading, focusOnce } from './focusHeading'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
@@ -55,10 +55,10 @@ import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
 
 const SIZES = [20, 24, 30]
-/** Browser tab title of each screen. Never a person's name: titles stay in the browser history. */
+/** Browser tab title of each screen. Never a person's name, nor the psychology screens: titles are seen on shared devices and stay in the browser history. */
 const SCREEN_TITLE = {
   home: null, member: 'title.member', addMember: 'title.addMember', support: 'nav.training', care: 'nav.care', plans: 'title.plans', advisor: 'nav.ai',
-  research: 'nav.research', psych: 'nav.psych', family: 'title.family', link: 'nav.web', pros: 'nav.findPro', hub: 'title.hub', dataNote: 'dataNote.link',
+  research: 'nav.research', psych: null, family: null, link: 'nav.web', pros: 'nav.findPro', hub: 'title.hub', dataNote: 'dataNote.link',
 } as const
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
@@ -111,8 +111,10 @@ export default function App() {
   const openNote = (focus: string) => { if (screen.name === 'dataNote') return; setNoteReturn({ screen, focus }); setScreen({ name: 'dataNote' }) }
   useEffect(() => {
     if (screen.name === 'dataNote' || !noteReturn) return
-    const el = document.getElementById(noteReturn.focus)
-    el?.scrollIntoView({ block: 'center' }); el?.focus()
+    if (screen === noteReturn.screen) { // left by the menu instead: the new screen starts at its top (below)
+      const el = document.getElementById(noteReturn.focus)
+      el?.scrollIntoView({ block: 'center' }); el?.focus()
+    }
     setNoteReturn(null)
   }, [screen, noteReturn])
 
@@ -123,10 +125,10 @@ export default function App() {
   useEffect(() => {
     if (lastPlace.current === place) return
     lastPlace.current = place
-    if (noteReturn || screen.name === 'dataNote') return // the data note places the focus itself, and gives it back
+    if (screen.name === 'dataNote' || screen === noteReturn?.screen) return // the data note places the focus itself, and gives it back
     window.scrollTo({ top: 0 })
     focusHeading(mainRef.current)
-  }, [place, noteReturn, screen.name])
+  }, [place, noteReturn, screen])
   useEffect(() => {
     const key = SCREEN_TITLE[screen.name]
     document.title = key ? `${t(key)} — ${t('brand')}` : t('brand')
@@ -170,7 +172,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <a className="skiplink" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}>{t('nav.skip')}</a>
+      <a className="skiplink" href="#main" onClick={(e) => { e.preventDefault(); focusOnce(mainRef.current) }}>{t('nav.skip')}</a>
       <header className="topbar">
         <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
         <nav className="navlinks" aria-label={t('nav.menu')}>
@@ -206,7 +208,7 @@ export default function App() {
       </header>
 
       <InstallButton />
-      <main id="main" tabIndex={-1} ref={mainRef}>
+      <main id="main" ref={mainRef}>
         {user && keys && screen.name === 'link' && (
           <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
         )}

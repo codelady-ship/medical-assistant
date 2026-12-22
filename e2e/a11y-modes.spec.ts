@@ -54,8 +54,8 @@ async function check(page: Page, label: string) {
     const report = violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 6).map((n) => `${n.target.join(' ')} ${(n.any[0]?.message ?? '').slice(0, 140)}`).join(' | ')}`)
     expect.soft(report, `${label}, ${name}`).toEqual([])
     expect.soft(await cutText(page), `${label}, ${name}: text cut off`).toEqual([])
+    expect.soft(await noFocusRing(page), `${label}, ${name}: no visible focus`).toEqual([])
   }
-  expect.soft(await noFocusRing(page), `${label}: no visible focus`).toEqual([])
   await view(page, false, 24)
 }
 
@@ -122,12 +122,17 @@ test('family: psychologist sessions and the chat', async ({ page }) => {
   // the crisis help and the messages stay on the page with the largest text
   await view(page, true, 30)
   await page.getByLabel('Mesaj', { exact: true }).fill('Yaşamaq istəmirəm')
-  await expect(page.locator('.wahelp').getByRole('link').first()).toBeVisible()
+  await expect(page.locator('.wahelp').getByRole('link').first()).toBeInViewport()
   await check(page, 'chat with crisis help')
   await view(page, true, 30)
   expect((await page.locator('.wachat').boundingBox())!.height).toBeGreaterThan(250)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(page.getByRole('button', { name: 'Seanslara qayıt' })).toBeInViewport()
+  await expect(page).toHaveTitle('Ailə Sağlıq Köməkçisi') // the psychologist is never named in the tab
+  await page.getByRole('button', { name: 'Göndər', exact: true }).click()
+  await expect(page.locator('.wachat a[href="tel:103"].callbtn').first()).toBeInViewport()
+  await expect(page.locator('.wabubble.typing')).toHaveCount(0, { timeout: 20_000 }) // also after the answer or the failure
+  await expect(page.locator('.wachat a[href="tel:103"].callbtn').first()).toBeInViewport()
 })
 
 test('doctor and psychologist', async ({ page }) => {
@@ -224,4 +229,26 @@ test('keyboard only: a specialist work opens as a modal, Escape returns to it; t
   await page.keyboard.press('Shift+Tab')
   await expect(page.locator('label[aria-label="Şəkil əlavə et"] input')).toBeFocused()
   expect(await page.locator('label[aria-label="Şəkil əlavə et"]').evaluate((l) => getComputedStyle(l).outlineStyle)).toBe('solid')
+})
+
+test('keyboard only: a wrong PIN is refused and counted; leaving the data note by the menu starts the new screen at its top', async ({ page }) => {
+  await login(page, '5ABC123')
+  await page.getByRole('button', { name: 'Çıxış' }).click()
+  await page.locator('#fin').fill('5ABC123')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'PIN-kodu daxil edin' })).toBeFocused()
+  await page.keyboard.type('1111')
+  await expect(page.getByRole('alert')).toContainText('Qalan cəhd: 4')
+  await page.keyboard.type('2580')
+  await expect(page.getByRole('button', { name: 'Çıxış' })).toBeVisible({ timeout: 15_000 })
+
+  await page.locator('#dn-link-cloud').click()
+  await expect(page.locator('#dn-h')).toBeFocused()
+  await page.evaluate(() => window.scrollTo(0, 400))
+  await menu(page, 'Təlimlər')
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toMatch(/^H[1-3]$/)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  // plain content does not take the focus
+  await page.locator('main').click({ position: { x: 2, y: 2 } })
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
 })

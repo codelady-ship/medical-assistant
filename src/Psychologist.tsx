@@ -102,8 +102,14 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
   const [autoRead, setAutoRead] = useState(() => localStorage.getItem('medasist.autoread') === '1')
   const recRef = useRef<SR | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
-  // only the message list scrolls, never the page: the header and the back button stay where they are
-  useEffect(() => { const list = endRef.current?.parentElement; list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' }) }, [s.messages.length, busy])
+  // An ordinary message scrolls only the list, so the header stays in place. After crisis words the help (103 / 116 111) is always brought into view.
+  const inCrisis = s.messages.slice(-2).some((m) => m.crisis)
+  useEffect(() => {
+    const list = endRef.current?.parentElement
+    const help = inCrisis ? [...(list?.querySelectorAll('.alertbox a[href^="tel:"]') ?? [])].pop() : undefined
+    if (help) help.scrollIntoView({ block: 'center' })
+    else list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+  }, [s.messages.length, busy, inCrisis])
 
   /* ---- Kamera: yalnız razılıqla; kadr serverdə saxlanılmır, yalnız neytral təsvir qalır ---- */
   const videoRef = useRef<HTMLVideoElement>(null)
