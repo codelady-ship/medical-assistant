@@ -92,7 +92,8 @@ jobs:
           path: playwright-report
 
   docker:
-    # #15 A229: the deploy image (render.yaml) must build, start on PostgreSQL and report healthy.
+    # #15 A229: the deploy image must build, start on an external PostgreSQL and report healthy;
+    # and start with its embedded demo database (render.yaml) within Render's 512 MB.
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -110,6 +111,47 @@ jobs:
       - run: |
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/me)" = 401
           curl -fs -X POST localhost:8080/api/v1/auth/otp/start -H 'Content-Type: application/json' -d '{"phone":"+994000000001"}' | grep -q challengeId
+      - name: Embedded demo database (as on Render, with stale DB_* values)
+        run: |
+          docker run -d --name demo --memory 512m --memory-swap 512m -p 8081:8081 -e PORT=8081 -e MEDASSIST_EMBEDDED_DB=true \
+            -e MEDASSIST_AUTH_DEMO_CODE=246810 -e DB_HOST=gone.invalid -e DB_USER=old -e DB_PASSWORD=old medassist-core
+          up() { for i in $(seq 1 60); do curl -fs localhost:8081/actuator/health && return 0; sleep 2; done; docker logs demo; return 1; }
+          login() {
+            id=$(curl -fs -X POST localhost:8081/api/v1/auth/otp/start -H 'Content-Type: application/json' -d '{"phone":"+994000000001"}' | jq -er .challengeId)
+            curl -fs -X POST localhost:8081/api/v1/auth/otp/verify -H 'Content-Type: application/json' -d "{\"challengeId\":\"$id\",\"code\":\"246810\"}" | jq -e .accessToken > /dev/null
+          }
+          healthy() { test "$(docker inspect -f '{{.State.OOMKilled}}' demo)" = false; }
+          # One command per line: under `bash -e` a failure on the left of && would not stop the step.
+          up
+          login
+          docker stats --no-stream demo
+          healthy
+          # The API's role is an ordinary one, and the superuser cannot connect.
+          test "$(docker exec demo psql -h 127.0.0.1 -U medassist -d medassist -Atc 'show is_superuser')" = off
+          if docker exec demo psql -h 127.0.0.1 -U app -d medassist -c 'select 1'; then exit 1; fi
+          docker restart demo      # an ordinary stop
+          up
+          login
+          healthy
+          docker kill demo         # a hard stop leaves a stale postmaster.pid
+          docker start demo
+          up
+          login
+          healthy
+          docker rm -f demo
+      - name: Embedded demo database on a tenth of a CPU (Render free plan)
+        run: |
+          docker run -d --name slow --cpus 0.1 --memory 512m --memory-swap 512m -p 8082:8082 -e PORT=8082 -e MEDASSIST_EMBEDDED_DB=true medassist-core
+          for i in $(seq 1 140); do
+            if curl -fs -m 5 localhost:8082/actuator/health; then echo " up after ${SECONDS}s"; exit 0; fi
+            sleep 3
+          done
+          docker logs slow
+          exit 1
+      - name: The embedded database refuses anything but synthetic data
+        run: |
+          if out=$(docker run --rm -e MEDASSIST_EMBEDDED_DB=true -e MEDASSIST_DATA_MODE=real medassist-core 2>&1); then exit 1; fi
+          echo "$out" | grep -q 'synthetic data only'
 
   backend:
     runs-on: ubuntu-latest

@@ -24,8 +24,8 @@ A helper for families to track chronic care at home (first module: **dialysis**)
 | 📘 API sözləşməsi / Contract (OpenAPI 3.1) | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
 | 📝 Buraxılış qeydləri / Release notes | [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) |
 
-> Backend Render-in pulsuz planındadır: istifadə olunmayanda yatır, ilk sorğu ~50 saniyə çəkə bilər.
-> The backend runs on Render's free plan, so the first request after idle can take about 50 seconds.
+> Backend Render-in pulsuz planındadır: istifadə olunmayanda yatır, ilk sorğu bir neçə dəqiqə çəkə bilər.
+> The backend runs on Render's free plan, so the first request after idle can take a few minutes.
 
 ---
 
@@ -115,7 +115,7 @@ flowchart LR
 ├── e2e/ · e2e-prod/     Playwright: desktop + mobile + axe; read-only production smoke
 ├── docs/                ADRs, OpenAPI, threat model, data dictionary, clinical rules, reports
 ├── public/              PWA manifest, icons, hero video
-├── render.yaml          Render blueprint (backend + PostgreSQL)
+├── render.yaml          Render blueprint (backend with its demo database)
 └── vercel.json          Vercel config (frontend + /api)
 ```
 
@@ -167,6 +167,8 @@ curl localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
 - **Backend:** a merge to `main` triggers a Render deploy, defined in [`render.yaml`](render.yaml).
   - Render generates the secrets (`MEDASSIST_JWT_SECRET`, `MEDASSIST_OTP_KEY`, `MEDASSIST_FIN_HMAC_KEY`).
   - CORS allows only the Vercel domain.
+  - Demo database: `MEDASSIST_EMBEDDED_DB=true` starts a small PostgreSQL inside the backend container ([`backend/start.sh`](backend/start.sh)). It holds synthetic data only, needs no account or password, does not expire, and starts again from the seed after every sleep or deploy.
+  - Real server: leave `MEDASSIST_EMBEDDED_DB` unset and set `DB_URL` (JDBC string, `sslmode=require`) or `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. The embedded database refuses to start in any other data mode than `synthetic`.
 - **Merge rule:** merge only when lint, unit, build, E2E, backend and Docker all pass. If production breaks, revert first.
 - **Database migrations (Flyway), rollback note (#68):**
   - Seeds are numbered `V1000+`, so a new schema migration (`V15`, `V16`, …) sorts below the already applied seeds on the live Render database. `spring.flyway.out-of-order: true` in `application.yml` lets it apply. This flag is **permanent**: every future `V16+` also applies out of order. `FlywayUpgradePathTest` covers this upgrade path.
