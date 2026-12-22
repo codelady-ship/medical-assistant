@@ -3,6 +3,7 @@ import { WorkStats } from './nurse/WorkStats'
 import { proStats } from './nurse/stats'
 import type { Appointment, Pro, Review, Work } from './types'
 import { uid } from './store'
+import { useStartOnChange } from './focusHeading'
 
 const DAYS = ['', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B']
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -93,6 +94,7 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
   const [sector, setSector] = useState<'hamısı' | Pro['sector']>('hamısı')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  useStartOnChange(open)
   const list = useMemo(() => fairOrder(pros.filter((p) =>
     (kind === 'hamısı' || p.kind === kind) && (sector === 'hamısı' || p.sector === sector) && (mode === 'hamısı' || p.modes.includes(mode)) &&
     (!q.trim() || `${p.name} ${p.specialty} ${p.hospital}`.toLowerCase().includes(q.trim().toLowerCase()))), apps), [pros, apps, kind, mode, sector, q])
@@ -104,9 +106,9 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
       <button className="big" onClick={onBack}>← Geri</button>
       <h2>Həkim və psixoloqlar</h2>
 
-      <div className="stories" role="list" aria-label="Mütəxəssislər">
+      <div className="stories" role="group" aria-label="Mütəxəssislər">
         {list.map(({ p }) => (
-          <button key={p.id} role="listitem" className="story" onClick={() => setOpen(p.id)}>
+          <button key={p.id} className="story" onClick={() => setOpen(p.id)}>
             <span className="ring"><Avatar p={p} size={64} /></span>
             <span className="sname">{p.name.replace(/\s*\(demo\)/, '').replace(/^Dr\.\s*/, '').split(' ')[0]}</span>
           </button>
@@ -115,9 +117,9 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
 
       <input aria-label="Axtar" placeholder="🔍 Axtar: ixtisas, ad, xəstəxana (məs. LOR, cərrah, ailə psixoloqu)" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="chips" role="group" aria-label="Süzgəc">
-        {(['hamısı', 'həkim', 'psixoloq'] as const).map((k) => <button key={k} className={'chipbtn' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{k}</button>)}
-        {(['dövlət', 'özəl'] as const).map((x) => <button key={x} className={'chipbtn' + (sector === x ? ' on' : '')} onClick={() => setSector(sector === x ? 'hamısı' : x)}>{x}</button>)}
-        {(['onlayn', 'oflayn'] as const).map((m) => <button key={m} className={'chipbtn' + (mode === m ? ' on' : '')} onClick={() => setMode(mode === m ? 'hamısı' : m)}>{m}</button>)}
+        {(['hamısı', 'həkim', 'psixoloq'] as const).map((k) => <button key={k} aria-pressed={kind === k} className={'chipbtn' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{k}</button>)}
+        {(['dövlət', 'özəl'] as const).map((x) => <button key={x} aria-pressed={sector === x} className={'chipbtn' + (sector === x ? ' on' : '')} onClick={() => setSector(sector === x ? 'hamısı' : x)}>{x}</button>)}
+        {(['onlayn', 'oflayn'] as const).map((m) => <button key={m} aria-pressed={mode === m} className={'chipbtn' + (mode === m ? ' on' : '')} onClick={() => setMode(mode === m ? 'hamısı' : m)}>{m}</button>)}
       </div>
       <p className="fair">⚖️ Pulla yuxarı çıxmaq yoxdur. Reytinq yalnız görüşə gəlmiş pasiyentlərin rəyindəndir. AI ilə yaradılmış iş qəbul edilmir.</p>
 
@@ -180,7 +182,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
         p.works.length ? (
           <div className="iggrid">
             {p.works.map((w, i) => (
-              <button key={i} className="igcell" onClick={() => setView(w)} aria-label={w.title}>
+              <button key={i} className="igcell" onClick={() => setView(w)} aria-label={w.image ? w.title : undefined}>
                 {w.image ? <img src={w.image} alt="" /> : <span className="igtext">{w.year}<br />{w.title}</span>}
               </button>
             ))}
@@ -188,16 +190,18 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
         ) : <p className="msub">Hələ iş paylaşılmayıb.</p>
       )}
       {view && (
-        <div className="lightbox" role="dialog" aria-label={view.title} onClick={() => setView(null)}>
-          <div className="card" onClick={(e) => e.stopPropagation()}>
+        // a real modal dialog: the focus stays inside, Escape closes it, and the focus goes back to the picture
+        <dialog className="lightbox" aria-label={view.title} ref={(el) => { if (el && !el.open) el.showModal() }} onClose={() => setView(null)}
+          onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
+          <div className="card">
             {view.image && <img src={view.image} alt={view.title} />}
             <h3>{view.title} <span className="msub">({view.year})</span></h3>
             {view.caption && <p>{view.caption}</p>}
             {view.declaredReal && <p className="msub">✓ Mütəxəssis təsdiqləyib: real işdir, AI ilə yaradılmayıb, pasiyent razılığı var.</p>}
             {view.link && <a className="extlink" href={view.link} target="_blank" rel="noreferrer">Mənbəyə keç</a>}
-            <button onClick={() => setView(null)}>Bağla</button>
+            <button onClick={(e) => e.currentTarget.closest('dialog')?.close()}>Bağla</button>
           </div>
-        </div>
+        </dialog>
       )}
 
       {tab === 'rəylər' && (
@@ -218,7 +222,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
           <p className="msub">Təhsil: {p.education}</p>
           <WorkStats open since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
           <h3>İş saatları</h3>
-          <table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table>
+          <div className="tablewrap" tabIndex={0} role="region" aria-label="İş saatları"><table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table></div>
         </div>
       )}
 
@@ -364,7 +368,7 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
         <>
           <div className="row">
             <Avatar p={f} size={72} />
-            <label className="filebtn">Profil şəkli<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pickImage(e.target.files?.[0], 'avatar')} /></label>
+            <label className="filebtn">Profil şəkli<input type="file" accept="image/jpeg,image/png,image/webp" className="filein" onChange={(e) => pickImage(e.target.files?.[0], 'avatar')} /></label>
           </div>
           <div className="grid">
             <div><label htmlFor="pn">Ad, soyad</label><input id="pn" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
@@ -406,7 +410,7 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
           <h3>İş paylaş (post)</h3>
           <p className="hint">Məs. cərrahiyyədən əvvəl/sonra, nəşr, sertifikat. Şəkildə pasiyentin üzü və şəxsi məlumatı olmamalıdır.</p>
           {post.image && <img className="postimg" src={post.image} alt="Önbaxış" />}
-          <label className="filebtn">🖼 Şəkil seç<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pickImage(e.target.files?.[0], 'post')} /></label>
+          <label className="filebtn">🖼 Şəkil seç<input type="file" accept="image/jpeg,image/png,image/webp" className="filein" onChange={(e) => pickImage(e.target.files?.[0], 'post')} /></label>
           {err && <p className="error" role="alert">{err}</p>}
           <div className="grid">
             <input aria-label="Başlıq" placeholder="Başlıq" value={post.title} onChange={(e) => setPost({ ...post, title: e.target.value })} />

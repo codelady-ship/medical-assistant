@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStartOnChange } from './focusHeading'
 import type { CarePlan, Explore, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
 import { ArticleCard, type Article, type Result } from './Research'
 import { uid } from './store'
@@ -44,6 +45,7 @@ export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFin
   name: string; onRename: (n: string) => void; fin: string; sessions: Session[]; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; onFamily: () => void
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
+  useStartOnChange(openId)
   const [profile, setProfile] = useState('')
   const mine = sessions.filter((s) => s.ownerFin === fin).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const open = mine.find((s) => s.id === openId)
@@ -100,7 +102,8 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
   const [autoRead, setAutoRead] = useState(() => localStorage.getItem('medasist.autoread') === '1')
   const recRef = useRef<SR | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [s.messages.length, busy])
+  // only the message list scrolls, never the page: the header and the back button stay where they are
+  useEffect(() => { const list = endRef.current?.parentElement; list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' }) }, [s.messages.length, busy])
 
   /* ---- Kamera: yalnız razılıqla; kadr serverdə saxlanılmır, yalnız neytral təsvir qalır ---- */
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -231,7 +234,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
       <header className="wahead">
         <button className="waback" onClick={onBack} aria-label="Seanslara qayıt">←</button>
         <span className="avatar" style={{ width: 44, height: 44, fontSize: 18 }} aria-hidden>{(name || 'P')[0].toUpperCase()}</span>
-        <div className="watitle">
+        <div className="watitle" data-start>
           {renaming ? (
             <form onSubmit={(e) => { e.preventDefault(); rename() }}>
               <input autoFocus aria-label="Assistentin adı" value={nameDraft} maxLength={30} onChange={(e) => setNameDraft(e.target.value)} onBlur={rename} />
@@ -295,7 +298,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
 
       <div className="wahelp" role="status">{typed && <CrisisHelp kind={typed} />}</div>
       <div className="wabar">
-        <label className="waicon" aria-label="Şəkil əlavə et">📎<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => addImage(e.target.files?.[0])} /></label>
+        <label className="waicon" aria-label="Şəkil əlavə et">📎<input type="file" accept="image/png,image/jpeg,image/webp" className="filein" onChange={(e) => addImage(e.target.files?.[0])} /></label>
         <textarea rows={1} aria-label="Mesaj" placeholder={listening ? 'Danışın…' : 'Mesaj yazın'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text) } }} />
         {text.trim() && !listening
@@ -453,8 +456,8 @@ export function FamilyPsych({ fin, members, sessions, reports, onSave, onBack, o
       <p>Hər ailə üzvü <b>öz FİN kodu ilə daxil olub ayrıca seans</b> keçir (başqası onun söhbətini görmür). Seansı bitirib "paylaş" seçənlərin xülasələri burada birləşir və ailə haqqında fikirlər <b>elmi mənbələrlə</b> yoxlanılır.</p>
       <div className="card">
         <h3>Ailə üzvlərinin seansları</h3>
-        <table><thead><tr><th>Üzv</th><th>FİN</th><th>Seans</th><th>Paylaşılıb (xülasə ilə)</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.fin}><td>{r.label}</td><td>{r.fin}</td><td>{r.total}</td><td>{r.ready.length ? <span className="badge ok">{r.ready.length}</span> : <span className="badge warn">yoxdur</span>}</td></tr>)}</tbody></table>
+        <div className="tablewrap" tabIndex={0} role="region" aria-label="Ailə üzvlərinin seansları"><table><thead><tr><th>Üzv</th><th>FİN</th><th>Seans</th><th>Paylaşılıb (xülasə ilə)</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.fin}><td>{r.label}</td><td>{r.fin}</td><td>{r.total}</td><td>{r.ready.length ? <span className="badge ok">{r.ready.length}</span> : <span className="badge warn">yoxdur</span>}</td></tr>)}</tbody></table></div>
         <p className="hint">Üzv seans keçmək üçün çıxıb öz FİN kodu ilə "Ailə üzvü kimi" daxil olur → Psixoloq → seans → "Seansı bitir" → "paylaş".</p>
         {err && <p className="error" role="alert">{err}</p>}
         <button className="primary big" disabled={busy || !withData.length} onClick={run}>

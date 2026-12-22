@@ -69,6 +69,15 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
     setErr(r.lockedMs ? `Çox səhv cəhd. ${Math.ceil(r.lockedMs / 60_000)} dəq sonra yenidən yoxlayın.` : `Səhv PIN. Qalan cəhd: ${r.left}`)
   }
 
+  // #40: the keypad replaces the FIN field, so the focus moves to its title; digits can also be typed on a keyboard
+  const head = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (step === 'pin' || step === 'new' || step === 'confirm' || step === 'restore') head.current?.focus({ preventScroll: true }) }, [step])
+  const typed = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+    if (/^[0-9]$/.test(e.key)) press(e.key)
+    else if (e.key === 'Backspace' && !busy) setPin(pin.slice(0, -1))
+  }
+
   const title = { pin: 'PIN-kodu daxil edin', new: 'Yeni 4 rəqəmli PIN yaradın', confirm: 'PIN-i təkrarlayın', restore: 'Köhnə PIN-i daxil edin', fin: '', forgot: '' }[step]
 
   return (
@@ -96,17 +105,17 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
           <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'nurse' ? 'Demo tibb bacısı FİN 4NRS004. Yalnız sizə icazə vermiş xəstəni görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
         </>
       ) : (
-        <>
+        <div onKeyDown={typed}>
           <button className="linkbtn" onClick={() => { setStep('fin'); setPin(''); setErr('') }}>← {fin}</button>
-          <h2>{title}</h2>
+          <h2 ref={head} tabIndex={-1}>{title}</h2>
           {step === 'new' && cloud && (
             <div className="restorebox">
               <p>☁️ Bu FİN üçün serverdə məlumatlarınız var ({new Date(cloud).toLocaleString('az-AZ')}).</p>
               <button className="primary big" onClick={() => { setStep('restore'); setPin(''); setErr('') }}>Məlumatları geri gətir</button>
             </div>
           )}
-          <div className="dots" aria-label={`${pin.length} / ${LEN} rəqəm`}>{Array.from({ length: LEN }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
-          {busy && <p className="hint">{busy}</p>}
+          <div className="dots" role="img" aria-label={`${pin.length} / ${LEN} rəqəm`}>{Array.from({ length: LEN }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+          {busy && <p className="hint" role="status">{busy}</p>}
           {err && <p className="error" role="alert">{err}</p>}
           <div className="keypad">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => k === ''
@@ -116,7 +125,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
           {step === 'restore' && <p className="hint">Məlumatlar köhnə PIN ilə şifrələnib — PIN bərpasını qoşmamısınızsa, onsuz açmaq mümkün deyil.</p>}
           {step !== 'confirm' && (canReset ? <button className="linkbtn note" onClick={() => { setStep('forgot'); setPin(''); setErr('') }}>{t('rec.forgot')}</button>
             : step !== 'new' && <p className="hint">{t('rec.notYet')}</p>)}
-        </>
+        </div>
       )}
     </section>
   )

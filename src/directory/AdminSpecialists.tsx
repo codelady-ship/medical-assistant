@@ -52,10 +52,10 @@ export function AdminSpecialists({ pros, log, adminFin, k, onChange, onK }: {
       </ul>
 
       <h3>Klinikalar</h3>
-      <table aria-label="Klinikalar">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Klinika cədvəli"><table aria-label="Klinikalar">
         <thead><tr><th>Klinika</th><th>Sektor</th><th>Təsdiqli / cəmi</th></tr></thead>
         <tbody>{clinics(pros).map((c) => <tr key={c.name}><td>{c.name}</td><td>{c.sector}</td><td>{c.verified} / {c.total}</td></tr>)}</tbody>
-      </table>
+      </table></div>
 
       <h3>Qərar jurnalı</h3>
       {log.length === 0 ? <p className="msub">Hələ qərar yoxdur.</p> : (
