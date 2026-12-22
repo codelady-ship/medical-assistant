@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Appointment, DialysisReading, Member, Notice } from '../types'
 import { load } from '../store'
-import { findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
+import { uncheckedName, findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
 import { nurseStats, proStats, yearsWorked } from './stats'
 import { nurseText } from './text'
 
@@ -147,5 +147,17 @@ describe('#111 a notice raised by a cancelled session', () => {
   })
   it('nothing changes while the session is not cancelled', () => {
     expect(markNotices([n()], [rd()], 'r1')[0].sessionCancelled).toBeUndefined()
+  })
+})
+
+describe('#103 a nurse types her own name', () => {
+  it('others see that it is not checked; without a name they see the FIN', () => {
+    for (const l of ['az', 'en'] as const) {
+      const note = nurseText(l).unchecked
+      expect(uncheckedName('Nigar', 'NRS0001', note)).toBe(`Nigar (${note})`)
+      expect(uncheckedName(undefined, 'NRS0001', note)).toBe('NRS0001')
+      expect(uncheckedName('', 'NRS0001', note)).toBe('NRS0001')
+      expect(nurseText(l).nameHint).toContain(note)
+    }
   })
 })

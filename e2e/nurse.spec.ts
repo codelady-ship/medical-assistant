@@ -108,7 +108,8 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await axe(page)
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const card = page.locator('.nursecard')
-  await expect(card).toContainText('Verən: Nigar (demo)')
+  await expect(card).toContainText('Verən: Nigar (demo) (ad yoxlanmayıb)') // #103 a self-typed name
+  await expect(card.getByRole('listitem').filter({ hasText: 'FİN 4NRS004' })).toContainText('Nigar (demo) (ad yoxlanmayıb)')
   await card.getByRole('button', { name: 'İcazəni geri al' }).click()
   await expect(card).toContainText('Heç bir tibb bacısının icazəsi yoxdur')
   await expect(card).toContainText('Varfarin')

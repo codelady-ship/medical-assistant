@@ -92,4 +92,5 @@ export const patientLog = (d: NurseData, memberId: string) => d.given.filter((g)
 /** One nurse's own day, limited to patients whose consent is still valid. */
 export const dayLog = (d: NurseData, nurseFin: string, day: string) =>
   d.given.filter((g) => !!day && g.nurseFin === nurseFin && g.at.startsWith(day) && hasConsent(d, g.memberId, nurseFin)).sort(newest)
-export const nurseName = (d: NurseData, fin: string) => d.names[fin] || fin
+/** #103 The nurse types this name and nobody checks it, so everyone else sees that beside it. Without a name the FIN is shown. */
+export const uncheckedName = (name: string | undefined, fin: string, note: string) => (name ? `${name} (${note})` : fin)

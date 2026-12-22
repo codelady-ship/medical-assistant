@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import { localNow } from '../nurse/nurse'
+import { nurseText } from '../nurse/text'
 import { uid } from '../store'
 import { addPain, key, markWrong, needsHelpNow, painOf, placesOf, type Author, type Feel, type Level, type PainReport, type Part, type Place, type Sign, type Strength } from './pain'
 import { AUTHORS, FEELS, LEVELS, SIGNS, painText, placeName } from './text'
@@ -102,7 +103,7 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
       {!items.length ? <p>{s.none}</p> : <ul className="doselog painlog">{items.map((r) => (
         <li key={r.id} className={r.wrong ? 'off' : undefined}>
           <p><b>{r.places.map(name).join(', ') || s.notSaid}</b> · {r.level === 'cannot' ? s.cannot : r.level ? LEVELS[lang][r.level] : s.strengthOpen}</p>
-          <p className="msub">{r.at.replace('T', ' ')} · {AUTHORS[lang][r.by]}{r.byName ? `: ${r.byName}` : ''}</p>
+          <p className="msub">{r.at.replace('T', ' ')} · {AUTHORS[lang][r.by]}{r.byName ? `: ${r.by === 'nurse' && r.byFin !== fin ? `${r.byName} (${nurseText(lang).unchecked})` : r.byName}` : ''}</p>
           {(r.feels.length > 0 || r.signs.length > 0) && <p>{[...r.feels.map((f) => FEELS[lang][f]), ...r.signs.map((f) => SIGNS[lang][f])].join(', ')}</p>}
           {r.note && <p>“{r.note}”</p>}
           {r.wrong ? <p className="badge warn">{s.marked}</p> : by && r.byFin === fin && (sure === r.id ? (
