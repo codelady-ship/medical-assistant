@@ -27,6 +27,11 @@ const EN: Record<string, string> = {
   'Tətbiqi telefona yüklə': 'Install the app on your phone', '📱 Telefona yüklə': '📱 Install on your phone',
   '☁️ Bu FİN üçün serverdə məlumatlarınız var ({date}).': '☁️ There is data for this FIN on the server ({date}).', '{n} / {all} rəqəm': '{n} of {all} digits', 'Yuxarıda 💻 Web düyməsinə basın': 'Press 💻 Web at the top',
   '📱 Telefona yükləmək üçün: Safari-də': '📱 To install it: in Safari press', 'Paylaş': 'Share', '“Əsas ekrana əlavə et”': '“Add to Home Screen”',
+  // messages of the server (server/cloud.mjs, server/kv.mjs) and of the file reader
+  'Server cavab vermədi': 'The server did not answer', 'Server yaddaşı hələ qoşulmayıb (Upstash Redis)': 'Server storage is not connected yet (Upstash Redis)', 'Serverdəki nüsxə silinib, avtomatik saxlama söndürülüb': 'The server copy is deleted and automatic saving is off',
+  'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.': 'Another device is writing at the same time. Try again.', 'Çox səhv cəhd. 15 dəqiqə sonra yenidən yoxlayın.': 'Too many wrong attempts. Try again in 15 minutes.', 'Çox səhv cəhd. 15 dəqiqə gözləyin.': 'Too many wrong attempts. Wait 15 minutes.',
+  'Ehtiyat nüsxə çox böyükdür': 'The backup copy is too large', 'Bu FİN üçün serverdə ehtiyat nüsxə tapılmadı': 'No backup copy was found on the server for this FIN', 'Kod tapılmadı və ya vaxtı bitib': 'The code was not found or has expired', 'Bu kod artıq istifadə olunub': 'This code has already been used', 'Kodun vaxtı bitdi': 'The code has expired',
+  'Faylı oxumaq mümkün olmadı.': 'The file could not be read.', 'Fayl emal edilmədi.': 'The file could not be processed.',
   // family home
   'Normal': 'Normal', 'Diqqət': 'Attention', 'Həkimə müraciət edin': 'Contact a doctor', 'Ölçmə yoxdur': 'No readings yet', 'Abunə yoxdur': 'No subscription', 'Abunəni idarə et': 'Manage subscription', 'Abunə ol (aylıq / illik)': 'Subscribe (monthly / yearly)',
   'aylıq': 'monthly', 'illik': 'yearly', 'Abunə: {plan}, {date} tarixinədək': 'Subscription: {plan}, until {date}',
@@ -60,7 +65,7 @@ const EN: Record<string, string> = {
   // contacts
   'Təhlükədə xəbər veriləcək yaxınlar': 'Who is told in case of danger', 'Qırmızı siqnal yazılanda bu insanlar FİN kodu ilə daxil olduqda ekranlarında dərhal görəcəklər. Bu, tətbiqdaxili bildirişdir və pulsuzdur.': 'When a red alert is recorded, these people see it on their screen as soon as they sign in with their FIN. It is a notice inside the app and it is free.',
   'SMS ilə də xəbər ver (sandbox: demoda real SMS göndərilmir)': 'Also tell them by SMS (sandbox: the demo sends no real SMS)', 'Kimdir (qızı, oğlu, həyat yoldaşı…)': 'Who they are (daughter, son, spouse…)', '+ Yaxın əlavə et': '+ Add a contact',
-  'Ad və qohumluq yazın': 'Enter the name and who they are', 'Telefon nömrəsi düzgün deyil (məs. +994 50 123 45 67)': 'The phone number is not correct (e.g. +994 50 123 45 67)', 'Bu FİN artıq əlavə edilib': 'This FIN has already been added', 'qızı': 'daughter',
+  'Ad və qohumluq yazın': 'Enter the name and who they are', 'Telefon nömrəsi düzgün deyil (məs. +994 50 123 45 67)': 'The phone number is not correct (e.g. +994 50 123 45 67)', 'Bu FİN artıq əlavə edilib': 'This FIN has already been added',
   // PHQ-4: the original English questionnaire wording (Kroenke et al., 2009)
   'İşlərə az maraq və ya onlardan az zövq almaq': 'Little interest or pleasure in doing things', 'Özünü kədərli, ruhsuz və ya ümidsiz hiss etmək': 'Feeling down, depressed, or hopeless',
   'Əsəbilik, narahatlıq və ya gərginlik hissi': 'Feeling nervous, anxious or on edge', 'Narahatlığı dayandıra və ya idarə edə bilməmək': 'Not being able to stop or control worrying',
@@ -74,8 +79,9 @@ const EN: Record<string, string> = {
   'Demo: ödəniş hələ qoşulmayıb, "Seç" dərhal aktivləşdirir.': 'Demo: payment is not connected yet, “Choose” activates it at once.',
   // medical history
   'Tibbi tarixçə (keçmiş xəstəliklər, müalicələr)': 'Medical history (past illnesses and treatment)', 'Pasiyent həkimə deməsə də, burada yazılan hər şey resept yoxlamasında nəzərə alınır.': 'Everything written here is used in the prescription check, even if the patient does not tell the doctor.',
-  'Qeyd yoxdur.': 'No entries.', 'Tarix (il-ay)': 'Date (year-month)', 'Nə olub': 'What happened', 'Mədə xorası, müalicə alıb': 'Stomach ulcer, treated', 'Orqan (istəyə görə)': 'Organ (optional)', 'mədə': 'stomach', 'böyrək': 'kidney', '+ Əlavə et': '+ Add',
-  'Xroniki böyrək xəstəliyi — hemodializə başlanıb': 'Chronic kidney disease, haemodialysis started', 'Hazırda qəbul etdiyi dərmanlar': 'Medicines taken now', 'Yoxdur.': 'None.', '{name} sil': 'Delete {name}', 'Dərman adı': 'Medicine name', '+ Dərman': '+ Medicine',
+  'Qeyd yoxdur.': 'No entries.', 'Tarix (il-ay)': 'Date (year-month)', 'Nə olub': 'What happened', 'Orqan (istəyə görə)': 'Organ (optional)', '+ Əlavə et': '+ Add',
+  'Hazırda qəbul etdiyi dərmanlar': 'Medicines taken now', 'Yoxdur.': 'None.', '{name} sil': 'Delete {name}', 'Dərman adı': 'Medicine name', '+ Dərman': '+ Medicine',
+  'Mədə xorası, müalicə alıb': 'Stomach ulcer, treated', 'mədə': 'stomach',
   // lab reports
   'Laborator analizlər': 'Lab results', 'Şəxsi məlumatlardan təmizlənmiş demo PDF seçin. Göstəriciləri çıxarmaq üçün fayl Gemini-yə göndərilir. Təsdiqlədiyiniz göstəricilər pasiyentin tarixçəsində saxlanılır.': 'Choose a demo PDF with no personal data. The file is sent to Gemini to read the values. The values you confirm are kept in the patient’s history.',
   'Göstəriciləri, vahidləri və referens intervallarını PDF ilə tutuşdurun. Sənəddə tarix və ya laboratoriya göstərilməyibsə, xananı boş saxlayın.': 'Compare the values, units and reference ranges with the PDF. If the document shows no date or laboratory, leave the box empty.',
@@ -108,17 +114,25 @@ const EN: Record<string, string> = {
   'Risk kalkulyatorları ({list}) söndürülüb: bu populyasiya üçün validasiya və model reyestrində (#19) təsdiq yoxdur. Hədləri həkim təyin edir.': 'Risk calculators ({list}) are off: they are not validated for this population or approved in the model register (#19). The doctor sets the limits.',
 }
 
+/** Fields people fill in themselves (relation, history): only the demo entries and the usual relations are translated, everything else is shown as typed. */
+const TYPED: Record<string, string> = {
+  'qızı': 'daughter', 'oğlu': 'son', 'həyat yoldaşı': 'spouse', 'anası': 'mother', 'atası': 'father', 'bacısı': 'sister', 'qardaşı': 'brother', 'nəvəsi': 'grandchild',
+  'Mədə xorası, müalicə alıb': 'Stomach ulcer, treated', 'Xroniki böyrək xəstəliyi — hemodializə başlanıb': 'Chronic kidney disease, haemodialysis started', 'mədə': 'stomach', 'böyrək': 'kidney',
+}
+export const typed = (lang: Lang, text: string) => (lang === 'en' && Object.hasOwn(TYPED, text) ? TYPED[text] : text)
+
 /** Texts built from numbers. The numbers are passed on exactly as they are. */
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Çəki iki dializ arasında (-?[\d.]+) kq artıb \(çox maye yığılıb\)$/, (n) => `Weight rose by ${n} kg between two dialysis sessions (too much fluid has built up)`],
   [/^Çəki (-?[\d.]+) kq artıb — maye qəbuluna diqqət$/, (n) => `Weight rose by ${n} kg: watch the fluid intake`],
-  [/^Təzyiq yüksəkdir \((əvvəl|sonra): (\d+)\)$/, (w, n) => `Blood pressure is high (${w === 'əvvəl' ? 'before' : 'after'}: ${n})`],
-  [/^Təzyiq aşağıdır \((əvvəl|sonra): (\d+)\)$/, (w, n) => `Blood pressure is low (${w === 'əvvəl' ? 'before' : 'after'}: ${n})`],
-  [/^Nəbz sürətlidir: (\d+)$/, (n) => `Pulse is fast: ${n}`],
-  [/^Nəbz yavaşdır: (\d+)$/, (n) => `Pulse is slow: ${n}`],
+  [/^Təzyiq yüksəkdir \((əvvəl|sonra): (\d+(?:\.\d+)?)\)$/, (w, n) => `Blood pressure is high (${w === 'əvvəl' ? 'before' : 'after'}: ${n})`],
+  [/^Təzyiq aşağıdır \((əvvəl|sonra): (\d+(?:\.\d+)?)\)$/, (w, n) => `Blood pressure is low (${w === 'əvvəl' ? 'before' : 'after'}: ${n})`],
+  [/^Nəbz sürətlidir: (\d+(?:\.\d+)?)$/, (n) => `Pulse is fast: ${n}`],
+  [/^Nəbz yavaşdır: (\d+(?:\.\d+)?)$/, (n) => `Pulse is slow: ${n}`],
   [/^Həkim həddi v(\d+)$/, (n) => `Doctor’s limit v${n}`],
   [/^Çox səhv cəhd\. (\d+) dəq sonra yenidən yoxlayın\.$/, (n) => `Too many wrong attempts. Try again in ${n} min.`],
   [/^Səhv PIN\. Qalan cəhd: (\d+)$/, (n) => `Wrong PIN. Attempts left: ${n}`],
+  [/^PIN səhvdir \(qalan cəhd: (\d+)\)$/, (n) => `Wrong PIN (attempts left: ${n})`],
   [/^Nəzarətli resept ən çox (\d+) gün etibarlı ola bilər$/, (n) => `A controlled prescription can be valid for at most ${n} days`],
 ]
 

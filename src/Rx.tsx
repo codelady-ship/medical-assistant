@@ -1,4 +1,5 @@
 import { useI18n } from './i18n/I18n'
+import { typed } from './i18n/inner'
 import { useState } from 'react'
 import type { DialysisReading, MedEvent, Member } from './types'
 import { Highlighted } from './Research'
@@ -10,7 +11,7 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
   member: Member; events: MedEvent[]; canEdit: boolean; isDoctor: boolean
   onAdd: (e: MedEvent) => void; onRemove: (id: string) => void; onMeds: (m: string[]) => void
 }) {
-  const { tx } = useI18n()
+  const { lang, tx } = useI18n()
   const [f, setF] = useState({ date: '', text: '', organ: '' })
   const [med, setMed] = useState('')
   const sorted = [...events].sort((a, b) => b.date.localeCompare(a.date))
@@ -23,8 +24,8 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
         <ul className="history">
           {sorted.map((e) => (
             <li key={e.id}>
-              <span className="tdate">{e.date}</span> {tx(e.text)}
-              {e.organ && <span className="cat">{tx(e.organ)}</span>} <span className="msub">({tx(e.by)})</span>
+              <span className="tdate">{e.date}</span> {typed(lang, e.text)}
+              {e.organ && <span className="cat">{typed(lang, e.organ)}</span>} <span className="msub">({tx(e.by)})</span>
               {(canEdit || isDoctor) && <button onClick={() => onRemove(e.id)}>{tx('Sil')}</button>}
             </li>
           ))}

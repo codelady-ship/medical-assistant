@@ -67,7 +67,7 @@ export function PsychWorkspace({ fin, members, data, today, onChange, extra }: {
 export function PsychPatientCard({ member, viewer, pros, data, today, onChange, onDataNote }: {
   member: Member; viewer: Viewer; pros: Pro[]; data: PsychData; today: string; onChange: (d: PsychData) => void; onDataNote?: () => void
 }) {
-  const { t, tx } = useI18n()
+  const { t, tx, lang } = useI18n()
   const [fin, setFin] = useState('')
   const [err, setErr] = useState('')
   const notes = visibleNotes(data, member.id, viewer)
@@ -98,7 +98,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
           <ul aria-label={tx('Verilmiş icazələr')} className="list">
             {grants.map((g) => (
               <li key={g.granteeFin + g.scope}>{pros.find((p) => p.fin === g.granteeFin)?.name ?? g.granteeFin} — {tx({ psychology: 'psixoloji qeydlər', medicines: 'verilən dərmanlar', safety: 'təhlükəsizlik məlumatı' }[g.scope])}
-                <button onClick={() => onChange(revoke(data, member.id, g.granteeFin, g.scope))}>{tx('Ləğv et')}</button></li>
+                <button onClick={() => onChange(revoke(data, member.id, g.granteeFin, g.scope))}>{lang === 'en' ? 'Withdraw permission' : 'Ləğv et'}</button></li>
             ))}
           </ul>
           {onDataNote && <p><button id="dn-link-psych" className="linkbtn note" onClick={onDataNote}>{t('dataNote.link')}</button></p>}

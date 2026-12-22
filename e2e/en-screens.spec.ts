@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { inner, INNER_KEYS } from '../src/i18n/inner'
-import { translate } from '../src/i18n/strings'
+import { STRINGS, translate } from '../src/i18n/strings'
 import { check } from './a11y-check'
 import { enterPin } from './helpers'
 
@@ -28,9 +28,19 @@ const azAsEnglish = (page: Page) => page.evaluate(([names, short]) => {
   return [...bad]
 }, [NAMES, SHORT] as const)
 
-/** English text inside a part marked as Azerbaijani would be read wrongly too: bilingual parts carry their own lang. */
+/** The reverse: translated text inside a part marked as Azerbaijani (bilingual parts must carry their own lang). */
+const STARTS = [...INNER_KEYS.map((k) => inner('en', k)), ...Object.values(STRINGS.en)].map((s) => s.split('{')[0].trim()).filter((s) => s.length > 14)
+const englishAsAz = (page: Page) => page.evaluate((starts) => {
+  const bad = new Set<string>()
+  for (const el of document.querySelectorAll('[lang="az"] *')) {
+    if (!el.getClientRects().length || el.closest('[lang]')?.getAttribute('lang') !== 'az') continue
+    for (const n of el.childNodes) { const x = n.nodeType === 3 ? n.textContent!.trim() : ''; if (x && starts.some((s) => x.startsWith(s))) bad.add(x.slice(0, 80)) }
+  }
+  return [...bad]
+}, STARTS)
 const allEnglish = async (page: Page, label: string) => {
   expect.soft(await azAsEnglish(page), `${label}: Azerbaijani read as English`).toEqual([])
+  expect.soft(await englishAsAz(page), `${label}: English read as Azerbaijani`).toEqual([])
 }
 const notes = (page: Page) => page.locator('.azonly:visible')
 const translated = async (page: Page, label: string) => { await expect.soft(notes(page), label).toHaveCount(0); await allEnglish(page, label); await check(page, label + ' (EN)') }
@@ -167,4 +177,34 @@ test('English mode: nurse', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Nənə (demo)' })).toBeVisible()
   await translated(page, 'nurse, patient')
+})
+
+test('a notice whose session was deleted: the safety note is read in English also on an Azerbaijani screen', async ({ page }) => {
+  await loginEn(page, '5ABC123')
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('medasist.v5')!)
+    db.notices[0].sessionCancelled = { reason: 'demo', at: '2026-11-29T10:00' }
+    localStorage.setItem('medasist.v5', JSON.stringify(db))
+  })
+  await page.reload()
+  await page.locator('#fin').fill('5ABC123')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await enterPin(page, '2580')
+  await page.getByRole('button', { name: /^Family panel/ }).click({ timeout: 15_000 })
+  await expect(page.locator('.cancelmark').first()).toContainText('A nurse later deleted the session behind this alert. Reason: demo')
+  await expect(page.locator('.cancelmark').first()).toHaveAttribute('lang', 'en')
+  await allEnglish(page, 'family hub, deleted session')
+})
+
+test('permissions: a wrong FIN is refused in English, and the button says that the permission is withdrawn', async ({ page }) => {
+  await loginEn(page, '5ABC123')
+  await openMember(page)
+  const card = page.getByRole('region', { name: 'Psychological support (confidential)' })
+  await card.getByLabel('The specialist’s FIN').fill('9ZZZ999')
+  await card.getByRole('button', { name: 'Give a psychologist access' }).click()
+  await expect(card.getByRole('alert')).toHaveText('No approved specialist was found with this FIN')
+  await card.getByLabel('The specialist’s FIN').fill('1PSY002')
+  await card.getByRole('button', { name: 'Give a psychologist access' }).click()
+  await card.getByRole('button', { name: 'Withdraw permission' }).click()
+  await expect(card.getByRole('button', { name: 'Withdraw permission' })).toHaveCount(0)
 })

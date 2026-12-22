@@ -1,4 +1,5 @@
 import { useI18n } from './i18n/I18n'
+import { typed } from './i18n/inner'
 import { useState } from 'react'
 import type { Alert, Contact, Member, Notice } from './types'
 import { isValidFin, normFin } from './store'
@@ -27,9 +28,9 @@ export function AlertList({ alerts, onResearch }: { alerts: Alert[]; onResearch:
 
 /** #111 shown wherever the notice is shown; no new SMS is sent (whether the family must be told separately is a clinician's call). */
 export function CancelledMark({ n }: { n: Notice }) {
-  const { tx } = useI18n()
+  const { lang, tx } = useI18n()
   if (!n.sessionCancelled) return null
-  return <span className="badge warn cancelmark">{tx('Bu xəbərdarlığın səbəbi olan seansı tibb bacısı sonra sildi. Səbəb: {reason} · {at}. Narahatlıq qalırsa, həkimə müraciət edin.', { reason: n.sessionCancelled.reason, at: n.sessionCancelled.at.replace('T', ' ') })}</span>
+  return <span lang={lang} className="badge warn cancelmark">{tx('Bu xəbərdarlığın səbəbi olan seansı tibb bacısı sonra sildi. Səbəb: {reason} · {at}. Narahatlıq qalırsa, həkimə müraciət edin.', { reason: n.sessionCancelled.reason, at: n.sessionCancelled.at.replace('T', ' ') })}</span>
 }
 
 /** Təhlükəli hal yazılanda yaxınlara gedən bildiriş — ekranın ən üstündə */
@@ -62,7 +63,7 @@ export function NoticeBanner({ notices, members, onRead, onOpen, seen }: {
 
 /** Yaxınlar: FİN + telefon — təhlükədə avtomatik xəbər alırlar */
 export function Contacts({ member, onSave, onSms }: { member: Member; onSave: (c: Contact[]) => void; onSms?: (on: boolean) => void }) {
-  const { tx } = useI18n()
+  const { lang, tx } = useI18n()
   const list = member.contacts ?? []
   const [f, setF] = useState({ name: '', relation: '', fin: '', phone: '' })
   const [err, setErr] = useState('')
@@ -89,7 +90,7 @@ export function Contacts({ member, onSave, onSms }: { member: Member; onSave: (c
         <ul>
           {list.map((c) => (
             <li key={c.fin}>
-              <b>{c.name}</b> ({tx(c.relation)}) · {tx('FİN')} {c.fin} · {c.phone}{' '}
+              <b>{c.name}</b> ({typed(lang, c.relation)}) · {tx('FİN')} {c.fin} · {c.phone}{' '}
               <button onClick={() => onSave(list.filter((x) => x.fin !== c.fin))}>{tx('Sil')}</button>
             </li>
           ))}

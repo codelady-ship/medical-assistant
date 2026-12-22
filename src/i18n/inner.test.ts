@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkReading, DEMO_LIMITS } from '../rules'
-import { inner, INNER_KEYS } from './inner'
+import { inner, INNER_KEYS, typed } from './inner'
 
 const AZ = /[əğıöüşçƏĞİÖÜŞÇ]/
 
@@ -36,6 +36,21 @@ describe('inner screens in English', () => {
     const alerts = checkReading({ ...base, ...change }, { ...base, id: 'p', date: '2026-01-01' }, L)
     expect(alerts.map((a) => inner('en', a.text)).some((t) => want.test(t)), JSON.stringify(alerts)).toBe(true)
     for (const a of alerts) if (a.explain) expect(inner('en', a.explain)).not.toMatch(AZ)
+  })
+
+  it('decimal values, which the form accepts, are translated too', () => {
+    for (const change of [{ sysBefore: 190.5 }, { sysAfter: 80.5 }, { pulse: 130.5 }, { pulse: 30.5 }]) {
+      const alerts = checkReading({ ...base, ...change }, null as never, L)
+      expect(alerts.length).toBeGreaterThan(0)
+      for (const a of alerts) { expect(inner('en', a.text)).not.toMatch(AZ); expect(inner('en', a.text)).toContain(String(Object.values(change)[0])) }
+    }
+  })
+
+  it('server message with a number', () => expect(inner('en', 'PIN səhvdir (qalan cəhd: 3)')).toBe('Wrong PIN (attempts left: 3)'))
+
+  it('text typed by people is shown as typed, except the usual relations and demo entries', () => {
+    expect(typed('en', 'oğlu')).toBe('son'); expect(typed('az', 'oğlu')).toBe('oğlu')
+    for (const own of ['özü', 'Son', 'Qeyd', '{at}', 'constructor']) expect(typed('en', own)).toBe(own)
   })
 
   it('every weight-gain level is translated', () => {

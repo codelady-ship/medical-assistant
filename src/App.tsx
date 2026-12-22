@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { AzOnly, useI18n } from './i18n/I18n'
+import { typed } from './i18n/inner'
 import { focusHeading, focusOnce } from './focusHeading'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { ChatEntry } from './dialysis/ChatEntry'
@@ -570,10 +571,10 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   labReports: React.ReactNode
 }) {
   // #70: the SMS line is fixed at save time, from the same member state the notice was created with
-  const [sent, setSent] = useState<{ to: string; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
+  const [sent, setSent] = useState<{ to: NonNullable<Member['contacts']>; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
-  const { t, tx } = useI18n()
+  const { t, tx, lang } = useI18n()
   const [restored] = useState(() => loadDraft(storage(), member.id))
   const [draftNote, setDraftNote] = useState(!!restored)
   const [announce, setAnnounce] = useState(false)   // filled after mount so screen readers announce the status
@@ -613,7 +614,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
     const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
       ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     const sms = smsStatus(member) === 'sandbox' ? 'sandbox' : member.smsSandbox ? 'noPhone' : 'off'
-    setSent(notified ? { to: notified.length ? notified.map((c) => `${c.name} (${tx(c.relation)})`).join(', ') : 'yaxın əlavə edilməyib', sms } : null)
+    setSent(notified ? { to: notified, sms } : null)
     return null
   }
   const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
@@ -725,7 +726,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       {sent && (
         <div className="alertbox danger" role="alert">
           <h3>{tx('🚨 Təhlükəli nəticə — xəbərdarlıq göndərildi')}</h3>
-          <p>{tx('Kimə: {to}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).', { to: tx(sent.to) })}</p>
+          <p>{tx('Kimə: {to}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).', { to: sent.to.map((c) => `${c.name} (${typed(lang, c.relation)})`).join(', ') || tx('yaxın əlavə edilməyib') })}</p>
           <p className="smsnote">{tx(sent.sms === 'sandbox' ? 'SMS sandbox rejimində qeyd olundu — demoda real SMS göndərilmir.'
             : sent.sms === 'noPhone' ? 'SMS seçilib, amma yaxınların telefon nömrəsi yoxdur — yalnız tətbiqdaxili bildiriş.'
             : 'SMS göndərilmədi: yalnız tətbiqdaxili bildiriş seçilib.')}</p>
