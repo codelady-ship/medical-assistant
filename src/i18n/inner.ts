@@ -27,7 +27,10 @@ const EN: Record<string, string> = {
   'Tətbiqi telefona yüklə': 'Install the app on your phone', '📱 Telefona yüklə': '📱 Install on your phone',
   '☁️ Bu FİN üçün serverdə məlumatlarınız var ({date}).': '☁️ There is data for this FIN on the server ({date}).', '{n} / {all} rəqəm': '{n} of {all} digits', 'Yuxarıda 💻 Web düyməsinə basın': 'Press 💻 Web at the top',
   '📱 Telefona yükləmək üçün: Safari-də': '📱 To install it: in Safari press', 'Paylaş': 'Share', '“Əsas ekrana əlavə et”': '“Add to Home Screen”',
-  // messages of the server (server/cloud.mjs, server/kv.mjs) and of the file reader
+  // messages of the server (server/*.mjs) and of the file reader
+  'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).': 'The AI is not connected yet (no GEMINI_API_KEY).', 'Fayl çox böyükdür (maks. ~8 MB)': 'The file is too large (max. ~8 MB)',
+  'AI limiti dolub və ya məşğuldur. Bir az sonra yenidən cəhd edin.': 'The AI limit is used up or the AI is busy. Try again a little later.', 'Xidmət cavab vermədi. Bir az sonra yenidən cəhd edin.': 'The service did not answer. Try again a little later.',
+  'AI bu suala cavab verə bilmir. Təcili vəziyyətdirsə, dərhal 103-ə zəng edin; digər hallarda həkiminizə müraciət edin.': 'The AI cannot answer this question. If it is an emergency, call 103 at once; otherwise contact your doctor.',
   'Server cavab vermədi': 'The server did not answer', 'Server yaddaşı hələ qoşulmayıb (Upstash Redis)': 'Server storage is not connected yet (Upstash Redis)', 'Serverdəki nüsxə silinib, avtomatik saxlama söndürülüb': 'The server copy is deleted and automatic saving is off',
   'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.': 'Another device is writing at the same time. Try again.', 'Çox səhv cəhd. 15 dəqiqə sonra yenidən yoxlayın.': 'Too many wrong attempts. Try again in 15 minutes.', 'Çox səhv cəhd. 15 dəqiqə gözləyin.': 'Too many wrong attempts. Wait 15 minutes.',
   'Ehtiyat nüsxə çox böyükdür': 'The backup copy is too large', 'Bu FİN üçün serverdə ehtiyat nüsxə tapılmadı': 'No backup copy was found on the server for this FIN', 'Kod tapılmadı və ya vaxtı bitib': 'The code was not found or has expired', 'Bu kod artıq istifadə olunub': 'This code has already been used', 'Kodun vaxtı bitdi': 'The code has expired',
@@ -132,6 +135,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Həkim həddi v(\d+)$/, (n) => `Doctor’s limit v${n}`],
   [/^Çox səhv cəhd\. (\d+) dəq sonra yenidən yoxlayın\.$/, (n) => `Too many wrong attempts. Try again in ${n} min.`],
   [/^Səhv PIN\. Qalan cəhd: (\d+)$/, (n) => `Wrong PIN. Attempts left: ${n}`],
+  [/^Çox sorğu göndərildi\. (\d+) dəqiqə sonra yenidən cəhd edin\. Təcili haldırsa, dərhal 103-ə zəng edin\.$/, (n) => `Too many requests were sent. Try again in ${n} min. If it is an emergency, call 103 at once.`],
   [/^PIN səhvdir \(qalan cəhd: (\d+)\)$/, (n) => `Wrong PIN (attempts left: ${n})`],
   [/^Nəzarətli resept ən çox (\d+) gün etibarlı ola bilər$/, (n) => `A controlled prescription can be valid for at most ${n} days`],
 ]

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { checkReading, DEMO_LIMITS } from '../rules'
 import { inner, INNER_KEYS, typed } from './inner'
@@ -47,6 +48,17 @@ describe('inner screens in English', () => {
   })
 
   it('server message with a number', () => expect(inner('en', 'PIN səhvdir (qalan cəhd: 3)')).toBe('Wrong PIN (attempts left: 3)'))
+
+  it('every message the PDF reader can get from the server is translated; the emergency number stays', () => {
+    // read from the server code, so a changed message there fails here
+    const code = readFileSync('server/index.mjs', 'utf8').split("url === '/api/tts'")
+    const later = code[1].slice(code[1].indexOf('const handler =')) + readFileSync('server/gemini.mjs', 'utf8').match(/new Error\('AI bu[^']*'\)/)![0]
+    const found = [...later.matchAll(/'([^'\n]*[əğıöüşçƏĞİÖÜŞÇ][^'\n]*)'/g)].map((m) => m[1]).filter((m) => /[.)]$/.test(m))
+    expect(found.length).toBeGreaterThanOrEqual(5)
+    for (const m of found) expect(inner('en', m), m).not.toMatch(AZ)
+    const limit = /error: `(Çox sorğu[^`]*)`/.exec(code[0])![1].replace(/\$\{[^}]*\}/, '2')
+    expect(inner('en', limit)).toBe('Too many requests were sent. Try again in 2 min. If it is an emergency, call 103 at once.')
+  })
 
   it('text typed by people is shown as typed, except the usual relations and demo entries', () => {
     expect(typed('en', 'oğlu')).toBe('son'); expect(typed('az', 'oğlu')).toBe('oğlu')

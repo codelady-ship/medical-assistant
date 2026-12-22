@@ -208,3 +208,13 @@ test('permissions: a wrong FIN is refused in English, and the button says that t
   await card.getByRole('button', { name: 'Withdraw permission' }).click()
   await expect(card.getByRole('button', { name: 'Withdraw permission' })).toHaveCount(0)
 })
+
+test('lab PDF: a busy AI service is explained in English', async ({ page }) => {
+  await page.route('**/api/evidence/read-file', (r) => r.fulfill({ status: 429, json: { error: 'Çox sorğu göndərildi. 2 dəqiqə sonra yenidən cəhd edin. Təcili haldırsa, dərhal 103-ə zəng edin.' } }))
+  await loginEn(page, '5ABC123')
+  await openMember(page)
+  await page.getByLabel('Lab result (PDF, up to 3 MB)').setInputFiles({ name: 'demo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 demo') })
+  await page.getByRole('button', { name: 'Send and read the PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Too many requests were sent. Try again in 2 min. If it is an emergency, call 103 at once.')
+  await allEnglish(page, 'PDF error')
+})
