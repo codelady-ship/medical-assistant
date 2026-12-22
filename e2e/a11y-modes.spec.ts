@@ -1,63 +1,10 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { check, view } from './a11y-check'
 import { login } from './helpers'
 
 // #40 (B243) accessibility audit for elderly users: every main screen of every role is checked in the normal view and in
 // high contrast with the largest text. Synthetic demo data only.
 test.setTimeout(120_000)
-
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-
-/** The same two switches the "Aa" menu sets (a class and the root font size), without leaving the screen. */
-const view = (page: Page, contrast: boolean, size: number) => page.evaluate(([c, s]) => {
-  document.documentElement.classList.toggle('contrast', !!c)
-  document.documentElement.style.fontSize = s + 'px'
-}, [contrast, size] as const)
-
-/** Everything reachable by keyboard shows a thick outline when it gets the focus. */
-const noFocusRing = (page: Page) => page.evaluate(() => {
-  const bad = new Set<string>()
-  const back = document.activeElement as HTMLElement | null
-  for (const el of document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex="0"]')) {
-    if ((el as HTMLButtonElement).disabled || !el.getClientRects().length) continue
-    if (document.activeElement === el) el.blur() // focused by a click: ask for the ring again
-    el.focus({ focusVisible: true, preventScroll: true } as FocusOptions)
-    if (document.activeElement !== el) continue
-    const cs = getComputedStyle(el.matches('label input') && el.getBoundingClientRect().width < 2 ? el.closest('label')! : el)
-    if (cs.outlineStyle === 'none' || cs.outlineStyle === 'auto' || parseFloat(cs.outlineWidth) < 3) bad.add(`${el.tagName.toLowerCase()}#${el.id}.${el.className}`)
-  }
-  if (back && back !== document.body) back.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur()
-  return [...bad].slice(0, 12)
-})
-
-/** Text cut off by its own box (overflow hidden/clip), or outside the right edge of the screen. Shortened names ("…") are meant. */
-const cutText = (page: Page) => page.evaluate(() => {
-  const bad = new Set<string>()
-  const W = document.documentElement.clientWidth
-  for (const el of document.querySelectorAll<HTMLElement>('main *')) {
-    if (!(el instanceof HTMLElement) || !el.textContent?.trim() || el.clientWidth < 3 || el.closest('.hero, .caremap-view, .sr-only')) continue
-    const cs = getComputedStyle(el)
-    if (cs.textOverflow === 'ellipsis') continue
-    const name = `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 30)}"`
-    if (/hidden|clip/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 2) bad.add(`${name}: ${el.scrollHeight} px in ${el.clientHeight}`)
-    let scroller: Element | null = el
-    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement
-    if (!scroller && el.getBoundingClientRect().right > W + 1) bad.add(`${name}: past the right edge`)
-  }
-  return [...bad].slice(0, 12)
-})
-
-async function check(page: Page, label: string) {
-  for (const [name, contrast, size] of [['normal', false, 24], ['contrast, largest text', true, 30]] as const) {
-    await view(page, contrast, size)
-    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
-    const report = violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 6).map((n) => `${n.target.join(' ')} ${(n.any[0]?.message ?? '').slice(0, 140)}`).join(' | ')}`)
-    expect.soft(report, `${label}, ${name}`).toEqual([])
-    expect.soft(await cutText(page), `${label}, ${name}: text cut off`).toEqual([])
-    expect.soft(await noFocusRing(page), `${label}, ${name}: no visible focus`).toEqual([])
-  }
-  await view(page, false, 24)
-}
 
 async function menu(page: Page, name: string) {
   const b = page.getByRole('navigation', { name: 'Menyu' }).getByRole('button', { name })
@@ -144,6 +91,31 @@ test('doctor and psychologist', async ({ page }) => {
   await check(page, 'doctor patient')
   await login(page, '1PSY002', 'Psixoloq')
   await check(page, 'psychologist')
+})
+
+test('camera consent box: it opens on request only, and nothing starts without the consent', async ({ page }) => {
+  await login(page, '5ABC123')
+  await menu(page, 'Psixoloq')
+  await page.getByRole('button', { name: 'Yeni seans başlat' }).click()
+  await page.getByRole('button', { name: 'Kameranı aç' }).click()
+  const box = page.getByRole('dialog', { name: 'Kamera razılığı' })
+  await expect(box.getByRole('button', { name: 'Kameranı aç' })).toBeDisabled()
+  await check(page, 'camera consent')
+  await box.getByRole('checkbox').check()
+  await expect(box.getByRole('button', { name: 'Kameranı aç' })).toBeEnabled()
+  await check(page, 'camera consent given')
+  await box.getByRole('button', { name: 'İmtina' }).click()
+  await expect(box).toHaveCount(0)
+})
+
+test('professional: the own profile form, new and existing', async ({ page }) => {
+  await login(page, '1DOC001', 'Həkim')
+  await page.getByRole('button', { name: 'Profili redaktə et' }).click()
+  await expect(page.getByLabel('Ad, soyad')).toHaveValue(/Aysel/)
+  await check(page, 'own profile')
+  await login(page, '9DOC009', 'Həkim')
+  await expect(page.getByLabel('Ad, soyad')).toHaveValue('')
+  await check(page, 'new profile')
 })
 
 test('nurse, pharmacist, admin, researcher', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { useI18n } from './i18n/I18n'
 import { useState } from 'react'
 import type { DialysisReading, Member, Plan, PsychCheck, Subscription } from './types'
 import { checkPsych, gad2, history, phq2, type Limits } from './rules'
@@ -14,21 +15,22 @@ const PSY_Q = [
 const PSY_A = ['Heç vaxt', 'Bir neçə gün', 'Günlərin yarısından çoxu', 'Demək olar hər gün']
 
 export function PsychForm({ memberId, onSave }: { memberId: string; onSave: (c: PsychCheck) => void }) {
+  const { tx } = useI18n()
   const [ans, setAns] = useState<(number | null)[]>([null, null, null, null])
   const [done, setDone] = useState(false)
   const ready = ans.every((a) => a !== null)
-  if (done) return <p className="card">✓ Yadda saxlanıldı. Sağ olun.</p>
+  if (done) return <p className="card">{tx('✓ Yadda saxlanıldı. Sağ olun.')}</p>
   return (
     <div className="card">
-      <h3>Əhval yoxlaması (2 həftədə bir)</h3>
-      <p className="hint">Son 2 həftədə aşağıdakılar sizi nə qədər tez-tez narahat edib?</p>
+      <h3>{tx('Əhval yoxlaması (2 həftədə bir)')}</h3>
+      <p className="hint">{tx('Son 2 həftədə aşağıdakılar sizi nə qədər tez-tez narahat edib?')}</p>
       {PSY_Q.map((q, qi) => (
         <fieldset key={qi} className="psyq">
-          <legend>{qi + 1}. {q}</legend>
+          <legend>{qi + 1}. {tx(q)}</legend>
           <div className="opts">
             {PSY_A.map((a, ai) => (
               <button key={ai} className={ans[qi] === ai ? 'primary' : ''} aria-pressed={ans[qi] === ai}
-                onClick={() => setAns(ans.map((x, i) => (i === qi ? ai : x)))}>{a}</button>
+                onClick={() => setAns(ans.map((x, i) => (i === qi ? ai : x)))}>{tx(a)}</button>
             ))}
           </div>
         </fieldset>
@@ -36,8 +38,8 @@ export function PsychForm({ memberId, onSave }: { memberId: string; onSave: (c: 
       <button className="primary big" disabled={!ready} onClick={() => {
         onSave({ id: uid(), memberId, date: today(), answers: ans as PsychCheck['answers'] })
         setDone(true)
-      }}>Yadda saxla</button>
-      <p className="hint">PHQ-4 beynəlxalq skrininq sorğusudur, diaqnoz deyil. Azərbaycan dilinə tərcüməsi hələ rəsmi validasiyadan keçməyib.</p>
+      }}>{tx('Yadda saxla')}</button>
+      <p className="hint">{tx('PHQ-4 beynəlxalq skrininq sorğusudur, diaqnoz deyil. Azərbaycan dilinə tərcüməsi hələ rəsmi validasiyadan keçməyib.')}</p>
     </div>
   )
 }
@@ -116,30 +118,31 @@ const PLAN_INFO: Record<Plan, { title: string; period: string; note: string }> =
 }
 
 export function Plans({ sub, onChoose, onBack, price = (p) => PRICES[p] }: { sub?: Subscription; onChoose: (p: Plan) => void; onBack: () => void; price?: (p: Plan) => number | null }) {
+  const { tx } = useI18n()
   return (
     <section>
-      <button className="big" onClick={onBack}>← Geri</button>
-      <h2>Ailə abunəsi</h2>
+      <button className="big" onClick={onBack}>{tx('← Geri')}</button>
+      <h2>{tx('Ailə abunəsi')}</h2>
       {sub && (
         <div className="alertbox ok">
-          <h3>Aktiv: {PLAN_INFO[sub.plan].title}</h3>
-          <p>Bitmə tarixi: <b>{sub.end}</b></p>
+          <h3>{tx('Aktiv: {plan}', { plan: tx(PLAN_INFO[sub.plan].title) })}</h3>
+          <p>{tx('Bitmə tarixi:')} <b>{sub.end}</b></p>
         </div>
       )}
-      <p>Bir abunə ailənin <b>bütün üzvlərini</b> əhatə edir: izləmə, xəbərdarlıqlar, həkimlə paylaşma, dəstək və təlimlər.</p>
+      <p>{tx('Bir abunə ailənin')} <b>{tx('bütün üzvlərini')}</b> {tx('əhatə edir: izləmə, xəbərdarlıqlar, həkimlə paylaşma, dəstək və təlimlər.')}</p>
       <div className="topics">
         {(Object.keys(PLAN_INFO) as Plan[]).map((p) => (
           <div key={p} className="card plan">
-            <h3>{PLAN_INFO[p].title}</h3>
-            <p className="price">{price(p) !== null ? `${price(p)} ₼ / ${PLAN_INFO[p].period}` : 'Qiymət təyin edilməyib'}</p>
-            <p className="hint">{PLAN_INFO[p].note}</p>
+            <h3>{tx(PLAN_INFO[p].title)}</h3>
+            <p className="price">{price(p) !== null ? `${price(p)} ₼ / ${tx(PLAN_INFO[p].period)}` : tx('Qiymət təyin edilməyib')}</p>
+            <p className="hint">{tx(PLAN_INFO[p].note)}</p>
             <button className="primary big" onClick={() => onChoose(p)}>
-              {sub?.plan === p ? 'Uzat' : 'Seç'}
+              {tx(sub?.plan === p ? 'Uzat' : 'Seç')}
             </button>
           </div>
         ))}
       </div>
-      <p className="hint">Demo: ödəniş hələ qoşulmayıb, "Seç" dərhal aktivləşdirir.</p>
+      <p className="hint">{tx('Demo: ödəniş hələ qoşulmayıb, "Seç" dərhal aktivləşdirir.')}</p>
     </section>
   )
 }

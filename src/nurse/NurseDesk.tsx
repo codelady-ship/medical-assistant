@@ -191,7 +191,7 @@ export function NurseDesk({ extra, sign, fin, members, readings, data, onChange,
   extra?: (memberId: string) => React.ReactNode; sign: Sign; fin: string; members: Member[]; readings: DialysisReading[]; data: NurseData; onChange: Change; onAddReading: (r: DialysisReading) => boolean
   onCancelReading: (id: string, reason: string) => void
 }) {
-  const s = useText()
+  const s = useText(); const { tx } = useI18n()
   const [query, setQuery] = useState(''); const [miss, setMiss] = useState(false); const [id, setId] = useState('')
   const now = useNow(); const [ownDay, setDay] = useState<string | null>(null); const day = ownDay ?? now.slice(0, 10)
   const head = useRef<HTMLHeadingElement>(null); const moved = useRef(false)
@@ -216,7 +216,7 @@ export function NurseDesk({ extra, sign, fin, members, readings, data, onChange,
     <section className="nursedesk">
       <button onClick={() => setId('')}>← {s.back}</button>
       <h2 ref={head} tabIndex={-1}>{patient.name}</h2>
-      <p className="msub">FİN {patient.fin}{patient.birthYear ? ` · ${s.born}: ${patient.birthYear}` : ''}</p>
+      <p className="msub">{tx('FİN')} {patient.fin}{patient.birthYear ? ` · ${s.born}: ${patient.birthYear}` : ''}</p>
       <p><b>{s.meds}:</b> {patient.meds?.length ? patient.meds.join(', ') : s.noMeds}</p>
       <GiveForm member={patient} me={fin} data={data} onChange={onChange} />
       <section className="card"><h3>{s.log}</h3>
@@ -265,13 +265,13 @@ export function NurseDesk({ extra, sign, fin, members, readings, data, onChange,
 
 /** Read-only list for a psychologist the patient has allowed. */
 export function GivenList({ memberId, data }: { memberId: string; data: NurseData }) {
-  const s = useText(); const items = patientLog(data, memberId)
-  return <div className="nursecard"><h3>{s.log}</h3>{items.length ? <Log items={items} data={data} /> : <p>{s.logEmpty}</p>}</div>
+  const s = useText(); const { lang } = useI18n(); const items = patientLog(data, memberId)
+  return <div lang={lang} className="nursecard"><h3>{s.log}</h3>{items.length ? <Log items={items} data={data} /> : <p>{s.logEmpty}</p>}</div>
 }
 
 /** On the patient's page: medicines given, and (patient or account owner only) which nurses may see and write. */
 export function NurseCard({ member, fin, data, onChange }: { member: Member; fin: string; data: NurseData; onChange: Change }) {
-  const s = useText()
+  const s = useText(); const { tx } = useI18n()
   const [nurse, setNurse] = useState(''); const [bad, setBad] = useState(false)
   const items = patientLog(data, member.id); const given = data.consents.filter((c) => c.memberId === member.id)
   const add = () => {
@@ -287,7 +287,7 @@ export function NurseCard({ member, fin, data, onChange }: { member: Member; fin
         <h3>{s.allowTitle}</h3>
         <p className="hint">{s.allowHint}</p>
         {given.length ? <ul aria-label={s.allowed}>{given.map((c) => (
-          <li key={c.nurseFin} className="row"><span><NurseName name={data.names[c.nurseFin]} fin={c.nurseFin} /> · FİN {c.nurseFin} · {c.at}</span>
+          <li key={c.nurseFin} className="row"><span><NurseName name={data.names[c.nurseFin]} fin={c.nurseFin} /> · {tx('FİN')} {c.nurseFin} · {c.at}</span>
             <button onClick={() => onChange((cur) => withdraw(cur, member, fin, c.nurseFin))}>{s.withdraw}</button></li>
         ))}</ul> : <p>{s.nobodyAllowed}</p>}
         <label>{s.nurseFin} <input value={nurse} maxLength={7} autoComplete="off" onChange={(e) => { setNurse(e.target.value.toUpperCase()); setBad(false) }} /></label>

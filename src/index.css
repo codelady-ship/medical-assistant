@@ -327,8 +327,8 @@ select { font: inherit; padding: .6rem; border-radius: 12px; border: 2px solid v
 .dots { display: flex; justify-content: center; gap: 1rem; margin: 1.25rem 0; }
 .dots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); }
 .dots span.on { background: var(--ink); }
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; max-width: 300px; margin: 0 auto; }
-.keypad button { aspect-ratio: 1.4; font-size: 1.7rem; font-weight: 600; border-radius: 20px; border: 0; background: var(--bg); }
+.keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; max-width: 300px; margin: 0 auto; }
+.keypad button { min-width: 0; padding: 0; aspect-ratio: 1.4; font-size: 1.7rem; font-weight: 600; border-radius: 20px; border: 0; background: var(--bg); }
 .keypad button:active { background: var(--lilac, var(--blue-soft)); }
 .linkbtn { background: none; border: 0; color: var(--iris); min-height: 0; font-weight: 600; }
 .careplan .chips .chipbtn { font-size: .85rem; }
@@ -715,3 +715,7 @@ tr.off td:not(:last-child) { text-decoration: line-through; }
 :root.contrast .dots span { border-color: #fff; }
 :root.contrast .dots span.on { background: #ffd600; }
 :root.contrast .tabs button.on { border-top-color: #ffd600; }
+
+/* #40 English mode: a part that is still Azerbaijani. The box itself changes nothing in the layout; one note per screen. */
+.azpart { display: contents; }
+.azpart:has(> :nth-child(2)) ~ .azpart > .azonly, .azonly:last-child { display: none; }

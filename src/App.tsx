@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseLinkCode } from './linkCode'
-import { useI18n } from './i18n/I18n'
+import { AzOnly, useI18n } from './i18n/I18n'
 import { focusHeading, focusOnce } from './focusHeading'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { ChatEntry } from './dialysis/ChatEntry'
@@ -210,9 +210,9 @@ export default function App() {
       <InstallButton />
       <main id="main" ref={mainRef}>
         {user && keys && screen.name === 'link' && (
-          <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
+          <AzOnly><LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} /></AzOnly>
         )}
-        {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
+        {screen.name === 'support' && <AzOnly><Support onBack={() => setScreen({ name: 'home' })} /></AzOnly>}
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           keys={user && !pinChanged ? keys : null} backup={user && keys ? {
             off: backupOff,
@@ -271,21 +271,21 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'hub' && (
-          <FamilyHub seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
+          <AzOnly><FamilyHub seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
             onBack={() => setScreen({ name: 'home' })} onOpen={(id) => setScreen({ name: 'member', id })}
             onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
-            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} />
+            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} /></AzOnly>
         )}
 
         {user?.role === 'admin' && screen.name === 'home' && (
-          <AdminPlans config={db.planConfig} today={today()} onSave={(planConfig) => update({ ...db, planConfig })} />
+          <AzOnly><AdminPlans config={db.planConfig} today={today()} onSave={(planConfig) => update({ ...db, planConfig })} /></AzOnly>
         )}
         {user?.role === 'admin' && screen.name === 'home' && (
-          <AdminSpecialists pros={db.pros} log={db.credLog} adminFin={user.fin} k={db.research.k}
-            onChange={(pros, credLog) => update({ ...db, pros, credLog })} onK={(k) => update({ ...db, research: { ...db.research, k } })} />
+          <AzOnly><AdminSpecialists pros={db.pros} log={db.credLog} adminFin={user.fin} k={db.research.k}
+            onChange={(pros, credLog) => update({ ...db, pros, credLog })} onK={(k) => update({ ...db, research: { ...db.research, k } })} /></AzOnly>
         )}
         {user?.role === 'pharmacist' && screen.name === 'home' && (
-          <PharmacyDesk fin={user.fin} rxs={db.prescriptions} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />
+          <AzOnly><PharmacyDesk fin={user.fin} rxs={db.prescriptions} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} /></AzOnly>
         )}
         {user?.role === 'nurse' && screen.name === 'home' && (
           <NurseDesk key={user.fin} sign={(pin) => checkPin(user.fin, pin, async (p) => !!keys && (await deriveKeys(user.fin, p)).auth === keys.auth)} fin={user.fin} members={db.members} readings={db.readings} data={db.nurse} onChange={changeNurse}
@@ -297,7 +297,7 @@ export default function App() {
               onChange={(f) => setDb((cur) => { if (!hasConsent(cur.nurse, id, user.fin)) return cur; const next = { ...cur, pain: f(cur.pain) }; save(next); return next })} />} />
         )}
         {user?.role === 'researcher' && screen.name === 'home' && (
-          <ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} />
+          <AzOnly><ResearchPanel members={db.members} config={db.research} year={Number(today().slice(0, 4))} /></AzOnly>
         )}
         {user?.role === 'family' && screen.name === 'home' && (
           <ResearchConsent members={db.members.filter((m) => m.ownerFin === user.fin || m.fin === user.fin)} optedIn={db.research.optedIn}
@@ -313,57 +313,57 @@ export default function App() {
         )}
 
         {user && screen.name === 'research' && (
-          <Research initialProblem={screen.problem} initialContext={screen.context} onBack={() => setScreen({ name: 'home' })}
+          <AzOnly><Research initialProblem={screen.problem} initialContext={screen.context} onBack={() => setScreen({ name: 'home' })}
             clinician={user.role === 'doctor' ? {
               decisions: db.evidenceDecisions.filter((item) => item.reviewerFin === user.fin),
               onDecide: (item) => update({
                 ...db,
                 evidenceDecisions: [...db.evidenceDecisions, { ...item, id: crypto.randomUUID(), reviewerFin: user.fin, decidedAt: new Date().toISOString() }],
               }),
-            } : undefined} />
+            } : undefined} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'psych' && (
-          <PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
+          <AzOnly><PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
             onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })} onFamily={() => setScreen({ name: 'family' })}
             name={db.names[user.fin] || 'Psixoloq'} onRename={(n) => update({ ...db, names: { ...db.names, [user.fin]: n } })}
-            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} />
+            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'family' && (
-          <FamilyPsych fin={user.fin} members={db.members} sessions={db.sessions} reports={db.familyReports}
+          <AzOnly><FamilyPsych fin={user.fin} members={db.members} sessions={db.sessions} reports={db.familyReports}
             onBack={() => setScreen({ name: 'psych' })} onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })}
-            onSave={(r) => setDb((cur) => { const next = { ...cur, familyReports: [...cur.familyReports, r] }; save(next); return next })} />
+            onSave={(r) => setDb((cur) => { const next = { ...cur, familyReports: [...cur.familyReports, r] }; save(next); return next })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'pros' && (
-          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+          <AzOnly><ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
             onBack={() => setScreen({ name: 'home' })}
-            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
+            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} /></AzOnly>
         )}
         {user?.role === 'family' && screen.name === 'home' && (
-          <MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
+          <AzOnly><MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
             onReview={(r) => update({ ...db, reviews: [...db.reviews, r] })}
-            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} />
+            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} /></AzOnly>
         )}
 
         {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
-          <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
-            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
+          <AzOnly><ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} /></AzOnly>
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} />
+          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
         )}
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
-          <PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
+          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
             me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
-            onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} />
+            onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'advisor' && (
-          <Advisor hasSub={!!activeSub(db, user.fin)} onPlans={() => setScreen({ name: 'plans' })}
-            onBack={() => setScreen({ name: 'home' })} />
+          <AzOnly><Advisor hasSub={!!activeSub(db, user.fin)} onPlans={() => setScreen({ name: 'plans' })}
+            onBack={() => setScreen({ name: 'home' })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'plans' && (
@@ -376,14 +376,14 @@ export default function App() {
         )}
 
         {user?.role === 'doctor' && screen.name === 'home' && (
-          <DoctorSearch members={db.members} onOpen={(id) => {
+          <AzOnly><DoctorSearch members={db.members} onOpen={(id) => {
             update({ ...db, myPatients: addToMyPatients(db.myPatients, user.fin, id) })
             setScreen({ name: 'member', id })
-          }} />
+          }} /></AzOnly>
         )}
         {user?.role === 'doctor' && screen.name === 'home' && (
-          <MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
-            fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} />
+          <AzOnly><MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
+            fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} /></AzOnly>
         )}
 
         {user && screen.name === 'member' && (() => {
@@ -392,13 +392,13 @@ export default function App() {
           return (
             <MemberPage key={m.id} member={m} canEdit={user.role === 'family'}
               doctorTools={user.role === 'doctor' ? (
-                <>
+                <AzOnly>
                   <DoctorAlerts me={user.fin} notices={db.notices.filter((n) => n.memberId === m.id)}
                     onAck={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? ackByDoctor(n, user.fin, new Date().toISOString()) : n)) })} />
                   <ThresholdEditor key={m.id} member={m} sets={db.limitSets} me={user.fin} today={today()}
                     onChange={(limitSets) => update({ ...db, limitSets })} />
                   <ClinicalNotes memberId={m.id} notes={db.clinicalNotes} me={user.fin} onChange={(clinicalNotes) => update({ ...db, clinicalNotes })} />
-                </>
+                </AzOnly>
               ) : null}
               limits={activeLimits(db.limitSets, m.id)}
               careGap={user.role === 'family' ? <CareGapCard gap={careGap(db.myPatients, db.limitSets, m.id)} /> : null}
@@ -442,9 +442,10 @@ export default function App() {
 }
 
 function StatusBadge({ readings, limits }: { readings: DialysisReading[]; limits: { L: Limits; source: string } }) {
+  const { tx } = useI18n()
   const alerts = latestAlerts(readings, limits.L, limits.source)
   const lvl = readings.length ? worst(alerts) : 'ok'
-  return <span className={'badge ' + lvl}>{readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur'}</span>
+  return <span className={'badge ' + lvl}>{tx(readings.length ? LEVEL_TEXT[lvl] : 'Ölçmə yoxdur')}</span>
 }
 
 function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch, onHub, limitsFor }: {
@@ -452,6 +453,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
   sub?: Subscription; onPlans: () => void; onResearch: (q: string) => void; onHub: () => void
   limitsFor: (memberId: string) => { L: Limits; source: string }
 }) {
+  const { tx } = useI18n()
   const problems = members
     .map((m) => ({ m, alerts: latestAlerts(readings.filter((r) => r.memberId === m.id), limitsFor(m.id).L, limitsFor(m.id).source) }))
     .filter((x) => worst(x.alerts) !== 'ok')
@@ -461,26 +463,26 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
         <div key={m.id} className={'alertbox ' + worst(alerts)} role="alert">
           <h2>⚠ {m.name}</h2>
           <AlertList alerts={alerts} onResearch={onResearch} />
-          <button className="big" onClick={() => onOpen(m.id)}>Ətraflı bax</button>
+          <button className="big" onClick={() => onOpen(m.id)}>{tx('Ətraflı bax')}</button>
         </div>
       ))}
       <div className="subbar">
-        <span>{sub ? `Abunə: ${sub.plan === 'monthly' ? 'aylıq' : 'illik'}, ${sub.end} tarixinədək` : 'Abunə yoxdur'}</span>
-        <button onClick={onPlans}>{sub ? 'Abunəni idarə et' : 'Abunə ol (aylıq / illik)'}</button>
+        <span>{sub ? tx('Abunə: {plan}, {date} tarixinədək', { plan: tx(sub.plan === 'monthly' ? 'aylıq' : 'illik'), date: sub.end }) : tx('Abunə yoxdur')}</span>
+        <button onClick={onPlans}>{tx(sub ? 'Abunəni idarə et' : 'Abunə ol (aylıq / illik)')}</button>
       </div>
-      <button className="big hubbtn" onClick={onHub}>Ailə paneli: xəbərdarlıqlar, təqvim, sənədlər</button>
-      <h2>Ailə üzvləri</h2>
-      {members.length === 0 && <p>Hələ heç kim əlavə edilməyib.</p>}
+      <button className="big hubbtn" onClick={onHub}>{tx('Ailə paneli: xəbərdarlıqlar, təqvim, sənədlər')}</button>
+      <h2>{tx('Ailə üzvləri')}</h2>
+      {members.length === 0 && <p>{tx('Hələ heç kim əlavə edilməyib.')}</p>}
       <div className="list">
         {members.map((m) => (
           <button key={m.id} className="memberrow" onClick={() => onOpen(m.id)}>
             <span className="mname">{m.name}</span>
-            <span className="msub">Dializ · FİN {m.fin}</span>
+            <span className="msub">{tx('Dializ')} · {tx('FİN')} {m.fin}</span>
             <StatusBadge readings={readings.filter((r) => r.memberId === m.id)} limits={limitsFor(m.id)} />
           </button>
         ))}
       </div>
-      <button className="primary big" onClick={onAdd}>+ Ailə üzvü əlavə et</button>
+      <button className="primary big" onClick={onAdd}>{tx('+ Ailə üzvü əlavə et')}</button>
     </section>
   )
 }
@@ -488,6 +490,7 @@ function FamilyHome({ members, readings, onOpen, onAdd, sub, onPlans, onResearch
 function AddMember({ onSave, onCancel, existingFins }: {
   onSave: (m: Omit<Member, 'ownerFin'>) => void; onCancel: () => void; existingFins: string[]
 }) {
+  const { tx } = useI18n()
   const [name, setName] = useState('')
   const [fin, setFin] = useState('')
   const [year, setYear] = useState('')
@@ -501,19 +504,19 @@ function AddMember({ onSave, onCancel, existingFins }: {
   }
   return (
     <section className="card narrow">
-      <h2>Ailə üzvü əlavə et</h2>
-      <label htmlFor="n">Adı</label>
+      <h2>{tx('Ailə üzvü əlavə et')}</h2>
+      <label htmlFor="n">{tx('Adı')}</label>
       <input id="n" value={name} onChange={(e) => setName(e.target.value)} />
-      <label htmlFor="f">FİN kodu</label>
+      <label htmlFor="f">{tx('FİN kodu')}</label>
       <input id="f" value={fin} maxLength={7} onChange={(e) => setFin(e.target.value.toUpperCase())} />
-      <label htmlFor="y">Doğum ili (istəyə görə)</label>
+      <label htmlFor="y">{tx('Doğum ili (istəyə görə)')}</label>
       <input id="y" value={year} inputMode="numeric" maxLength={4} onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))} />
-      <label>Xəstəlik</label>
-      <p className="fixed">Dializ (böyrək çatışmazlığı)</p>
-      {err && <p className="error" role="alert">{err}</p>}
+      <label>{tx('Xəstəlik')}</label>
+      <p className="fixed">{tx('Dializ (böyrək çatışmazlığı)')}</p>
+      {err && <p className="error" role="alert">{tx(err)}</p>}
       <div className="row">
-        <button className="primary big" onClick={submit}>Yadda saxla</button>
-        <button className="big" onClick={onCancel}>Geri</button>
+        <button className="primary big" onClick={submit}>{tx('Yadda saxla')}</button>
+        <button className="big" onClick={onCancel}>{tx('Geri')}</button>
       </div>
     </section>
   )
@@ -570,7 +573,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const [sent, setSent] = useState<{ to: string; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
   const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
-  const { t } = useI18n()
+  const { t, tx } = useI18n()
   const [restored] = useState(() => loadDraft(storage(), member.id))
   const [draftNote, setDraftNote] = useState(!!restored)
   const [announce, setAnnounce] = useState(false)   // filled after mount so screen readers announce the status
@@ -610,7 +613,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
     const notified = onAddReading({ id: uid(), memberId: member.id, date, feelsBad: bad, note: text, ...(d as Required<Omit<Draft, 'ufLiters' | 'feelsBad'>>),
       ufLiters: d.ufLiters, source: 'PATIENT', verification: 'UNVERIFIED' })
     const sms = smsStatus(member) === 'sandbox' ? 'sandbox' : member.smsSandbox ? 'noPhone' : 'off'
-    setSent(notified ? { to: notified.length ? notified.map((c) => `${c.name} (${c.relation})`).join(', ') : 'yaxın əlavə edilməyib', sms } : null)
+    setSent(notified ? { to: notified.length ? notified.map((c) => `${c.name} (${tx(c.relation)})`).join(', ') : 'yaxın əlavə edilməyib', sms } : null)
     return null
   }
   const draftFromForm = (): Draft => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(String(v))])) as Draft
@@ -628,14 +631,14 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 
   return (
     <section>
-      <button className="big" onClick={onBack}>← Geri</button>
+      <button className="big" onClick={onBack}>{tx('← Geri')}</button>
       <h2>{member.name}</h2>
-      <p className="msub">FİN {member.fin}{member.birthYear ? ` · ${member.birthYear}` : ''} · Dializ</p>
+      <p className="msub">{tx('FİN')} {member.fin}{member.birthYear ? ` · ${member.birthYear}` : ''} · {tx('Dializ')}</p>
 
-      {isDoctor && <DoctorSummary member={member} readings={readings} psych={psych} limits={limits} />}
+      {isDoctor && <AzOnly><DoctorSummary member={member} readings={readings} psych={psych} limits={limits} /></AzOnly>}
       {doctorTools}
       {gapCard}
-      {isDoctor && <RxCheck member={member} events={events} readings={readings} />}
+      {isDoctor && <AzOnly><RxCheck member={member} events={events} readings={readings} /></AzOnly>}
       <History member={member} events={events} canEdit={canEdit} isDoctor={isDoctor} onAdd={onAddEvent} onRemove={onRemoveEvent} onMeds={onMeds} />
       {labReports}
 
@@ -644,9 +647,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
         if (!readings.length) return null
         return (
           <div className={'alertbox ' + worst(a)}>
-            <h3>Son vəziyyət: {LEVEL_TEXT[worst(a)]}</h3>
+            <h3>{tx('Son vəziyyət: {level}', { level: tx(LEVEL_TEXT[worst(a)]) })}</h3>
             {a.length > 0 && <AlertList alerts={a} onResearch={onResearch} />}
-            <p className="hint">Hədd: <b>{limits.source}</b>. İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.</p>
+            <p className="hint">{tx('Hədd:')} <b>{tx(limits.source)}</b>. {tx('İzahlar ümumi tibbi məlumatdır; hədləri və qərarı həkim təyin edir.')}</p>
           </div>
         )
       })()}
@@ -655,21 +658,21 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 
       {canEdit && (
         <div className="card">
-          <h3>Bugünkü dializ nəticəsini yaz</h3>
+          <h3>{tx('Bugünkü dializ nəticəsini yaz')}</h3>
           <p className="hint draftnote" role="status">{draftNote && announce ? t('draft.restored') : ''}</p>
           {draftNote && (
             <button type="button" className="draftclear" onClick={discardDraft}>{confirmClear ? t('draft.confirm') : t('draft.clear')}</button>
           )}
-          <label htmlFor="d">Tarix</label>
+          <label htmlFor="d">{tx('Tarix')}</label>
           <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           {last && (
-            <button type="button" className="big copylast" onClick={copyLast}>↺ Boş xanalara son seansın rəqəmlərini köçür ({last.date})</button>
+            <button type="button" className="big copylast" onClick={copyLast}>{tx('↺ Boş xanalara son seansın rəqəmlərini köçür ({date})', { date: last.date })}</button>
           )}
-          <p className="hint copynote" id="copyhint" aria-live="polite">{copied.length ? `${last?.date ?? 'Son'} seansından köçürülüb (işarəli xanalar). Bu seansda fərqli olanları dəyişin.` : ''}</p>
+          <p className="hint copynote" id="copyhint" aria-live="polite">{copied.length ? tx('{date} seansından köçürülüb (işarəli xanalar). Bu seansda fərqli olanları dəyişin.', { date: last?.date ?? tx('Son') }) : ''}</p>
           <div className="grid numgrid">
             {FIELDS.map(([k, label]) => (
               <div key={k} className={(k === 'ufLiters' ? 'wide ' : '') + (copied.includes(k) ? 'copied' : '')}>
-                <label htmlFor={k}>{label}</label>
+                <label htmlFor={k}>{tx(label)}</label>
                 <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
                   aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : ''].filter(Boolean).join(' ') || undefined}
                   onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
@@ -680,32 +683,32 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
                     // after the last number go to "feels unwell" (it affects the alert), never straight to saving
                     document.getElementById(n ?? 'fb')?.focus()
                   }} />
-                {k === 'ufLiters' && <p className="hint" id="uf-hint">Aparat və ya heyət göstərirsə yazın; çəki fərqindən hesablanmır.</p>}
+                {k === 'ufLiters' && <p className="hint" id="uf-hint">{tx('Aparat və ya heyət göstərirsə yazın; çəki fərqindən hesablanmır.')}</p>}
               </div>
             ))}
           </div>
           {formWeightChange !== null && (
-            <p className="hint weightnote" aria-live="polite">Çəki fərqi: {formWeightChange} kq — bu, ölçülmüş maye çəkilməsi deyil.</p>
+            <p className="hint weightnote" aria-live="polite">{tx('Çəki fərqi: {kg} kq — bu, ölçülmüş maye çəkilməsi deyil.', { kg: formWeightChange })}</p>
           )}
           <label className="check">
             <input id="fb" type="checkbox" checked={feelsBad} onChange={(e) => setFeelsBad(e.target.checked)} />
-            Özünü pis hiss edir
+            {tx('Özünü pis hiss edir')}
           </label>
-          <label htmlFor="nt">Qeyd</label>
+          <label htmlFor="nt">{tx('Qeyd')}</label>
           <input id="nt" value={note} onChange={(e) => setNote(e.target.value)} />
-          {err && <p className="error" role="alert">{err}</p>}
+          {err && <p className="error" role="alert">{tx(err)}</p>}
           {confirmCopy && copied.length > 0 && (
             <div className="alertbox warn copyconfirm" role="alert">
-              <p><b>Bu rəqəmlər {last?.date ?? 'son'} seansından köçürülüb və dəyişdirilməyib:</b> {FIELDS.filter(([k]) => copied.includes(k)).map(([, l]) => l).join('; ')}.</p>
-              <p>Bugünkü seansda da eynidirsə, təsdiqləyin. Deyilsə, həmin xanaları düzəldin.</p>
+              <p><b>{tx('Bu rəqəmlər {date} seansından köçürülüb və dəyişdirilməyib:', { date: last?.date ?? tx('Son') })}</b> {FIELDS.filter(([k]) => copied.includes(k)).map(([, l]) => tx(l)).join('; ')}.</p>
+              <p>{tx('Bugünkü seansda da eynidirsə, təsdiqləyin. Deyilsə, həmin xanaları düzəldin.')}</p>
             </div>
           )}
-          <button className="primary big" onClick={submit}>{confirmCopy && copied.length ? 'Bəli, bugünkü seansda da belədir — saxla' : 'Yadda saxla'}</button>
+          <button className="primary big" onClick={submit}>{tx(confirmCopy && copied.length ? 'Bəli, bugünkü seansda da belədir — saxla' : 'Yadda saxla')}</button>
         </div>
       )}
 
       {canEdit && (
-        <ChatEntry problems={chatErr} text={chatText} onTextChange={setChatText}
+        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={setChatText}
           onConfirm={(d) => {
             const problem = save(d, !!d.feelsBad, '')
             setChatErr(problem ?? '')
@@ -721,11 +724,11 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 
       {sent && (
         <div className="alertbox danger" role="alert">
-          <h3>🚨 Təhlükəli nəticə — xəbərdarlıq göndərildi</h3>
-          <p>Kimə: {sent.to}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).</p>
-          <p className="smsnote">{sent.sms === 'sandbox' ? 'SMS sandbox rejimində qeyd olundu — demoda real SMS göndərilmir.'
+          <h3>{tx('🚨 Təhlükəli nəticə — xəbərdarlıq göndərildi')}</h3>
+          <p>{tx('Kimə: {to}. Onlar FİN kodu ilə daxil olanda ekranlarında görəcəklər (tətbiqdaxili bildiriş).', { to: tx(sent.to) })}</p>
+          <p className="smsnote">{tx(sent.sms === 'sandbox' ? 'SMS sandbox rejimində qeyd olundu — demoda real SMS göndərilmir.'
             : sent.sms === 'noPhone' ? 'SMS seçilib, amma yaxınların telefon nömrəsi yoxdur — yalnız tətbiqdaxili bildiriş.'
-            : 'SMS göndərilmədi: yalnız tətbiqdaxili bildiriş seçilib.'}</p>
+            : 'SMS göndərilmədi: yalnız tətbiqdaxili bildiriş seçilib.')}</p>
           <a className="callbtn" href="tel:103">📞 103</a>
         </div>
       )}
@@ -734,11 +737,11 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 
       {canEdit && <PsychForm memberId={member.id} onSave={onAddPsych} />}
 
-      <h3>Tarixçə</h3>
-      <div className="tablewrap" tabIndex={0} role="region" aria-label="Dializ tarixçəsi">
+      <h3>{tx('Tarixçə')}</h3>
+      <div className="tablewrap" tabIndex={0} role="region" aria-label={tx('Dializ tarixçəsi')}>
         <table>
           <thead>
-            <tr><th>Tarix</th><th>Çəki əvvəl / sonra</th><th>Çəki fərqi</th><th>Təzyiq əvvəl</th><th>Təzyiq sonra</th><th>Nəbz</th><th>Ölçülmüş maye</th><th>Yoxlanıb</th><th>Vəziyyət</th></tr>
+            <tr><th>{tx('Tarix')}</th><th>{tx('Çəki əvvəl / sonra')}</th><th>{tx('Çəki fərqi')}</th><th>{tx('Təzyiq əvvəl')}</th><th>{tx('Təzyiq sonra')}</th><th>{tx('Nəbz')}</th><th>{tx('Ölçülmüş maye')}</th><th>{tx('Yoxlanıb')}</th><th>{tx('Vəziyyət')}</th></tr>
           </thead>
           <tbody>
             {sorted.map((r) => {
@@ -747,11 +750,11 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               const lvl = worst(checkReading(r, prev, limits.L, limits.source))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} kq</td>
+                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
                   <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
-                  <td>{isReviewed(r) ? 'həkim' : 'yox'}</td>
-                  <td><span className={'badge ' + lvl}>{LEVEL_TEXT[lvl]}</span></td>
+                  <td>{tx(isReviewed(r) ? 'həkim' : 'yox')}</td>
+                  <td><span className={'badge ' + lvl}>{tx(LEVEL_TEXT[lvl])}</span></td>
                 </tr>
               )
             })}
