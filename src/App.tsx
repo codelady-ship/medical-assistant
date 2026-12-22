@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseLinkCode } from './linkCode'
 import { useI18n } from './i18n/I18n'
+import { focusHeading, focusOnce } from './focusHeading'
 import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscription } from './types'
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
@@ -54,6 +55,11 @@ import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
 
 const SIZES = [20, 24, 30]
+/** Browser tab title of each screen. Never a person's name, nor the psychology screens: titles are seen on shared devices and stay in the browser history. */
+const SCREEN_TITLE = {
+  home: null, member: 'title.member', addMember: 'title.addMember', support: 'nav.training', care: 'nav.care', plans: 'title.plans', advisor: 'nav.ai',
+  research: 'nav.research', psych: null, family: null, link: 'nav.web', pros: 'nav.findPro', hub: 'title.hub', dataNote: 'dataNote.link',
+} as const
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
 export default function App() {
@@ -105,10 +111,28 @@ export default function App() {
   const openNote = (focus: string) => { if (screen.name === 'dataNote') return; setNoteReturn({ screen, focus }); setScreen({ name: 'dataNote' }) }
   useEffect(() => {
     if (screen.name === 'dataNote' || !noteReturn) return
-    const el = document.getElementById(noteReturn.focus)
-    el?.scrollIntoView({ block: 'center' }); el?.focus()
+    if (screen === noteReturn.screen) { // left by the menu instead: the new screen starts at its top (below)
+      const el = document.getElementById(noteReturn.focus)
+      el?.scrollIntoView({ block: 'center' }); el?.focus()
+    }
     setNoteReturn(null)
   }, [screen, noteReturn])
+
+  // #40: a new screen starts at its top, with the focus on its heading, so a screen reader reads it and Tab continues from there
+  const mainRef = useRef<HTMLElement>(null)
+  const place = `${user?.fin ?? ''}/${screen.name}/${'id' in screen ? screen.id : ''}`
+  const lastPlace = useRef(place)
+  useEffect(() => {
+    if (lastPlace.current === place) return
+    lastPlace.current = place
+    if (screen.name === 'dataNote' || screen === noteReturn?.screen) return // the data note places the focus itself, and gives it back
+    window.scrollTo({ top: 0 })
+    focusHeading(mainRef.current)
+  }, [place, noteReturn, screen])
+  useEffect(() => {
+    const key = SCREEN_TITLE[screen.name]
+    document.title = key ? `${t(key)} — ${t('brand')}` : t('brand')
+  }, [screen.name, t])
 
   useEffect(() => {
     document.documentElement.style.fontSize = size + 'px'
@@ -148,6 +172,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <a className="skiplink" href="#main" onClick={(e) => { e.preventDefault(); focusOnce(mainRef.current) }}>{t('nav.skip')}</a>
       <header className="topbar">
         <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
         <nav className="navlinks" aria-label={t('nav.menu')}>
@@ -165,13 +190,13 @@ export default function App() {
           {user && <button id="dn-link-cloud" className="cloud" aria-label={`${cloudText} ${cloudLabel}`} title={cloudLabel} onClick={() => openNote('dn-link-cloud')}>{cloudText}</button>}
           {/* Visible text is the target language's own name (lang attribute set), so screen readers pronounce it correctly. */}
           <button className="langbtn" lang={lang === 'az' ? 'en' : 'az'} aria-label={t('lang.switch')} title={t('lang.switch')} onClick={() => setLang(lang === 'az' ? 'en' : 'az')}>{t('lang.code')}</button>
-          <div className="aa">
+          <div className="aa" onKeyDown={(e) => { if (e.key === 'Escape' && aa) { setAa(false); e.currentTarget.querySelector('button')?.focus() } }}>
             <button onClick={() => setAa(!aa)} aria-expanded={aa} aria-label={t('view.button')}>Aa</button>
             {aa && (
               <div className="aapop" role="dialog" aria-label={t('view.dialog')}>
                 <p>{t('view.textSize')}</p>
                 <div className="row">{SIZES.map((s, i) => (
-                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-label={t('view.sizeN', { n: i + 1 })}>A</button>
+                  <button key={s} className={'size' + (s === size ? ' active' : '')} style={{ fontSize: 14 + i * 5 }} onClick={() => setSize(s)} aria-pressed={s === size} aria-label={t('view.sizeN', { n: i + 1 })}>A</button>
                 ))}</div>
                 <button className="wide" onClick={() => setContrast(!contrast)}>{contrast ? t('view.contrastOff') : t('view.contrastOn')}</button>
               </div>
@@ -183,7 +208,7 @@ export default function App() {
       </header>
 
       <InstallButton />
-      <main>
+      <main id="main" ref={mainRef}>
         {user && keys && screen.name === 'link' && (
           <LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} />
         )}

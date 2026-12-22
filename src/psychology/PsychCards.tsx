@@ -135,14 +135,14 @@ export function ChronicCard({ member, readings, data, canEdit, onChange }: {
         </div>
       )}
       {enrolled.map((k) => (
-        <table key={k} aria-label={TEMPLATES[k].az}>
+        <div key={k} className="tablewrap" tabIndex={0} role="group" aria-label={TEMPLATES[k].az}><table aria-label={TEMPLATES[k].az}>
           <caption>{TEMPLATES[k].az}</caption>
           <thead><tr><th>Göstərici</th><th>Son dəyər</th><th>Tarix</th></tr></thead>
           <tbody>{TEMPLATES[k].metrics.map((mk) => {
             const l = latest(readings, member.id, mk)
             return <tr key={mk}><td>{METRIC[mk].az}</td><td>{l ? `${l.value} ${METRIC[mk].unit}` : 'məlumat yoxdur'}</td><td>{l?.date ?? '—'}</td></tr>
           })}</tbody>
-        </table>
+        </table></div>
       ))}
       <p className="hint" role="note">Risk kalkulyatorları ({CALCULATORS.join(', ')}) söndürülüb: bu populyasiya üçün validasiya və model reyestrində (#19) təsdiq yoxdur. Hədləri həkim təyin edir.</p>
     </section>

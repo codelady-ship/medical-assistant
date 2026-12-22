@@ -13,10 +13,10 @@ export function WorkStats({ since, stats, nurse, open }: { since?: number; stats
       <h3>{s.stats}</h3>
       <p>{s.experience}: <b>{years === null ? s.notGiven : `${years} ${s.years}`}</b>{years === null ? '' : ` (${s.declared})`}</p>
       {stats.length ? (
-        <table>
+        <div className="tablewrap" tabIndex={0} role="region" aria-label={s.stats}><table>
           <thead><tr><th scope="col">{s.year}</th><th scope="col">{s.patientsSeen}</th><th scope="col">{nurse ? s.entries : s.visits}</th></tr></thead>
           <tbody>{stats.map((y) => <tr key={y.year}><th scope="row">{y.year}</th><td>{n(y.patients)}</td><td>{n(y.visits)}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       ) : <p className="msub">{s.noStats}</p>}
       <p className="hint">{s.statsHint}</p>
     </div>

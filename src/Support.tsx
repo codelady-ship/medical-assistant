@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useStartOnChange } from './focusHeading'
 import { useI18n } from './i18n/I18n'
 import { LANG_NAMES, ROLE_TITLES, TOPICS, type Lang, type Topic, type Video } from './supportContent'
 
 export default function Support({ onBack }: { onBack: () => void }) {
   const [topic, setTopic] = useState<Topic | null>(null)
+  useStartOnChange(topic?.key ?? null)
   // Subtitle language of the videos: kept apart from the language of the app
   const app = useI18n().lang
   const [lang, setLang] = useState<Lang>(() => { const s = localStorage.getItem('medasist.videoLang'); return s && Object.hasOwn(LANG_NAMES, s) ? s as Lang : app })
