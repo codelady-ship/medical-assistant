@@ -19,7 +19,7 @@ type Login = (fin: string, role: Role, keys: CloudKeys, restored?: unknown) => v
 
 /** Bank tətbiqi kimi giriş: rol → FİN → PIN. Yenidən yükləyəndə köhnə PIN ilə serverdən bərpa. Kompüterdə "Web versiya" (QR). */
 export function PinLogin({ onLogin }: { onLogin: Login }) {
-  const { t } = useI18n()
+  const { t, tx, lang } = useI18n()
   const [tab, setTab] = useState<'phone' | 'web'>('phone')
   const [role, setRole] = useState<Role>('family')
   const [fin, setFin] = useState('')
@@ -100,29 +100,29 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
           <label htmlFor="fin">{t('login.fin')}</label>
           <input id="fin" className="finbox" value={fin} maxLength={7} autoComplete="off" autoCapitalize="characters"
             onChange={(e) => { setFin(e.target.value.toUpperCase()); setErr('') }} onKeyDown={(e) => e.key === 'Enter' && next()} placeholder="7XYZ789" />
-          {err && <p className="error" role="alert">{err}</p>}
+          {err && <p className="error" role="alert">{tx(err)}</p>}
           <button className="primary big" onClick={next}>{t('login.continue')}</button>
-          <p className="hint">{role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'nurse' ? 'Demo tibb bacısı FİN 4NRS004. Yalnız sizə icazə vermiş xəstəni görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123'}</p>
+          <p className="hint">{tx(role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'nurse' ? 'Demo tibb bacısı FİN 4NRS004. Yalnız sizə icazə vermiş xəstəni görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123')}</p>
         </>
       ) : (
         <div onKeyDown={typed}>
           <button className="linkbtn" onClick={() => { setStep('fin'); setPin(''); setErr('') }}>← {fin}</button>
-          <h2 ref={head} tabIndex={-1}>{title}</h2>
+          <h2 ref={head} tabIndex={-1}>{tx(title)}</h2>
           {step === 'new' && cloud && (
             <div className="restorebox">
-              <p>☁️ Bu FİN üçün serverdə məlumatlarınız var ({new Date(cloud).toLocaleString('az-AZ')}).</p>
-              <button className="primary big" onClick={() => { setStep('restore'); setPin(''); setErr('') }}>Məlumatları geri gətir</button>
+              <p>{tx('☁️ Bu FİN üçün serverdə məlumatlarınız var ({date}).', { date: new Date(cloud).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ') })}</p>
+              <button className="primary big" onClick={() => { setStep('restore'); setPin(''); setErr('') }}>{tx('Məlumatları geri gətir')}</button>
             </div>
           )}
-          <div className="dots" role="img" aria-label={`${pin.length} / ${LEN} rəqəm`}>{Array.from({ length: LEN }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
-          {busy && <p className="hint" role="status">{busy}</p>}
-          {err && <p className="error" role="alert">{err}</p>}
+          <div className="dots" role="img" aria-label={tx('{n} / {all} rəqəm', { n: pin.length, all: LEN })}>{Array.from({ length: LEN }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+          {busy && <p className="hint" role="status">{tx(busy)}</p>}
+          {err && <p className="error" role="alert">{tx(err)}</p>}
           <div className="keypad">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => k === ''
               ? <span key={i} />
-              : <button key={i} aria-label={k === '⌫' ? 'Sil' : k} onClick={() => (k === '⌫' ? setPin(pin.slice(0, -1)) : press(k))}>{k}</button>)}
+              : <button key={i} aria-label={k === '⌫' ? tx('Sil') : k} onClick={() => (k === '⌫' ? setPin(pin.slice(0, -1)) : press(k))}>{k}</button>)}
           </div>
-          {step === 'restore' && <p className="hint">Məlumatlar köhnə PIN ilə şifrələnib — PIN bərpasını qoşmamısınızsa, onsuz açmaq mümkün deyil.</p>}
+          {step === 'restore' && <p className="hint">{tx('Məlumatlar köhnə PIN ilə şifrələnib — PIN bərpasını qoşmamısınızsa, onsuz açmaq mümkün deyil.')}</p>}
           {step !== 'confirm' && (canReset ? <button className="linkbtn note" onClick={() => { setStep('forgot'); setPin(''); setErr('') }}>{t('rec.forgot')}</button>
             : step !== 'new' && <p className="hint">{t('rec.notYet')}</p>)}
         </div>
@@ -133,6 +133,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
 
 /** Kompüter: QR və kod göstərir, telefon təsdiqləyəndə avtomatik daxil olur (WhatsApp Web kimi) */
 function WebLink({ onLogin }: { onLogin: Login }) {
+  const { tx } = useI18n()
   const [code, setCode] = useState('')
   const [qr, setQr] = useState('')
   const [err, setErr] = useState('')
@@ -167,16 +168,16 @@ function WebLink({ onLogin }: { onLogin: Login }) {
 
   return (
     <div className="weblink">
-      <h2>Kompüterdə istifadə edin</h2>
+      <h2>{tx('Kompüterdə istifadə edin')}</h2>
       <ol>
-        <li>Telefonda tətbiqə daxil olun</li>
-        <li>Yuxarıda <b>💻 Web versiya</b> düyməsinə basın</li>
-        <li>Bu QR-ı telefonun kamerası ilə oxudun və ya kodu yazın</li>
+        <li>{tx('Telefonda tətbiqə daxil olun')}</li>
+        <li>{tx('Yuxarıda 💻 Web düyməsinə basın')}</li>
+        <li>{tx('Bu QR-ı telefonun kamerası ilə oxudun və ya kodu yazın')}</li>
       </ol>
-      {qr ? <img className="qr" src={qr} alt="Qoşulma QR kodu" width={260} height={260} /> : <p className="hint">Kod hazırlanır…</p>}
-      {code && <p className="linkcode" aria-label="Qoşulma kodu">{code.slice(0, 4)} {code.slice(4)}</p>}
-      {err && <p className="error" role="alert">{err}</p>}
-      <p className="hint">Kod 3 dəqiqə etibarlıdır, sonra avtomatik yenilənir. Məlumat telefondan kompüterə şifrəli ötürülür.</p>
+      {qr ? <img className="qr" src={qr} alt={tx('Qoşulma QR kodu')} width={260} height={260} /> : <p className="hint">{tx('Kod hazırlanır…')}</p>}
+      {code && <p className="linkcode" aria-label={tx('Qoşulma kodu')}>{code.slice(0, 4)} {code.slice(4)}</p>}
+      {err && <p className="error" role="alert">{tx(err)}</p>}
+      <p className="hint">{tx('Kod 3 dəqiqə etibarlıdır, sonra avtomatik yenilənir. Məlumat telefondan kompüterə şifrəli ötürülür.')}</p>
     </div>
   )
 }

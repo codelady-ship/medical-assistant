@@ -33,12 +33,12 @@ export function ResearchPanel({ members, config, year }: { members: Member[]; co
 
 /** The patient's own opt-in/withdrawal for the demo research cohort. */
 export function ResearchConsent({ members, optedIn, onChange, onDataNote }: { members: Member[]; optedIn: string[]; onChange: (ids: string[]) => void; onDataNote?: () => void }) {
-  const { t } = useI18n()
+  const { t, tx } = useI18n()
   if (!members.length) return null
   return (
     <section className="card" aria-labelledby="rc-h">
-      <h3 id="rc-h">Tədqiqatda iştirak (könüllü)</h3>
-      <p className="msub">Yalnız anonim say kimi istifadə olunur; istənilən vaxt geri götürə bilərsiniz.</p>
+      <h3 id="rc-h">{tx('Tədqiqatda iştirak (könüllü)')}</h3>
+      <p className="msub">{tx('Yalnız anonim say kimi istifadə olunur; istənilən vaxt geri götürə bilərsiniz.')}</p>
       {members.map((m) => (
         <label key={m.id} className="check">
           <input type="checkbox" checked={optedIn.includes(m.id)}

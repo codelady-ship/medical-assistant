@@ -15,7 +15,7 @@ const L = {
 }
 
 export function TrendChart({ readings, metric }: { readings: DialysisReading[]; metric: Metric }) {
-  const { lang } = useI18n()
+  const { lang, tx } = useI18n()
   const t = L[lang]
   const m = METRICS[metric]
   const all = m.series.map((s) => ({ def: s, ...series(readings, s) }))
@@ -32,7 +32,7 @@ export function TrendChart({ readings, metric }: { readings: DialysisReading[]; 
   const y = (v: number) => H - PAD.b - ((v - y0) / (y1 - y0)) * (H - PAD.t - PAD.b)
   const ticks = [y0, Math.round((y0 + y1) / 2), y1]
   const g = gaps(readings)
-  const title = `${m.label[lang]} (${m.unit})`
+  const title = `${m.label[lang]} (${tx(m.unit)})`
   const missing = [...new Set(all.flatMap((s) => s.missing))]
 
   return (
@@ -60,7 +60,7 @@ export function TrendChart({ readings, metric }: { readings: DialysisReading[]; 
             {s.points.map((p) => (
               <circle key={p.date} cx={x(p.date)} cy={y(p.value)} r={5} stroke={COLORS[i]} strokeWidth={2.5}
                 fill={p.reviewed ? COLORS[i] : 'var(--card)'} data-reviewed={p.reviewed}>
-                <title>{`${p.date}: ${p.value} ${m.unit} — ${p.reviewed ? t.reviewed : t.unreviewed}`}</title>
+                <title>{`${p.date}: ${p.value} ${tx(m.unit)} — ${p.reviewed ? t.reviewed : t.unreviewed}`}</title>
               </circle>
             ))}
           </g>
@@ -79,7 +79,7 @@ export function TrendChart({ readings, metric }: { readings: DialysisReading[]; 
         <summary>{t.table}</summary>
         <div className="tablewrap" tabIndex={0} role="region" aria-label={title}>
           <table>
-            <thead><tr><th>{t.date}</th>{all.map((s) => <th key={s.def.key}>{s.def.label[lang]} ({m.unit})</th>)}<th>{t.status}</th></tr></thead>
+            <thead><tr><th>{t.date}</th>{all.map((s) => <th key={s.def.key}>{s.def.label[lang]} ({tx(m.unit)})</th>)}<th>{t.status}</th></tr></thead>
             <tbody>
               {[...readings].sort((a, b) => b.date.localeCompare(a.date)).map((r) => (
                 <tr key={r.id}>

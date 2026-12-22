@@ -67,7 +67,7 @@ export function PsychWorkspace({ fin, members, data, today, onChange, extra }: {
 export function PsychPatientCard({ member, viewer, pros, data, today, onChange, onDataNote }: {
   member: Member; viewer: Viewer; pros: Pro[]; data: PsychData; today: string; onChange: (d: PsychData) => void; onDataNote?: () => void
 }) {
-  const { t } = useI18n()
+  const { t, tx, lang } = useI18n()
   const [fin, setFin] = useState('')
   const [err, setErr] = useState('')
   const notes = visibleNotes(data, member.id, viewer)
@@ -83,35 +83,35 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
   }
   return (
     <section className="card" aria-labelledby="pp-h">
-      <h3 id="pp-h">Psixoloji dəstək (məxfi)</h3>
+      <h3 id="pp-h">{tx('Psixoloji dəstək (məxfi)')}</h3>
       {viewer.isPatient && (
         <>
-          <p className="msub">Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Verilən dərmanların siyahısını psixoloqun görməsi üçün hər iki icazə lazımdır: giriş və dərmanlar. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.</p>
-          <label htmlFor="pp-fin">Mütəxəssisin FİN kodu</label>
+          <p className="msub">{tx('Psixoloji qeydləri yalnız siz icazə verdiyiniz psixoloq görür. Verilən dərmanların siyahısını psixoloqun görməsi üçün hər iki icazə lazımdır: giriş və dərmanlar. Həkim yalnız ayrıca icazə ilə və yalnız təhlükəsizlik məlumatını görür. Ailə üzvləri görmür.')}</p>
+          <label htmlFor="pp-fin">{tx('Mütəxəssisin FİN kodu')}</label>
           <input id="pp-fin" value={fin} onChange={(e) => setFin(e.target.value)} />
           <div className="row">
-            <button onClick={() => add('psychology')}>Psixoloqa giriş ver</button>
-            <button onClick={() => add('medicines')}>Psixoloqa verilən dərmanları göstər</button>
-            <button onClick={() => add('safety')}>Həkimə təhlükəsizlik məlumatı ver</button>
+            <button onClick={() => add('psychology')}>{tx('Psixoloqa giriş ver')}</button>
+            <button onClick={() => add('medicines')}>{tx('Psixoloqa verilən dərmanları göstər')}</button>
+            <button onClick={() => add('safety')}>{tx('Həkimə təhlükəsizlik məlumatı ver')}</button>
           </div>
-          {err && <p className="error" role="alert">{err}</p>}
-          <ul aria-label="Verilmiş icazələr" className="list">
+          {err && <p className="error" role="alert">{tx(err)}</p>}
+          <ul aria-label={tx('Verilmiş icazələr')} className="list">
             {grants.map((g) => (
-              <li key={g.granteeFin + g.scope}>{pros.find((p) => p.fin === g.granteeFin)?.name ?? g.granteeFin} — {{ psychology: 'psixoloji qeydlər', medicines: 'verilən dərmanlar', safety: 'təhlükəsizlik məlumatı' }[g.scope]}
-                <button onClick={() => onChange(revoke(data, member.id, g.granteeFin, g.scope))}>Ləğv et</button></li>
+              <li key={g.granteeFin + g.scope}>{pros.find((p) => p.fin === g.granteeFin)?.name ?? g.granteeFin} — {tx({ psychology: 'psixoloji qeydlər', medicines: 'verilən dərmanlar', safety: 'təhlükəsizlik məlumatı' }[g.scope])}
+                <button onClick={() => onChange(revoke(data, member.id, g.granteeFin, g.scope))}>{lang === 'en' ? 'Withdraw permission' : 'Ləğv et'}</button></li>
             ))}
           </ul>
           {onDataNote && <p><button id="dn-link-psych" className="linkbtn note" onClick={onDataNote}>{t('dataNote.link')}</button></p>}
         </>
       )}
-      <ul aria-label="Paylaşılan psixoloji qeydlər" className="list">
-        {notes.map((n) => <li key={n.id}><span className="badge">{TIER_TEXT[n.tier]}</span> {n.body}</li>)}
+      <ul aria-label={tx('Paylaşılan psixoloji qeydlər')} className="list">
+        {notes.map((n) => <li key={n.id}><span className="badge">{tx(TIER_TEXT[n.tier])}</span> {n.body}</li>)}
       </ul>
       {viewer.isPatient && (
-        <ul aria-label="Ev tapşırıqlarım" className="list">
+        <ul aria-label={tx('Ev tapşırıqlarım')} className="list">
           {data.homework.filter((h) => h.memberId === member.id).map((h) => (
-            <li key={h.id}>{h.title} {h.doneAt ? `— edildi (${h.doneAt})` : <button onClick={() =>
-              onChange({ ...data, homework: data.homework.map((x) => (x.id === h.id ? { ...x, doneAt: today } : x)) })}>Edildi</button>}</li>
+            <li key={h.id}>{h.title} {h.doneAt ? `— ${tx('edildi ({date})', { date: h.doneAt })}` : <button onClick={() =>
+              onChange({ ...data, homework: data.homework.map((x) => (x.id === h.id ? { ...x, doneAt: today } : x)) })}>{tx('Edildi')}</button>}</li>
           ))}
         </ul>
       )}
@@ -123,28 +123,29 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
 export function ChronicCard({ member, readings, data, canEdit, onChange }: {
   member: Member; readings: DialysisReading[]; data: PsychData; canEdit: boolean; onChange: (d: PsychData) => void
 }) {
+  const { tx } = useI18n()
   const enrolled = data.chronic.filter((c) => c.memberId === member.id).map((c) => c.template)
   return (
     <section className="card" aria-labelledby="ch-h">
-      <h3 id="ch-h">Xroniki xəstəlik izləmə</h3>
+      <h3 id="ch-h">{tx('Xroniki xəstəlik izləmə')}</h3>
       {canEdit && (
-        <div className="chips" role="group" aria-label="Şablonlar">
+        <div className="chips" role="group" aria-label={tx('Şablonlar')}>
           {(Object.keys(TEMPLATES) as TemplateKey[]).filter((k) => !enrolled.includes(k)).map((k) => (
-            <button key={k} className="chipbtn" onClick={() => onChange({ ...data, chronic: [...data.chronic, { memberId: member.id, template: k }] })}>+ {TEMPLATES[k].az}</button>
+            <button key={k} className="chipbtn" onClick={() => onChange({ ...data, chronic: [...data.chronic, { memberId: member.id, template: k }] })}>+ {tx(TEMPLATES[k].az)}</button>
           ))}
         </div>
       )}
       {enrolled.map((k) => (
-        <div key={k} className="tablewrap" tabIndex={0} role="group" aria-label={TEMPLATES[k].az}><table aria-label={TEMPLATES[k].az}>
-          <caption>{TEMPLATES[k].az}</caption>
-          <thead><tr><th>Göstərici</th><th>Son dəyər</th><th>Tarix</th></tr></thead>
+        <div key={k} className="tablewrap" tabIndex={0} role="group" aria-label={tx(TEMPLATES[k].az)}><table aria-label={tx(TEMPLATES[k].az)}>
+          <caption>{tx(TEMPLATES[k].az)}</caption>
+          <thead><tr><th>{tx('Göstərici')}</th><th>{tx('Son dəyər')}</th><th>{tx('Tarix')}</th></tr></thead>
           <tbody>{TEMPLATES[k].metrics.map((mk) => {
             const l = latest(readings, member.id, mk)
-            return <tr key={mk}><td>{METRIC[mk].az}</td><td>{l ? `${l.value} ${METRIC[mk].unit}` : 'məlumat yoxdur'}</td><td>{l?.date ?? '—'}</td></tr>
+            return <tr key={mk}><td>{tx(METRIC[mk].az)}</td><td>{l ? `${l.value} ${tx(METRIC[mk].unit)}` : tx('məlumat yoxdur')}</td><td>{l?.date ?? '—'}</td></tr>
           })}</tbody>
         </table></div>
       ))}
-      <p className="hint" role="note">Risk kalkulyatorları ({CALCULATORS.join(', ')}) söndürülüb: bu populyasiya üçün validasiya və model reyestrində (#19) təsdiq yoxdur. Hədləri həkim təyin edir.</p>
+      <p className="hint" role="note">{tx('Risk kalkulyatorları ({list}) söndürülüb: bu populyasiya üçün validasiya və model reyestrində (#19) təsdiq yoxdur. Hədləri həkim təyin edir.', { list: CALCULATORS.join(', ') })}</p>
     </section>
   )
 }

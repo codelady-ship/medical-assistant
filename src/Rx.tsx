@@ -1,3 +1,5 @@
+import { useI18n } from './i18n/I18n'
+import { typed } from './i18n/inner'
 import { useState } from 'react'
 import type { DialysisReading, MedEvent, Member } from './types'
 import { Highlighted } from './Research'
@@ -9,49 +11,50 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
   member: Member; events: MedEvent[]; canEdit: boolean; isDoctor: boolean
   onAdd: (e: MedEvent) => void; onRemove: (id: string) => void; onMeds: (m: string[]) => void
 }) {
+  const { lang, tx } = useI18n()
   const [f, setF] = useState({ date: '', text: '', organ: '' })
   const [med, setMed] = useState('')
   const sorted = [...events].sort((a, b) => b.date.localeCompare(a.date))
   const meds = member.meds ?? []
   return (
     <div className="card">
-      <h3>Tibbi tarixçə (keçmiş xəstəliklər, müalicələr)</h3>
-      <p className="hint">Pasiyent həkimə deməsə də, burada yazılan hər şey resept yoxlamasında nəzərə alınır.</p>
-      {sorted.length === 0 ? <p className="msub">Qeyd yoxdur.</p> : (
+      <h3>{tx('Tibbi tarixçə (keçmiş xəstəliklər, müalicələr)')}</h3>
+      <p className="hint">{tx('Pasiyent həkimə deməsə də, burada yazılan hər şey resept yoxlamasında nəzərə alınır.')}</p>
+      {sorted.length === 0 ? <p className="msub">{tx('Qeyd yoxdur.')}</p> : (
         <ul className="history">
           {sorted.map((e) => (
             <li key={e.id}>
-              <span className="tdate">{e.date}</span> {e.text}
-              {e.organ && <span className="cat">{e.organ}</span>} <span className="msub">({e.by})</span>
-              {(canEdit || isDoctor) && <button onClick={() => onRemove(e.id)}>Sil</button>}
+              <span className="tdate">{e.date}</span> {typed(lang, e.text)}
+              {e.organ && <span className="cat">{typed(lang, e.organ)}</span>} <span className="msub">({tx(e.by)})</span>
+              {(canEdit || isDoctor) && <button onClick={() => onRemove(e.id)}>{tx('Sil')}</button>}
             </li>
           ))}
         </ul>
       )}
       {(canEdit || isDoctor) && (
         <div className="grid">
-          <div><label htmlFor="hd">Tarix (il-ay)</label><input id="hd" placeholder="2025-03" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-          <div><label htmlFor="ht">Nə olub</label><input id="ht" placeholder="Mədə xorası, müalicə alıb" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></div>
-          <div><label htmlFor="ho">Orqan (istəyə görə)</label><input id="ho" placeholder="mədə" value={f.organ} onChange={(e) => setF({ ...f, organ: e.target.value })} /></div>
+          <div><label htmlFor="hd">{tx('Tarix (il-ay)')}</label><input id="hd" placeholder="2025-03" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+          <div><label htmlFor="ht">{tx('Nə olub')}</label><input id="ht" placeholder={tx('Mədə xorası, müalicə alıb')} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></div>
+          <div><label htmlFor="ho">{tx('Orqan (istəyə görə)')}</label><input id="ho" placeholder={tx('mədə')} value={f.organ} onChange={(e) => setF({ ...f, organ: e.target.value })} /></div>
           <div className="alignend">
             <button className="primary big" disabled={!f.date.trim() || !f.text.trim()} onClick={() => {
               onAdd({ id: uid(), memberId: member.id, date: f.date.trim(), text: f.text.trim(), organ: f.organ.trim() || undefined, by: isDoctor ? 'həkim' : 'özü' })
               setF({ date: '', text: '', organ: '' })
-            }}>+ Əlavə et</button>
+            }}>{tx('+ Əlavə et')}</button>
           </div>
         </div>
       )}
 
-      <h4>Hazırda qəbul etdiyi dərmanlar</h4>
-      {meds.length === 0 ? <p className="msub">Yoxdur.</p> : (
+      <h4>{tx('Hazırda qəbul etdiyi dərmanlar')}</h4>
+      {meds.length === 0 ? <p className="msub">{tx('Yoxdur.')}</p> : (
         <div className="row">{meds.map((m) => (
-          <span key={m} className="chip">{m}{(canEdit || isDoctor) && <button aria-label={`${m} sil`} onClick={() => onMeds(meds.filter((x) => x !== m))}>×</button>}</span>
+          <span key={m} className="chip">{m}{(canEdit || isDoctor) && <button aria-label={tx('{name} sil', { name: m })} onClick={() => onMeds(meds.filter((x) => x !== m))}>×</button>}</span>
         ))}</div>
       )}
       {(canEdit || isDoctor) && (
         <div className="row">
-          <input aria-label="Dərman adı" placeholder="Dərman adı" value={med} onChange={(e) => setMed(e.target.value)} />
-          <button disabled={!med.trim()} onClick={() => { onMeds([...meds, med.trim()]); setMed('') }}>+ Dərman</button>
+          <input aria-label={tx('Dərman adı')} placeholder={tx('Dərman adı')} value={med} onChange={(e) => setMed(e.target.value)} />
+          <button disabled={!med.trim()} onClick={() => { onMeds([...meds, med.trim()]); setMed('') }}>{tx('+ Dərman')}</button>
         </div>
       )}
     </div>

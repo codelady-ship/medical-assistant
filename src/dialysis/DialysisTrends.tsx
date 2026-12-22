@@ -15,7 +15,7 @@ const L = {
 const sign = (n?: number) => (n === undefined ? '—' : n > 0 ? `+${n}` : String(n))
 
 export function DialysisTrends({ readings }: { readings: DialysisReading[] }) {
-  const { lang } = useI18n()
+  const { lang, tx } = useI18n()
   const t = L[lang]
   const [metric, setMetric] = useState<Metric>('weight')
   if (!readings.length) return <div className="card"><h3>{t.title}</h3><p className="hint">{t.empty}</p></div>
@@ -40,7 +40,7 @@ export function DialysisTrends({ readings }: { readings: DialysisReading[] }) {
           <tbody>
             {changes.map((c) => (
               <tr key={c.key}>
-                <th scope="row">{c.label[lang]} <span className="hint">({c.unit})</span></th>
+                <th scope="row">{c.label[lang]} <span className="hint">({tx(c.unit)})</span></th>
                 <td>{c.last ?? '—'}</td><td>{c.prev ?? '—'}</td>
                 <td className={c.delta ? 'changed' : ''}>{sign(c.delta)}</td>
                 <td>{c.avg ?? '—'}</td><td className={c.vsAvg ? 'changed' : ''}>{sign(c.vsAvg)}</td>

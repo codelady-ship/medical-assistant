@@ -1,3 +1,4 @@
+import { useI18n } from './i18n/I18n'
 import { useId, useState } from 'react'
 import { readEvidenceFile, type LabMeasurement } from './evidenceFiles'
 import { uid } from './store'
@@ -16,6 +17,7 @@ export default function LabReports({ reports, onChange }: {
   reports: LabReport[]
   onChange: (reports: LabReport[]) => void
 }) {
+  const { tx } = useI18n()
   const inputId = useId()
   const [selected, setSelected] = useState<File | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -60,22 +62,22 @@ export default function LabReports({ reports, onChange }: {
 
   return (
     <div className="card">
-      <h3>Laborator analizlər</h3>
-      <p className="hint">Şəxsi məlumatlardan təmizlənmiş demo PDF seçin. Göstəriciləri çıxarmaq üçün fayl Gemini-yə göndərilir. Təsdiqlədiyiniz göstəricilər pasiyentin tarixçəsində saxlanılır.</p>
+      <h3>{tx('Laborator analizlər')}</h3>
+      <p className="hint">{tx('Şəxsi məlumatlardan təmizlənmiş demo PDF seçin. Göstəriciləri çıxarmaq üçün fayl Gemini-yə göndərilir. Təsdiqlədiyiniz göstəricilər pasiyentin tarixçəsində saxlanılır.')}</p>
       {draft ? (
         <>
-          <p className="hint">Göstəriciləri, vahidləri və referens intervallarını PDF ilə tutuşdurun. Sənəddə tarix və ya laboratoriya göstərilməyibsə, xananı boş saxlayın.</p>
-          <label htmlFor={inputId + '-date'}>Sənəddəki tarix</label>
+          <p className="hint">{tx('Göstəriciləri, vahidləri və referens intervallarını PDF ilə tutuşdurun. Sənəddə tarix və ya laboratoriya göstərilməyibsə, xananı boş saxlayın.')}</p>
+          <label htmlFor={inputId + '-date'}>{tx('Sənəddəki tarix')}</label>
           <input id={inputId + '-date'} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-          <label htmlFor={inputId + '-source'}>Laboratoriya və ya klinika</label>
+          <label htmlFor={inputId + '-source'}>{tx('Laboratoriya və ya klinika')}</label>
           <input id={inputId + '-source'} value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value })} />
           {draft.items.map((item, i) => (
             <fieldset key={i} className="psyq">
-              <legend>Göstərici {i + 1}</legend>
+              <legend>{tx('Göstərici {n}', { n: i + 1 })}</legend>
               <div className="grid">
                 {fields.map(([key, label]) => (
                   <label key={key}>
-                    {label}
+                    {tx(label)}
                     <input value={item[key]} onChange={(e) => setDraft({
                       ...draft, items: draft.items.map((row, rowIndex) => rowIndex === i ? { ...row, [key]: e.target.value } : row),
                     })} />
@@ -83,46 +85,46 @@ export default function LabReports({ reports, onChange }: {
                 ))}
               </div>
               <button onClick={() => setDraft({ ...draft, items: draft.items.filter((_, rowIndex) => rowIndex !== i) })}>
-                Sətri çıxar
+                {tx('Sətri çıxar')}
               </button>
             </fieldset>
           ))}
           <div className="row">
             <button onClick={() => setDraft({ ...draft, items: [...draft.items, { name: '', value: '', unit: '', ref: '' }] })}>
-              Göstərici əlavə et
+              {tx('Göstərici əlavə et')}
             </button>
-            <button className="primary big" onClick={save}>Təsdiqlə və saxla</button>
-            <button className="big" onClick={() => { setDraft(null); setSelected(null); setError('') }}>Ləğv et</button>
+            <button className="primary big" onClick={save}>{tx('Təsdiqlə və saxla')}</button>
+            <button className="big" onClick={() => { setDraft(null); setSelected(null); setError('') }}>{tx('Ləğv et')}</button>
           </div>
         </>
       ) : (
         <>
-          <label htmlFor={inputId}>Analiz cavabı (PDF, ən çox 3 MB)</label>
+          <label htmlFor={inputId}>{tx('Analiz cavabı (PDF, ən çox 3 MB)')}</label>
           <input id={inputId} type="file" accept=".pdf,application/pdf" disabled={busy} onChange={(e) => {
             setSelected(e.target.files?.[0] ?? null)
             setError('')
             setMessage('')
           }} />
           <button className="big" disabled={!selected || busy} onClick={extract}>
-            {busy ? 'PDF oxunur…' : 'PDF-i göndər və oxu'}
+            {tx(busy ? 'PDF oxunur…' : 'PDF-i göndər və oxu')}
           </button>
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
-      {reports.length === 0 && <p className="msub">Saxlanmış analiz yoxdur.</p>}
+      {error && <p className="error" role="alert">{tx(error)}</p>}
+      {message && <p role="status">{tx(message)}</p>}
+      {reports.length === 0 && <p className="msub">{tx('Saxlanmış analiz yoxdur.')}</p>}
       {reports.map((report) => (
         <details key={report.id}>
-          <summary>{report.date || 'Tarix göstərilməyib'} · {report.source || 'Yüklənmiş PDF'} · {report.items.length} göstərici</summary>
+          <summary>{report.date || tx('Tarix göstərilməyib')} · {report.source || tx('Yüklənmiş PDF')} · {tx('{n} göstərici', { n: report.items.length })}</summary>
           <Measurements items={report.items} />
           {removing === report.id ? (
             <div className="row">
               <button onClick={() => { onChange(reports.filter((r) => r.id !== report.id)); setRemoving(null) }}>
-                Silməni təsdiqlə
+                {tx('Silməni təsdiqlə')}
               </button>
-              <button onClick={() => setRemoving(null)}>Ləğv et</button>
+              <button onClick={() => setRemoving(null)}>{tx('Ləğv et')}</button>
             </div>
-          ) : <button onClick={() => setRemoving(report.id)}>Analizi sil</button>}
+          ) : <button onClick={() => setRemoving(report.id)}>{tx('Analizi sil')}</button>}
         </details>
       ))}
     </div>
@@ -130,10 +132,11 @@ export default function LabReports({ reports, onChange }: {
 }
 
 function Measurements({ items }: { items: LabMeasurement[] }) {
+  const { tx } = useI18n()
   return (
-    <div className="tablewrap" tabIndex={0} role="region" aria-label="Analiz nəticələri">
+    <div className="tablewrap" tabIndex={0} role="region" aria-label={tx('Analiz nəticələri')}>
       <table>
-        <thead><tr>{fields.map(([key, label]) => <th key={key} scope="col">{label}</th>)}</tr></thead>
+        <thead><tr>{fields.map(([key, label]) => <th key={key} scope="col">{tx(label)}</th>)}</tr></thead>
         <tbody>{items.map((item, i) => <tr key={i}>{fields.map(([key]) => <td key={key}>{item[key] || '—'}</td>)}</tr>)}</tbody>
       </table>
     </div>

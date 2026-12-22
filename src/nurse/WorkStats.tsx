@@ -4,12 +4,13 @@ import { nurseText } from './text'
 
 /** Years of work (declared by the person) and yearly numbers (counted by the system). */
 export function WorkStats({ since, stats, nurse, open }: { since?: number; stats: YearStat[]; nurse?: boolean; open?: boolean }) {
-  const s = nurseText(useI18n().lang)
+  const { lang } = useI18n()
+  const s = nurseText(lang)
   const years = yearsWorked(since, new Date().getFullYear())
   /** On the page everyone sees, a very small number could point to one person. */
   const n = (v: number) => (open && v < 5 ? s.fewer : v)
   return (
-    <div className="workstats">
+    <div lang={lang} className="workstats">
       <h3>{s.stats}</h3>
       <p>{s.experience}: <b>{years === null ? s.notGiven : `${years} ${s.years}`}</b>{years === null ? '' : ` (${s.declared})`}</p>
       {stats.length ? (
