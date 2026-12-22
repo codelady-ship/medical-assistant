@@ -4,10 +4,11 @@ import { useI18n } from '../i18n/I18n'
 import { isValidFin, normFin, uid } from '../store'
 import { num, validate, type Draft } from '../dialysis/entry'
 import type { PinResult } from '../pin'
-import { allow, cancelDose, liveReadings, dayLog, findPatient, findRepeat, giveDose, hasConsent, localNow, mayConsent, myPatients, nurseName, patientLog, withdraw, type DoseError, type GivenDose, type NurseData } from './nurse'
+import { allow, cancelDose, liveReadings, dayLog, findPatient, findRepeat, giveDose, hasConsent, localNow, mayConsent, myPatients, patientLog, withdraw, type DoseError, type GivenDose, type NurseData } from './nurse'
 import { nurseStats, yearsWorked } from './stats'
 import { WorkStats } from './WorkStats'
 import { nurseText } from './text'
+import { NurseName } from './NurseName'
 
 const useText = () => nurseText(useI18n().lang)
 /** Asks for the PIN again; shares the lock of the login screen. */
@@ -78,7 +79,7 @@ function Log({ items, data, me, sign, nameOf, onChange }: { sign?: Sign; items: 
       {items.map((g) => (
         <li key={g.id} className={g.cancelled ? 'off' : undefined}>
           <p><b>{g.drug}</b>, {g.dose}{nameOf ? <> → <b>{nameOf(g.memberId)}</b></> : null}</p>
-          <p className="msub">{clock(g.at)} · {s.by}: {g.nurseName ?? nurseName(data, g.nurseFin)}{g.note ? ` · ${g.note}` : ''}</p>
+          <p className="msub">{clock(g.at)} · {s.by}: <NurseName name={g.nurseName ?? data.names[g.nurseFin]} fin={g.nurseFin} own={me === g.nurseFin} />{g.note ? ` · ${g.note}` : ''}</p>
           {g.cancelled && <p className="badge warn">{s.cancelled}: {g.cancelled.reason} · {clock(g.cancelled.at)} · {s.signed}</p>}
           {me === g.nurseFin && !g.cancelled && sign && (open === g.id
             ? <SignBox sign={sign} onSigned={(reason) => signed(g.id, reason)} onKeep={() => keep(g.id)} />
@@ -145,7 +146,7 @@ function GiveForm({ member, me, data, onChange }: { member: Member; me: string; 
       <button className="primary big" onClick={() => save(false)}>{s.save}</button>
       {err === 'repeat' && (
         <div className="alertbox warn" role="alert">
-          <p>{s.eRepeat} {earlier && <b>{clock(earlier.at)}, {earlier.dose}, {earlier.nurseName ?? nurseName(data, earlier.nurseFin)}</b>}</p>
+          <p>{s.eRepeat} {earlier && <b>{clock(earlier.at)}, {earlier.dose}, <NurseName name={earlier.nurseName ?? data.names[earlier.nurseFin]} fin={earlier.nurseFin} own={earlier.nurseFin === me} /></b>}</p>
           <p>{s.eRepeatAsk}</p>
           <button onClick={() => save(true)}>{s.again}</button>
         </div>
@@ -251,6 +252,7 @@ export function NurseDesk({ extra, sign, fin, members, readings, data, onChange,
       </section>
       <section className="card">
         <label>{s.yourName} <input value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setNamed('') }} /></label>
+        <p className="hint">{s.nameHint}</p>
         <label>{s.since} <input inputMode="numeric" maxLength={4} value={since} onChange={(e) => { setSince(e.target.value.replace(/\D/g, '')); setNamed('') }} /></label>
         {named === 'bad' && <p className="error" role="alert">{s.badYear}</p>}
         <p role="status">{named === 'ok' ? s.nameSaved : ''}</p>
@@ -285,7 +287,7 @@ export function NurseCard({ member, fin, data, onChange }: { member: Member; fin
         <h3>{s.allowTitle}</h3>
         <p className="hint">{s.allowHint}</p>
         {given.length ? <ul aria-label={s.allowed}>{given.map((c) => (
-          <li key={c.nurseFin} className="row"><span>{nurseName(data, c.nurseFin)} · FİN {c.nurseFin} · {c.at}</span>
+          <li key={c.nurseFin} className="row"><span><NurseName name={data.names[c.nurseFin]} fin={c.nurseFin} /> · FİN {c.nurseFin} · {c.at}</span>
             <button onClick={() => onChange((cur) => withdraw(cur, member, fin, c.nurseFin))}>{s.withdraw}</button></li>
         ))}</ul> : <p>{s.nobodyAllowed}</p>}
         <label>{s.nurseFin} <input value={nurse} maxLength={7} autoComplete="off" onChange={(e) => { setNurse(e.target.value.toUpperCase()); setBad(false) }} /></label>

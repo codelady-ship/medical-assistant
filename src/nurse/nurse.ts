@@ -92,4 +92,14 @@ export const patientLog = (d: NurseData, memberId: string) => d.given.filter((g)
 /** One nurse's own day, limited to patients whose consent is still valid. */
 export const dayLog = (d: NurseData, nurseFin: string, day: string) =>
   d.given.filter((g) => !!day && g.nurseFin === nurseFin && g.at.startsWith(day) && hasConsent(d, g.memberId, nurseFin)).sort(newest)
-export const nurseName = (d: NurseData, fin: string) => d.names[fin] || fin
+/**
+ * #103 A name is shown to others with "name not checked" beside it, so it must not say the opposite itself: brackets, ticks,
+ * hidden characters and words such as "yoxlanıb" or "verified" are left out. Done when shown: old entries keep what was typed.
+ */
+// Whole words only: "Təsdiq" is also a person's name. A word list cannot catch every spelling; the badge is always there.
+const CLAIM = /^(yoxlan\p{L}*|yoxlamiş|yoxlayib|t[əe]sdiql\p{L}*|(un)?(checked|verified)|approved|confirmed)$/u
+export const cleanName = (name = '') => {
+  const words = name.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/[^\p{L}\p{M}\s.'’-]/gu, ' ').split(/\s+/)
+  const clean = words.filter((w) => w && !fold(w).split(/[.'’-]/).some((part) => CLAIM.test(part))).join(' ')
+  return /\p{L}/u.test(clean) ? clean : ''
+}

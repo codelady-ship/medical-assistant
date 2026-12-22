@@ -34,6 +34,8 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await give(page, 'varfarin', '5 mq')
   await page.getByRole('button', { name: 'Qeyd et', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('artıq qeyd olunub: ' + new Date().getFullYear())
+  await expect(page.getByRole('alert')).toContainText('Nigar demo')
+  await expect(page.locator('.badge', { hasText: 'ad yoxlanmayıb' })).toHaveCount(0) // #103 her own entries carry no mark
   await expect(page.locator('.doselog li')).toHaveCount(1)
   await page.getByRole('button', { name: 'Bəli, yenidən verilib' }).click()
   await expect(page.locator('.doselog li')).toHaveCount(2)
@@ -99,6 +101,7 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await expect(page.locator('.nursecard')).toContainText('Varfarin')
   await expect(page.locator('li').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi') // #111 the doctor sees the mark too
   await markFits(page)
+  await expect(page.locator('.nursecard .badge', { hasText: 'ad yoxlanmayıb' }).first()).toBeVisible() // #103
   await expect(page.locator('.nursecard').getByRole('button')).toHaveCount(0) // a doctor reads, never deletes or allows
 
   await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
@@ -108,7 +111,8 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await axe(page)
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const card = page.locator('.nursecard')
-  await expect(card).toContainText('Verən: Nigar (demo)')
+  await expect(card).toContainText('Verən: Nigar demo ad yoxlanmayıb') // #103 a self-typed name
+  await expect(card.getByRole('listitem').filter({ hasText: 'FİN 4NRS004' })).toContainText('Nigar demo ad yoxlanmayıb')
   await card.getByRole('button', { name: 'İcazəni geri al' }).click()
   await expect(card).toContainText('Heç bir tibb bacısının icazəsi yoxdur')
   await expect(card).toContainText('Varfarin')
@@ -167,6 +171,7 @@ test('psychologist sees the medicines given only after the patient allows it; do
   await page.getByRole('button', { name: 'Psixoloqa verilən dərmanları göstər' }).click()
   await switchUser(page, '1PSY002', 'Psixoloq', true)
   await expect(page.locator('.nursecard')).toContainText('Sertralin')
+  await expect(page.locator('.nursecard .badge', { hasText: 'ad yoxlanmayıb' }).first()).toBeVisible() // #103
   await expect(page.locator('.nursecard').getByRole('button')).toHaveCount(0)
   await page.getByRole('button', { name: 'Profili redaktə et' }).click()
   await page.getByLabel('İşə başladığınız il').fill(String(new Date().getFullYear() - 7))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Appointment, DialysisReading, Member, Notice } from '../types'
 import { load } from '../store'
-import { findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
+import { cleanName, findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
 import { nurseStats, proStats, yearsWorked } from './stats'
 import { nurseText } from './text'
 
@@ -147,5 +147,20 @@ describe('#111 a notice raised by a cancelled session', () => {
   })
   it('nothing changes while the session is not cancelled', () => {
     expect(markNotices([n()], [rd()], 'r1')[0].sessionCancelled).toBeUndefined()
+  })
+})
+
+describe('#103 a nurse types her own name', () => {
+  it('ordinary names stay as typed', () => {
+    for (const n of ['Nigar', 'Şəhla Əliyeva-Quliyeva', "O'Neil J.", 'İlahə Çıraqova', 'Yoxla', 'Təsdiq Məmmədov', 'Anna Checkley', 'Ольга Иванова']) expect(cleanName(n)).toBe(n)
+  })
+  it('a name cannot claim that it was checked', () => {
+    for (const n of ['Nigar (ad yoxlanıb)', 'Nigar ✓ yoxlanılıb', 'Nigar YOXLANIB', 'Nigar [təsdiqlənib]', 'Nigar verified ✔', 'Nigar\u202E \u200BChecked', 'Nigar ｖｅｒｉｆｉｅｄ', 'Nigar yoxlamış', 'Nigar ad-yoxlanıb', 'Nigar .verified', 'Nigar che\u034Fcked'])
+      expect(cleanName(n)).toMatch(/^Nigar( ad)?$/)
+    expect(cleanName('✓ (verified)')).toBe('') // then the FIN is shown
+    for (const n of [undefined, '-', '.', '\u3164', ' ']) expect(cleanName(n)).toBe('')
+  })
+  it('the hint quotes the mark in both languages', () => {
+    for (const l of ['az', 'en'] as const) expect(nurseText(l).nameHint).toContain(nurseText(l).unchecked)
   })
 })

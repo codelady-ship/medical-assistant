@@ -60,7 +60,7 @@ dialysis (#6) · family-accounts (#5) · clinical-alerts (#8) · doctor-fin-look
 - **Clinical sign-off:** these lists still need clinical review: emergency symptoms, crisis keywords, AI intent keywords, the translation glossary and the model data requirements.
 
 ## Backend deploy (Day 8)
-- `backend/Dockerfile` builds the image, and `render.yaml` is a Render blueprint: a free web service plus a free PostgreSQL database. Render generates the secrets, nothing secret is in git, and data mode is synthetic only.
+- `backend/Dockerfile` builds the image, and `render.yaml` is a Render blueprint: a free web service. Since 22 Dec 2026 the synthetic demo database runs inside its container (#114). Render generates the secrets, nothing secret is in git, and data mode is synthetic only.
 - CI job `docker` builds the image, starts it on PostgreSQL, and checks three things: health, a 401 without a token, and that OTP start works.
 - CORS allows only the configured https origins (the Vercel demo) and sends no credentials.
 - One-click deploy from the owner's Render account: https://render.com/deploy?repo=https://github.com/codelady-ship/medical-assistant
