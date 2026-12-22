@@ -55,7 +55,7 @@ export interface Notice {
   doctorSeen?: { fin: string; at: string }
   /** #111 the session that raised it */
   readingId?: string
-  /** #111 that session was later cancelled by its nurse (a typing mistake): the notice stays, marked, and is no longer open */
+  /** #111 that session was later cancelled by its nurse, with a reason: the notice stays, marked, and is no longer open */
   sessionCancelled?: { at: string; reason: string }
 }
 

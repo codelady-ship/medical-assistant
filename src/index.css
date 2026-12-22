@@ -659,6 +659,7 @@ table.changes td.changed { font-weight: 700; }
 .doselog li { padding: .75rem 0; border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }
 .doselog .off > p:first-child { text-decoration: line-through; }
 .doselog .badge { white-space: normal; }
+.badge.cancelmark { white-space: normal; overflow-wrap: anywhere; max-width: 100%; border-radius: 12px; } /* a full sentence, never cut off */
 .signbox { border: 2px solid var(--border); border-radius: var(--radius-control); padding: .75rem; }
 .workstats th, .workstats td { text-align: left; padding: .35rem .75rem .35rem 0; }
 

@@ -5,6 +5,12 @@ import { collectErrors, login, switchUser } from './helpers'
 test.setTimeout(120_000)
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations.map((v) => v.id)).toEqual([])
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+/** The whole mark is on the screen: nothing is cut off at the side (html clips overflow, so fits() cannot tell). */
+const markFits = async (page: Page) => {
+  const b = (await page.locator('.cancelmark').first().boundingBox())!
+  expect(b.x).toBeGreaterThanOrEqual(0)
+  expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+}
 const give = async (page: Page, drug: string, dose: string) => {
   await page.getByLabel('Dərman', { exact: true }).fill(drug)
   await page.getByLabel('Verilən doza').fill(dose)
@@ -92,11 +98,13 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await page.locator('#pf').press('Enter')
   await expect(page.locator('.nursecard')).toContainText('Varfarin')
   await expect(page.locator('li').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi') // #111 the doctor sees the mark too
+  await markFits(page)
   await expect(page.locator('.nursecard').getByRole('button')).toHaveCount(0) // a doctor reads, never deletes or allows
 
   await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
   // #111 the warning stays for the family, marked: its session was cancelled as a typo
   await expect(page.locator('.alarm').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi. Səbəb: çəki səhv yazılıb')
+  await markFits(page)
   await axe(page)
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const card = page.locator('.nursecard')

@@ -23,13 +23,13 @@ export function AlertList({ alerts, onResearch }: { alerts: Alert[]; onResearch:
   )
 }
 
-/** Təhlükəli hal yazılanda yaxınlara gedən bildiriş — ekranın ən üstündə */
 /** #111 shown wherever the notice is shown; no new SMS is sent (whether the family must be told separately is a clinician's call). */
 export function CancelledMark({ n }: { n: Notice }) {
   if (!n.sessionCancelled) return null
   return <span className="badge warn cancelmark">Bu xəbərdarlığın səbəbi olan seansı tibb bacısı sonra sildi. Səbəb: {n.sessionCancelled.reason} · {n.sessionCancelled.at.replace('T', ' ')}. Narahatlıq qalırsa, həkimə müraciət edin.</span>
 }
 
+/** Təhlükəli hal yazılanda yaxınlara gedən bildiriş — ekranın ən üstündə */
 export function NoticeBanner({ notices, members, onRead, onOpen, seen }: {
   notices: Notice[]; members: Member[]; onRead: (id: string) => void; onOpen: (memberId: string) => void; seen?: (n: Notice) => React.ReactNode
 }) {
