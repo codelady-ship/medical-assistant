@@ -91,6 +91,7 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await page.locator('#pf').fill('5ABC123')
   await page.locator('#pf').press('Enter')
   await expect(page.locator('.nursecard')).toContainText('Varfarin')
+  await expect(page.locator('li').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi') // #111 the doctor sees the mark too
   await expect(page.locator('.nursecard').getByRole('button')).toHaveCount(0) // a doctor reads, never deletes or allows
 
   await switchUser(page, '7XYZ789', 'Ailə / pasiyent')

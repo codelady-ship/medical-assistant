@@ -28,7 +28,7 @@ import { deleteBackup, deriveKeys, isBackupOff, keysFromRaw, uploadBackup, type 
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
-import { planPrice } from './family/family'
+import { familyNotices, planPrice, visibleMembers } from './family/family'
 import { DoctorAlerts, ThresholdEditor } from './alerts/ThresholdEditor'
 import { activeLimits } from './alerts/limits'
 import { ackByDoctor, careGap, doctorConnected, seenStatus } from './alerts/doctorSeen'
@@ -234,7 +234,7 @@ export default function App() {
 
         {user?.role === 'family' && screen.name === 'home' && (
           <NoticeBanner members={db.members}
-            notices={db.notices.filter((n) => n.toFins.includes(user.fin) && !n.readBy.includes(user.fin))}
+            notices={familyNotices(db.notices, visibleMembers(db.members, user.fin).map((m) => m.id), user.fin).filter((n) => !n.readBy.includes(user.fin))}
             onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
             onOpen={(id) => setScreen({ name: 'member', id })} seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} />
         )}
