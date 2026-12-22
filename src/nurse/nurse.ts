@@ -96,6 +96,10 @@ export const dayLog = (d: NurseData, nurseFin: string, day: string) =>
  * #103 A name is shown to others with "name not checked" beside it, so it must not say the opposite itself: brackets, ticks,
  * hidden characters and words such as "yoxlanıb" or "verified" are left out. Done when shown: old entries keep what was typed.
  */
-const CLAIM = /^(yoxlan|yoxlamış|təsdiq|tesdiq|check|unchecked|verif|unverif|approved|confirmed)/
-export const cleanName = (name = '') =>
-  name.normalize('NFKC').replace(/[^\p{L}\p{M}\s.'’-]/gu, ' ').split(/\s+/).filter((w) => w && !CLAIM.test(fold(w).replace(/^[.'’-]+/, ''))).join(' ')
+// Whole words only: "Təsdiq" is also a person's name. A word list cannot catch every spelling; the badge is always there.
+const CLAIM = /^(yoxlan\p{L}*|yoxlamiş|yoxlayib|t[əe]sdiql\p{L}*|(un)?(checked|verified)|approved|confirmed)$/u
+export const cleanName = (name = '') => {
+  const words = name.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/[^\p{L}\p{M}\s.'’-]/gu, ' ').split(/\s+/)
+  const clean = words.filter((w) => w && !fold(w).split(/[.'’-]/).some((part) => CLAIM.test(part))).join(' ')
+  return /\p{L}/u.test(clean) ? clean : ''
+}

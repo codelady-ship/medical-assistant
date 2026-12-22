@@ -152,13 +152,13 @@ describe('#111 a notice raised by a cancelled session', () => {
 
 describe('#103 a nurse types her own name', () => {
   it('ordinary names stay as typed', () => {
-    for (const n of ['Nigar', 'Şəhla Əliyeva-Quliyeva', "O'Neil J.", 'İlahə Çıraqova', 'Yoxla']) expect(cleanName(n)).toBe(n)
+    for (const n of ['Nigar', 'Şəhla Əliyeva-Quliyeva', "O'Neil J.", 'İlahə Çıraqova', 'Yoxla', 'Təsdiq Məmmədov', 'Anna Checkley', 'Ольга Иванова']) expect(cleanName(n)).toBe(n)
   })
   it('a name cannot claim that it was checked', () => {
-    for (const n of ['Nigar (ad yoxlanıb)', 'Nigar ✓ yoxlanılıb', 'Nigar YOXLANIB', 'Nigar [təsdiqlənib]', 'Nigar verified ✔', 'Nigar\u202E \u200BChecked', 'Nigar ｖｅｒｉｆｉｅｄ'])
+    for (const n of ['Nigar (ad yoxlanıb)', 'Nigar ✓ yoxlanılıb', 'Nigar YOXLANIB', 'Nigar [təsdiqlənib]', 'Nigar verified ✔', 'Nigar\u202E \u200BChecked', 'Nigar ｖｅｒｉｆｉｅｄ', 'Nigar yoxlamış', 'Nigar ad-yoxlanıb', 'Nigar .verified', 'Nigar che\u034Fcked'])
       expect(cleanName(n)).toMatch(/^Nigar( ad)?$/)
     expect(cleanName('✓ (verified)')).toBe('') // then the FIN is shown
-    expect(cleanName(undefined)).toBe('')
+    for (const n of [undefined, '-', '.', '\u3164', ' ']) expect(cleanName(n)).toBe('')
   })
   it('the hint quotes the mark in both languages', () => {
     for (const l of ['az', 'en'] as const) expect(nurseText(l).nameHint).toContain(nurseText(l).unchecked)
