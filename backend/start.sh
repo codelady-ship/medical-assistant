@@ -31,7 +31,7 @@ done
 [ "$ready" = true ] || { echo "Embedded PostgreSQL did not start." >&2; stop; exit 1; }
 
 # These win over any DB_* value left over from an external database.
-export DB_URL=jdbc:postgresql://127.0.0.1:5432/medassist DB_USER=app DB_PASSWORD=
+export DB_URL=jdbc:postgresql://127.0.0.1:5432/medassist DB_USER=medassist DB_PASSWORD=
 export SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
 java -XX:MaxRAMPercentage=50 -jar /app/app.jar &
 pids+=($!)

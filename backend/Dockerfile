@@ -17,8 +17,11 @@ COPY --from=build /src/app.jar /app/app.jar
 COPY start.sh /app/start.sh
 USER app
 # An empty cluster; no password: it listens on the container's loopback only and holds synthetic data.
+# The API connects as an ordinary role; the superuser cannot connect at all (pg_hba.conf).
 RUN bin=$(echo /usr/lib/postgresql/*/bin) && "$bin/initdb" -D /app/pg -A trust -E UTF8 --locale=C.UTF-8 \
-  && echo 'create database medassist' | "$bin/postgres" --single -D /app/pg postgres
+  && printf '%s\n' 'create role medassist login nosuperuser nocreatedb nocreaterole' 'create database medassist owner medassist' \
+    | "$bin/postgres" --single -D /app/pg postgres \
+  && echo 'host medassist medassist 127.0.0.1/32 trust' > /app/pg/pg_hba.conf
 EXPOSE 8080
 # SYNTHETIC data only (ADR-0003): the app refuses to start in any other data mode.
 ENTRYPOINT ["bash", "/app/start.sh"]

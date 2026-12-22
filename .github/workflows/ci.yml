@@ -126,6 +126,9 @@ jobs:
           login
           docker stats --no-stream demo
           healthy
+          # The API's role is an ordinary one, and the superuser cannot connect.
+          test "$(docker exec demo psql -h 127.0.0.1 -U medassist -d medassist -Atc 'show is_superuser')" = off
+          if docker exec demo psql -h 127.0.0.1 -U app -d medassist -c 'select 1'; then exit 1; fi
           docker restart demo      # an ordinary stop
           up
           login
