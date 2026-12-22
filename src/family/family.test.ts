@@ -42,6 +42,12 @@ describe('#5 family alerts (B119)', () => {
     expect(familyNotices(list, ['a', 'b'], OWNER).map((x) => x.id)).toEqual(['2', '1'])
     expect(familyNotices(list, ['a'], RELATIVE).map((x) => x.id)).toEqual(['2'])
   })
+  it('a relative removed after the notice was sent no longer sees it (#111)', () => {
+    const list = [n('1', 'a', '2026-11-05', [OWNER, RELATIVE])]
+    const ids = (ms: Member[]) => visibleMembers(ms, RELATIVE).map((m) => m.id)
+    expect(familyNotices(list, ids(members), RELATIVE)).toHaveLength(1)
+    expect(familyNotices(list, ids(members.map((m) => ({ ...m, contacts: [] }))), RELATIVE)).toEqual([])
+  })
 })
 
 describe('#5 shared calendar (B120)', () => {
