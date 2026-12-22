@@ -92,5 +92,10 @@ export const patientLog = (d: NurseData, memberId: string) => d.given.filter((g)
 /** One nurse's own day, limited to patients whose consent is still valid. */
 export const dayLog = (d: NurseData, nurseFin: string, day: string) =>
   d.given.filter((g) => !!day && g.nurseFin === nurseFin && g.at.startsWith(day) && hasConsent(d, g.memberId, nurseFin)).sort(newest)
-/** #103 The nurse types this name and nobody checks it, so everyone else sees that beside it. Without a name the FIN is shown. */
-export const uncheckedName = (name: string | undefined, fin: string, note: string) => (name ? `${name} (${note})` : fin)
+/**
+ * #103 A name is shown to others with "name not checked" beside it, so it must not say the opposite itself: brackets, ticks,
+ * hidden characters and words such as "yoxlanıb" or "verified" are left out. Done when shown: old entries keep what was typed.
+ */
+const CLAIM = /^(yoxlan|yoxlamış|təsdiq|tesdiq|check|unchecked|verif|unverif|approved|confirmed)/
+export const cleanName = (name = '') =>
+  name.normalize('NFKC').replace(/[^\p{L}\p{M}\s.'’-]/gu, ' ').split(/\s+/).filter((w) => w && !CLAIM.test(fold(w).replace(/^[.'’-]+/, ''))).join(' ')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Appointment, DialysisReading, Member, Notice } from '../types'
 import { load } from '../store'
-import { uncheckedName, findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
+import { cleanName, findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
 import { nurseStats, proStats, yearsWorked } from './stats'
 import { nurseText } from './text'
 
@@ -151,13 +151,16 @@ describe('#111 a notice raised by a cancelled session', () => {
 })
 
 describe('#103 a nurse types her own name', () => {
-  it('others see that it is not checked; without a name they see the FIN', () => {
-    for (const l of ['az', 'en'] as const) {
-      const note = nurseText(l).unchecked
-      expect(uncheckedName('Nigar', 'NRS0001', note)).toBe(`Nigar (${note})`)
-      expect(uncheckedName(undefined, 'NRS0001', note)).toBe('NRS0001')
-      expect(uncheckedName('', 'NRS0001', note)).toBe('NRS0001')
-      expect(nurseText(l).nameHint).toContain(note)
-    }
+  it('ordinary names stay as typed', () => {
+    for (const n of ['Nigar', 'Şəhla Əliyeva-Quliyeva', "O'Neil J.", 'İlahə Çıraqova', 'Yoxla']) expect(cleanName(n)).toBe(n)
+  })
+  it('a name cannot claim that it was checked', () => {
+    for (const n of ['Nigar (ad yoxlanıb)', 'Nigar ✓ yoxlanılıb', 'Nigar YOXLANIB', 'Nigar [təsdiqlənib]', 'Nigar verified ✔', 'Nigar\u202E \u200BChecked', 'Nigar ｖｅｒｉｆｉｅｄ'])
+      expect(cleanName(n)).toMatch(/^Nigar( ad)?$/)
+    expect(cleanName('✓ (verified)')).toBe('') // then the FIN is shown
+    expect(cleanName(undefined)).toBe('')
+  })
+  it('the hint quotes the mark in both languages', () => {
+    for (const l of ['az', 'en'] as const) expect(nurseText(l).nameHint).toContain(nurseText(l).unchecked)
   })
 })
