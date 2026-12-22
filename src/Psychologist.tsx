@@ -102,13 +102,17 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
   const [autoRead, setAutoRead] = useState(() => localStorage.getItem('medasist.autoread') === '1')
   const recRef = useRef<SR | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
-  // An ordinary message scrolls only the list, so the header stays in place. After crisis words the help (103 / 116 111) is always brought into view.
-  const inCrisis = s.messages.slice(-2).some((m) => m.crisis)
+  // An ordinary message scrolls only the list, so the header stays in place. While the last thing the person wrote (or an answer to it)
+  // carries crisis words, each new message brings the help box (103 / 116 111) into view; other work on the page does not move it.
+  const inCrisis = s.messages.slice(Math.max(0, s.messages.findLastIndex((m) => m.role === 'user'))).some((m) => m.crisis)
+  const shown = useRef(-1)
   useEffect(() => {
     const list = endRef.current?.parentElement
-    const help = inCrisis ? [...(list?.querySelectorAll('.alertbox a[href^="tel:"]') ?? [])].pop() : undefined
-    if (help) help.scrollIntoView({ block: 'center' })
-    else list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+    const added = shown.current !== s.messages.length
+    shown.current = s.messages.length
+    const help = inCrisis ? [...(list?.querySelectorAll('.alertbox') ?? [])].pop() : undefined
+    if (!help) list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+    else if (added) help.scrollIntoView({ block: 'center' })
   }, [s.messages.length, busy, inCrisis])
 
   /* ---- Kamera: yalnız razılıqla; kadr serverdə saxlanılmır, yalnız neytral təsvir qalır ---- */
