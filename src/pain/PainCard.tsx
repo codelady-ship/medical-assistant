@@ -38,10 +38,12 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
   const [level, setLevel] = useState<Strength>(null)
   // a relative often holds the patient's own phone: ask, so that their words are not shown as the patient's
   const [helper, setHelper] = useState<boolean | null>(null); const by: Author | undefined = login === 'self' && helper ? 'relative' : login
-  const [sure, setSure] = useState(''); const help = useRef<HTMLDivElement>(null)
+  const [sure, setSure] = useState(''); const help = useRef<HTMLDivElement>(null); const whoQ = useRef<HTMLParagraphElement>(null)
+  // the account owner, or a relative on the patient's phone, has no contact entry: let them say who they are
+  const [ownName, setOwnName] = useState(''); const askName = by === 'relative' && !(login === 'relative' && byName)
   const [feels, setFeels] = useState<Feel[]>([]); const [signs, setSigns] = useState<Sign[]>([]); const [note, setNote] = useState('')
   const [err, setErr] = useState(''); const [saved, setSaved] = useState(false); const [alarm, setAlarm] = useState(false)
-  const x = { memberId, byFin: fin, by: by ?? 'relative', byName: login === 'self' ? undefined : byName, places, level, feels, signs: by === 'self' ? [] : signs, note }
+  const x = { memberId, byFin: fin, by: by ?? 'relative', byName: askName ? ownName.trim().slice(0, 40) || undefined : login === 'self' ? undefined : byName, places, level, feels, signs: by === 'self' ? [] : signs, note }
   const touched = () => { setErr(''); setSaved(false) }
   const urgent = alarm || needsHelpNow(x)
   const pick = (k: string) => { setPlaces((l) => toggle(l, k)); touched() }
@@ -50,10 +52,10 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
   const save = () => {
     const at = localNow(); const id = uid()
     const problem = login === 'self' && helper === null ? s.fillerFirst : addPain([], x, id, at) ? '' : s.empty
-    if (problem) { setSaved(false); return setErr(problem) }
+    if (problem) { setSaved(false); setErr(problem); if (problem === s.fillerFirst) setTimeout(() => { whoQ.current?.scrollIntoView({ block: 'center' }); whoQ.current?.focus() }); return }
     onChange?.((l) => addPain(l, x, id, at) ?? l)
     setAlarm((a) => a || needsHelpNow(x)) // once shown, 103 stays until the page is left
-    setPlaces([]); setLevel(null); setFeels([]); setSigns([]); setNote(''); setErr(''); setHelper(null); setSaved(true)
+    setPlaces([]); setLevel(null); setFeels([]); setSigns([]); setNote(''); setErr(''); setHelper(null); setOwnName(''); setSaved(true)
     if (urgent) showHelp('center')
   }
   const items = painOf(list, memberId)
@@ -63,9 +65,10 @@ export function PainCard({ memberId, fin, by: login, byName, list, onChange }: {
         <h3>{s.title}</h3>
         <p>{s.lead}</p>
         {login === 'self' && <div className="row" role="group" aria-labelledby="pain-who">
-          <p id="pain-who"><b>{s.filler}</b></p>
+          <p id="pain-who" ref={whoQ} tabIndex={-1}><b>{s.filler}</b></p>
           {([false, true] as const).map((h) => <button key={String(h)} aria-pressed={helper === h} className={helper === h ? 'primary' : ''} onClick={() => { setHelper(h); touched() }}>{h ? s.relative : s.patient}</button>)}
         </div>}
+        {askName && <label>{s.yourName} <input maxLength={40} autoComplete="name" value={ownName} onChange={(e) => { setOwnName(e.target.value); touched() }} /></label>}
         <div className="row" role="group" aria-label={s.view}>
           {(['front', 'back'] as const).map((v) => <button key={v} aria-pressed={view === v} className={view === v ? 'primary' : ''} onClick={() => setView(v)}>{s[v]}</button>)}
         </div>

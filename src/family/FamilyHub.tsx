@@ -1,3 +1,4 @@
+import { CancelledMark } from '../Alarm'
 import { useState } from 'react'
 import type { CalEvent, CalKind, DocKind, FamilyDoc, Member, Notice } from '../types'
 import { CAL_KINDS, DOC_KINDS, canRemove, docsFor, familyNotices, inProfile, upcoming, validateDoc, validateEvent, visibleMembers, type HubProblem } from './family'
@@ -68,7 +69,7 @@ export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, 
               const read = n.readBy.includes(fin)
               return (
                 <li key={n.id}>
-                  <span className={'badge ' + n.level}>{LEVEL[n.level]}</span> <b>{name(n.memberId)}</b> · {n.date} — {n.text}{seen && <> · {seen(n)}</>}
+                  <span className={'badge ' + n.level}>{LEVEL[n.level]}</span> <b>{name(n.memberId)}</b> · {n.date} — {n.text} <CancelledMark n={n} />{seen && <> · {seen(n)}</>}
                   {read ? <span className="hint"> · oxunub</span> : <button onClick={() => onRead(n.id)}>Oxudum</button>}
                 </li>
               )

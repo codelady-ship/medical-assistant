@@ -53,6 +53,10 @@ export interface Notice {
   readBy: string[]
   /** #66 first doctor acknowledgement ("Qəbul etdim"), shown to the family as "Həkim gördü" */
   doctorSeen?: { fin: string; at: string }
+  /** #111 the session that raised it */
+  readingId?: string
+  /** #111 that session was later cancelled by its nurse, with a reason: the notice stays, marked, and is no longer open */
+  sessionCancelled?: { at: string; reason: string }
 }
 
 export interface DialysisReading {
@@ -74,6 +78,8 @@ export interface DialysisReading {
   verification?: 'UNVERIFIED' | 'CLINICIAN_CONFIRMED' | 'SOURCE_VERIFIED'
   feelsBad: boolean
   note: string
+  /** #103 a mistyped centre session: only its nurse cancels it, with a reason and a (demo) signature; it stays visible, out of trends and alerts. */
+  cancelled?: { at: string; reason: string; signature: 'DEMO-PIN' }
 }
 
 export type Level = 'ok' | 'warn' | 'danger'

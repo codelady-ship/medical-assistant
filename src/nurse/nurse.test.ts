@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Appointment, DialysisReading, Member } from '../types'
+import type { Appointment, DialysisReading, Member, Notice } from '../types'
 import { load } from '../store'
-import { findRepeat, allow, cancelDose, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
+import { findRepeat, allow, cancelDose, cancelReading, liveReadings, markNotices, dayLog, demoNurse, DEMO_NURSE, emptyNurse, findPatient, giveDose, localNow, myPatients, patientLog, withdraw, type NurseData } from './nurse'
 import { nurseStats, proStats, yearsWorked } from './stats'
 import { nurseText } from './text'
 
@@ -107,4 +107,45 @@ it('a profile saved before this feature still opens, with the demo consent only 
 })
 it('says that the signature is a demo and not SİMA in both languages', () => {
   for (const l of ['az', 'en'] as const) expect(nurseText(l).signHint + nurseText(l).signed).toMatch(/demo.*SİMA.*demo.*SİMA/is)
+})
+
+describe('#103 cancelling a mistyped dialysis session', () => {
+  const r = (o: Partial<DialysisReading> = {}): DialysisReading => ({ id: 'r1', memberId: 'demo1', date: '2026-12-20', weightBefore: 62, weightAfter: 60, sysBefore: 140, diaBefore: 85, sysAfter: 125, diaAfter: 75, pulse: 76, feelsBad: false, note: '', by: 'NRS0001', source: 'CENTRE', ...o })
+  const list = [r(), r({ id: 'p', by: undefined, source: 'PATIENT' }), r({ id: 'other', by: 'NRS0002' })]
+  it('only its own nurse, once, with a reason and a signature; it stays in the list', () => {
+    const c = cancelReading(list, 'NRS0001', 'r1', '  çəki səhv  ', NOW, 'DEMO-PIN')!
+    expect(c).toHaveLength(3)
+    expect(c[0].cancelled).toEqual({ at: NOW, reason: 'çəki səhv', signature: 'DEMO-PIN' })
+    expect(cancelReading(c, 'NRS0001', 'r1', 'yenə', NOW, 'DEMO-PIN')).toBeNull() // once
+    expect(cancelReading(list, 'NRS0001', 'p', 'səhv', NOW, 'DEMO-PIN')).toBeNull() // the patient's own entry
+    expect(cancelReading(list, 'NRS0001', 'other', 'səhv', NOW, 'DEMO-PIN')).toBeNull() // another nurse's
+    expect(cancelReading(list, 'NRS0001', 'r1', 'x', NOW, 'DEMO-PIN')).toBeNull() // no real reason
+    expect(cancelReading(list, 'NRS0001', 'r1', 'səhv', NOW, null)).toBeNull() // not signed
+    expect(cancelReading(list, 'NRS0001', 'nope', 'səhv', NOW, 'DEMO-PIN')).toBeNull()
+  })
+  it('a cancelled session leaves trends, alerts and the nurse counts', () => {
+    const c = cancelReading(list, 'NRS0001', 'r1', 'səhv', NOW, 'DEMO-PIN')!
+    expect(liveReadings(c).map((x) => x.id)).toEqual(['p', 'other'])
+    expect(nurseStats(emptyNurse(), c, 'NRS0001')).toEqual([])
+    expect(nurseStats(emptyNurse(), list, 'NRS0001')).toEqual([{ year: '2026', patients: 1, visits: 1 }])
+  })
+  it('the texts exist in both languages', () => {
+    for (const l of ['az', 'en'] as const) expect(nurseText(l).cancelSession && nurseText(l).sessionCancelled).toBeTruthy()
+  })
+})
+
+describe('#111 a notice raised by a cancelled session', () => {
+  const rd = (o: Partial<DialysisReading> = {}): DialysisReading => ({ id: 'r1', memberId: 'demo1', date: '2026-12-20', weightBefore: 62, weightAfter: 60, sysBefore: 190, diaBefore: 85, sysAfter: 125, diaAfter: 75, pulse: 76, feelsBad: false, note: '', by: 'NRS0001', source: 'CENTRE', ...o })
+  const n = (o: Partial<Notice> = {}): Notice => ({ id: 'n1', memberId: 'demo1', readingId: 'r1', date: '2026-12-20', level: 'danger', text: 'Təzyiq yüksəkdir', toFins: ['OWN0001'], phones: [], sms: 'qoşulmayıb', readBy: [], ...o })
+  it('is kept and marked with the reason; other notices are untouched', () => {
+    const readings = cancelReading([rd()], 'NRS0001', 'r1', 'yazı səhvi', NOW, 'DEMO-PIN')!
+    const out = markNotices([n(), n({ id: 'n2', readingId: 'other' }), n({ id: 'old', readingId: undefined })], readings, 'r1')
+    expect(out).toHaveLength(3)
+    expect(out[0].sessionCancelled).toEqual({ at: NOW, reason: 'yazı səhvi' })
+    expect(out[1].sessionCancelled).toBeUndefined()
+    expect(out[2].sessionCancelled).toBeUndefined()
+  })
+  it('nothing changes while the session is not cancelled', () => {
+    expect(markNotices([n()], [rd()], 'r1')[0].sessionCancelled).toBeUndefined()
+  })
 })

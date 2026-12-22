@@ -21,7 +21,7 @@ export const proStats = (proId: string, apps: Appointment[], today: string) =>
 /** Nurse: medicines given (without cancelled entries) and dialysis sessions written by this nurse. */
 export const nurseStats = (d: NurseData, readings: DialysisReading[], fin: string) =>
   perYear([...d.given.filter((g) => g.nurseFin === fin && !g.cancelled).map((g) => ({ patient: g.memberId, date: g.at })),
-    ...readings.filter((r) => r.by === fin).map((r) => ({ patient: r.memberId, date: r.date }))])
+    ...readings.filter((r) => r.by === fin && !r.cancelled).map((r) => ({ patient: r.memberId, date: r.date }))])
 
 /** Full years since the declared first year of work; null when it is missing or impossible. */
 export const yearsWorked = (since: number | undefined, year: number) => (since && since >= 1950 && since <= year ? year - since : null)

@@ -5,6 +5,12 @@ import { collectErrors, login, switchUser } from './helpers'
 test.setTimeout(120_000)
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations.map((v) => v.id)).toEqual([])
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+/** The whole mark is on the screen: nothing is cut off at the side (html clips overflow, so fits() cannot tell). */
+const markFits = async (page: Page) => {
+  const b = (await page.locator('.cancelmark').first().boundingBox())!
+  expect(b.x).toBeGreaterThanOrEqual(0)
+  expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+}
 const give = async (page: Page, drug: string, dose: string) => {
   await page.getByLabel('Dərman', { exact: true }).fill(drug)
   await page.getByLabel('Verilən doza').fill(dose)
@@ -58,10 +64,25 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await expect(page.locator('.doselog')).toContainText('Dəmir')
 
   await page.getByText('Xəstənin yerinə seans yaz').click()
-  for (const [l, v] of [['Çəki əvvəl (kq)', '62'], ['Çəki sonra (kq)', '60'], ['Təzyiq əvvəl, yuxarı', '140'], ['Təzyiq əvvəl, aşağı', '85'], ['Təzyiq sonra, yuxarı', '125'], ['Təzyiq sonra, aşağı', '75'], ['Nəbz', '76']]) await page.getByLabel(l, { exact: true }).fill(v)
+  for (const [l, v] of [['Çəki əvvəl (kq)', '62'], ['Çəki sonra (kq)', '60'], ['Təzyiq əvvəl, yuxarı', '190'], ['Təzyiq əvvəl, aşağı', '85'], ['Təzyiq sonra, yuxarı', '125'], ['Təzyiq sonra, aşağı', '75'], ['Nəbz', '76']]) await page.getByLabel(l, { exact: true }).fill(v)
   await page.getByRole('button', { name: 'Seansı saxla' }).click()
   await expect(page.getByText('Artıq xəstənin profilindədir')).toBeVisible()
+  await expect(page.getByText('Təhlükəli göstərici')).toBeVisible() // 190 was a typo for 140: the family is warned
   await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).toContainText('tibb bacısı')
+  // #103 a mistyped session: only its nurse cancels it, with a reason and the PIN; it stays, marked
+  await page.getByRole('button', { name: /^Bu seansı sil \(yazı səhvi\): .*62 \/ 60/ }).click()
+  await page.getByLabel('Niyə silinir?').fill('çəki səhv yazılıb')
+  await page.getByLabel('PIN kodunuz').fill('1111')
+  await page.getByRole('button', { name: 'İmzala və sil' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'PIN səhvdir' })).toBeVisible()
+  await expect(page.getByLabel('PIN kodunuz')).toBeFocused() // its own box, not the medicines' one
+  await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).not.toContainText('Silinib')
+  await page.getByLabel('PIN kodunuz').fill('2580')
+  await page.getByRole('button', { name: 'İmzala və sil' }).click()
+  await expect(page.getByText('Seans silinmiş kimi işarələndi')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Dializ qeydləri' })).toContainText('Silinib: çəki səhv yazılıb')
+  await expect(page.getByRole('button', { name: /^Bu seansı sil/ })).toHaveCount(0) // demo sessions were not entered by this nurse
+  await axe(page)
 
   await page.getByRole('button', { name: /Siyahıya qayıt/ }).click()
   await expect(page.locator('.daylog')).toContainText('Verilən dərman sayı: 2')
@@ -69,16 +90,22 @@ test('nurse: FIN opens an allowed patient, medicines are recorded, deleting need
   await page.getByLabel('İşə başladığınız il').fill(String(new Date().getFullYear() - 20))
   await page.getByRole('button', { name: 'Profili saxla' }).click()
   await expect(page.locator('.workstats')).toContainText('20 il')
-  await expect(page.locator('.workstats tbody tr')).toHaveText(new RegExp(`${new Date().getFullYear()}13`))
+  await expect(page.locator('.workstats tbody tr')).toHaveText(new RegExp(`${new Date().getFullYear()}12`)) // the cancelled session is not counted
   await axe(page); await fits(page)
 
   await switchUser(page, 'SYNDOC1', 'Həkim')
   await page.locator('#pf').fill('5ABC123')
   await page.locator('#pf').press('Enter')
   await expect(page.locator('.nursecard')).toContainText('Varfarin')
+  await expect(page.locator('li').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi') // #111 the doctor sees the mark too
+  await markFits(page)
   await expect(page.locator('.nursecard').getByRole('button')).toHaveCount(0) // a doctor reads, never deletes or allows
 
   await switchUser(page, '7XYZ789', 'Ailə / pasiyent')
+  // #111 the warning stays for the family, marked: its session was cancelled as a typo
+  await expect(page.locator('.alarm').filter({ hasText: 'Təzyiq yüksəkdir (əvvəl: 190)' })).toContainText('seansı tibb bacısı sonra sildi. Səbəb: çəki səhv yazılıb')
+  await markFits(page)
+  await axe(page)
   await page.locator('.memberrow', { hasText: 'Nənə (demo)' }).click()
   const card = page.locator('.nursecard')
   await expect(card).toContainText('Verən: Nigar (demo)')

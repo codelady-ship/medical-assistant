@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { collectErrors, login } from './helpers'
+import { collectErrors, login, switchUser } from './helpers'
 
 // #70 in-app alerts first; SMS only by choice and only to the sandbox. Synthetic values only.
 const values: Record<string, string> = { weightBefore: '62', weightAfter: '60', sysBefore: '190', diaBefore: '95', sysAfter: '150', diaAfter: '85', pulse: '80', ufLiters: '2' }
@@ -50,5 +50,16 @@ test('danger alert is in-app by default; SMS sandbox only after opting in', asyn
   await page.getByRole('button', { name: '← Geri' }).first().click()
   await page.locator('.memberrow', { hasText: 'Demo Üzv' }).click()
   await expect(page.locator('.card', { has: page.getByRole('heading', { name: 'Təhlükədə xəbər veriləcək yaxınlar' }) }).getByRole('checkbox', { name: /SMS ilə də xəbər ver/ })).toBeChecked()
+
+  // #111 a listed relative sees the warning at once; after being removed, no longer
+  await switchUser(page, 'SYNSMS3', 'Ailə / pasiyent')
+  await expect(page.locator('.alarm').first()).toContainText('Demo Üzv')
+  await switchUser(page, 'SYNSMS1', 'Ailə / pasiyent', true)
+  await page.locator('.memberrow', { hasText: 'Demo Üzv' }).click()
+  await contacts.getByRole('listitem').filter({ hasText: 'Demo Yaxın' }).getByRole('button', { name: 'Sil' }).click()
+  await expect(contacts).not.toContainText('Demo Yaxın')
+  await switchUser(page, 'SYNSMS3', 'Ailə / pasiyent', true)
+  await expect(page.getByRole('button', { name: '+ Ailə üzvü əlavə et' })).toBeVisible()
+  await expect(page.locator('.alarm')).toHaveCount(0)
   expect(errors).toEqual([])
 })
