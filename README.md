@@ -168,6 +168,10 @@ curl localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
   - Render generates the secrets (`MEDASSIST_JWT_SECRET`, `MEDASSIST_OTP_KEY`, `MEDASSIST_FIN_HMAC_KEY`).
   - CORS allows only the Vercel domain.
   - The database is a free Neon PostgreSQL. `DB_URL` on Render holds its JDBC string (user and password inside); an empty database is built by Flyway, schema and synthetic seed.
+    - Use Neon's **direct** string (host without `-pooler`): Flyway needs session locks, which the pooler does not support.
+    - Use the **Java** format, `jdbc:postgresql://<host>/<db>?user=…&password=…`. With `user:password@host` the driver prints the password in the logs; if that happens, rotate it.
+    - Rollback: remove `DB_URL`; the old `DB_*` variables take over while the Render database still exists. Rows written to Neon are not copied back.
+    - Delete the old Render database only after the `render.yaml` change is on `main` and synced.
 - **Merge rule:** merge only when lint, unit, build, E2E, backend and Docker all pass. If production breaks, revert first.
 - **Database migrations (Flyway), rollback note (#68):**
   - Seeds are numbered `V1000+`, so a new schema migration (`V15`, `V16`, …) sorts below the already applied seeds on the live Render database. `spring.flyway.out-of-order: true` in `application.yml` lets it apply. This flag is **permanent**: every future `V16+` also applies out of order. `FlywayUpgradePathTest` covers this upgrade path.
