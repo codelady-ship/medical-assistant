@@ -1,0 +1,12 @@
+version: 1
+mode: observe
+rules:
+  - purpose: "One person is enough for every change."
+    paths: ["**"]
+    verdict: { claude: comments, seats: 1 }
+    advisory: ["claude/code_review"]  # without this line, Code Review no longer starts automatically
+  - purpose: "Dangerous code (a high or critical security finding) blocks the merge until a later push fixes it. Otherwise one person."
+    paths: ["**", "!**/.claude/**"]  # kept off .claude/, so that a policy fix is never blocked by this rule
+    verdict: { claude: comments, seats: 1 }
+    override:
+      - { if: "repo/security_scan.severity >= high", verdict: { claude: blocks } }
