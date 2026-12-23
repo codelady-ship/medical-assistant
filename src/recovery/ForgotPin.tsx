@@ -6,7 +6,7 @@ import { setNewPin, startReset, verifyReset, type Recovered } from './recovery'
 import { errorKey } from './errorKey'
 
 /** #80 Forgotten PIN: e-mailed code → new PIN → the saved data comes back. */
-export function ForgotPin({ fin, local, onBack, onDone }: { fin: string; /** this device already holds data for the FIN */ local: boolean; onBack: () => void; onDone: (pin: string, keys: CloudKeys, data?: unknown) => Promise<void> }) {
+export function ForgotPin({ fin, local, onBack, onDone }: { fin: string; /** this device already holds data for the FIN */ local: boolean; onBack: () => void; /** no `data`: the data of this device stays and replaces the copy of `savedAt` */ onDone: (pin: string, keys: CloudKeys, savedAt: string | null, data?: unknown) => Promise<void> }) {
   const { t, lang } = useI18n()
   const [step, setStep] = useState<'start' | 'code' | 'which' | 'pin'>('start')
   const [code, setCode] = useState('')
@@ -33,7 +33,7 @@ export function ForgotPin({ fin, local, onBack, onDone }: { fin: string; /** thi
   })
   const save = () => {
     if (pin !== again) { setErr('rec.mismatch'); setAgain(''); return }
-    return run(async () => { const r = await setNewPin(found!, pin); await onDone(pin, r.keys, keepLocal ? undefined : r.data) })
+    return run(async () => { const r = await setNewPin(found!, pin); await onDone(pin, r.keys, r.savedAt, keepLocal ? undefined : r.data) })
   }
   const digits = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n)
 

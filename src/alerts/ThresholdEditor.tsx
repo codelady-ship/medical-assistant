@@ -22,6 +22,8 @@ const APPROVE: Record<string, string> = {
   'not-draft': 'Bu versiya artıq təsdiqlənib', 'not-found': 'Versiya tapılmadı',
 }
 
+const texts = (L: Limits) => Object.fromEntries(FIELDS.map((f) => [f.k, String(L[f.k])])) as Record<keyof Limits, string>
+
 /**
  * #8 A095/B155 — doctor sets patient-specific limits; a second clinician approves (four-eyes).
  * The app never proposes a value: the form starts from the current limits, the doctor decides.
@@ -30,7 +32,10 @@ export function ThresholdEditor({ member, sets, me, today, onChange }: {
   member: Member; sets: LimitSet[]; me: string; today: string; onChange: (next: LimitSet[]) => void
 }) {
   const { L, source, active } = activeLimits(sets, member.id)
-  const [v, setV] = useState<Record<keyof Limits, string>>(() => Object.fromEntries(FIELDS.map((f) => [f.k, String(L[f.k])])) as Record<keyof Limits, string>)
+  const [v, setV] = useState(() => texts(L))
+  // Other limits became active: the form starts from them again, so the next draft cannot bring the old values back
+  const [from, setFrom] = useState(active?.id)
+  if (from !== active?.id) { setFrom(active?.id); setV(texts(L)) }
   const [note, setNote] = useState('')
   const [err, setErr] = useState<string[]>([])
   const versions = versionsOf(sets, member.id)

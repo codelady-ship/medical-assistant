@@ -103,6 +103,13 @@ const routes = {
   },
 }
 
+/** Sorğunun mətni; `max` baytdan böyükdürsə null. Hissələr birləşdirilib bir dəfə açılır: hərf iki hissəyə bölünə bilər (ə = 2 bayt) */
+async function readBody(req, max) {
+  const parts = []; let size = 0
+  for await (const c of req) { const b = Buffer.from(c); size += b.length; if (size > max) return null; parts.push(b) }
+  return Buffer.concat(parts).toString('utf8')
+}
+
 /** Bütün API sorğuları: kompüterdə http server, Vercel-də api/index.mjs bu funksiyanı çağırır */
 export async function handle(req, res) {
   const url = String(req.url || '').split('?')[0]
@@ -118,7 +125,8 @@ export async function handle(req, res) {
   if (req.method === 'POST' && url === '/api/tts') {
     if (!hasKey()) return send(503, { error: 'AI qoşulmayıb' })
     if (overLimit()) return
-    let b = ''; for await (const c of req) { b += c; if (b.length > 20_000) return send(413, { error: 'çox uzun' }) }
+    const b = await readBody(req, 20_000)
+    if (b === null) return send(413, { error: 'çox uzun' })
     try {
       const audio = await tts(String(JSON.parse(b || '{}').text || ''))
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); return res.end(audio)
@@ -129,8 +137,8 @@ export async function handle(req, res) {
   if (!handler) return send(404, { error: 'not found' })
   if (!cloud && !hasKey()) return send(503, { error: 'AI hələ qoşulmayıb (GEMINI_API_KEY yoxdur).' })
   if (!cloud && overLimit()) return
-  let body = ''
-  for await (const chunk of req) { body += chunk; if (body.length > 12_000_000) return send(413, { error: 'Fayl çox böyükdür (maks. ~8 MB)' }) }
+  const body = await readBody(req, 12_000_000)
+  if (body === null) return send(413, { error: 'Fayl çox böyükdür (maks. ~8 MB)' })
   try {
     send(200, await handler(JSON.parse(body || '{}'), { ip }))
   } catch (e) {

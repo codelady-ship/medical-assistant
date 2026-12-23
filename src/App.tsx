@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { parseLinkCode } from './linkCode'
 import { AzOnly, useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
@@ -7,14 +8,15 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
-import { latest, nextField, prefillInto, type FormKey } from './dialysis/quick'
+import { latest, nextField, prefillInto, previousSession, type FormKey } from './dialysis/quick'
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
-import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
+import { activeSub, addPlan, canSee, DAMAGED_NOTICE, deleteDamaged, isLocalData, isValidFin, KEY, load, normFin, readCopy, save as store, today, uid, type DB } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import DataNote from './DataNote'
+import { DamagedDelete } from './DamagedDelete'
 import Advisor from './Advisor'
 import Hero from './Hero'
 import { useReveal } from './reveal'
@@ -24,9 +26,9 @@ import { History, RxCheck } from './Rx'
 import LabReports from './LabReports'
 import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
-import { PinLogin, type Role } from './PinLogin'
+import { PinLogin, type Restored, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
-import { deleteBackup, deriveKeys, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
+import { adoptedCopy, autoBackup, backupExists, deleteBackup, deriveKeys, isBackupOff, isNewerCopy, keysFromRaw, markEdited, openBackup, replaceCopy, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
@@ -38,6 +40,7 @@ import { CareGapCard, SeenBadge } from './alerts/SeenStatus'
 import { smsStatus } from './alerts/channels'
 import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
 import { addToMyPatients } from './doctor/doctor'
+import { isSuspended } from './directory/directory'
 import { AdminSpecialists } from './directory/AdminSpecialists'
 import { afterOwnEdit, bookable } from './directory/directory'
 import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
@@ -45,6 +48,7 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
+import { validBirthYear } from './memberData'
 import { cancelReading, hasConsent, liveReadings, markNotices, localNow, mayConsent, type NurseData } from './nurse/nurse'
 import { hasGrant } from './psychology/psych'
 import { checkPin } from './pin'
@@ -52,6 +56,16 @@ import { PainCard } from './pain/PainCard'
 import type { PainReport } from './pain/pain'
 import { GivenList, NurseCard, NurseDesk } from './nurse/NurseDesk'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
+
+/** The linked computer's sign-in; an unreadable value counts as absent */
+function readLinked(): { fin: string; raw: string; role: Role } | null {
+  try {
+    const l = JSON.parse(localStorage.getItem('medasist.linked') ?? 'null')
+    if (l && typeof l.fin === 'string' && typeof l.raw === 'string' && typeof l.role === 'string') return l
+  } catch { /* unreadable */ }
+  localStorage.removeItem('medasist.linked')
+  return null
+}
 
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
 
@@ -64,9 +78,18 @@ const SCREEN_TITLE = {
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
 export default function App() {
-  const { t, lang, setLang } = useI18n()
+  const { t, tx, lang, setLang } = useI18n()
   useReveal()
   const [db, setDb] = useState(load)
+  const [damaged, setDamaged] = useState(() => !!localStorage.getItem(DAMAGED_NOTICE))
+  const [notSaved, setNotSaved] = useState(false) // browser storage is full
+  /** Every change is marked, so only a changed browser sends its data to the server. Runs inside state updaters too, so the message is set afterwards. */
+  const save = (next: DB) => {
+    let ok = true
+    try { store(next); markEdited() } catch { ok = false }
+    queueMicrotask(() => setNotSaved(!ok))
+    return ok
+  }
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
   const [user, setUser] = useState<{ fin: string; role: Role } | null>(null)
@@ -75,37 +98,99 @@ export default function App() {
   const [cloudAt, setCloudAt] = useState<string>('')
   const [backupOff, setBackupOff] = useState(false) // #80: istifadəçi serverdəki nüsxəni silib
   const [pinChanged, setPinChanged] = useState(false) // server bu PIN-i qəbul etmir: təkrar cəhd sahibi bloklayardı
+  const [opened, setOpened] = useState(false) // the server copy was looked at after sign-in; nothing is sent before that
+  const [newer, setNewer] = useState<'' | 'ask' | 'busy' | 'failed'>('') // another device saved newer data: saving stops until the person decides
+  const [keepAt, setKeepAt] = useState<string | null>(null) // the server copy that the data of this device would replace: waits for "yes"
   const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
+  const replaceData = (data: unknown) => { const d = readCopy(data); if (!d || !save(d)) return false; setDb(d); return true }
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
-  const login = (fin: string, role: Role, k: CloudKeys, restored?: unknown) => {
-    if (restored && typeof restored === 'object') { const d = load(JSON.stringify(restored)); save(d); setDb(d) }
-    setBackupOff(false); setPinChanged(false); setCloudAt(''); setKeys(k); setUser({ fin, role })
+  const login = (fin: string, role: Role, k: CloudKeys, restored?: Restored) => {
+    const taken = !!restored && replaceData(restored.data)
+    if (taken) adoptedCopy(fin, restored.savedAt)
+    setOpened(taken); setNewer(''); setKeepAt(null); setBackupOff(false); setPinChanged(false); setCloudAt(taken ? restored.savedAt : ''); setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
-  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
+  const logout = () => { setUser(null); setKeys(null); setOpened(false); setNewer(''); setKeepAt(null); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
 
   // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
   useEffect(() => {
-    const l = localStorage.getItem('medasist.linked')
+    const l = readLinked()
     if (!l) return
-    const { fin, raw, role } = JSON.parse(l)
-    keysFromRaw(fin, raw).then((k) => { setKeys(k); setUser({ fin, role }) })
+    Promise.resolve().then(() => keysFromRaw(l.fin, l.raw)).then((k) => { setKeys(k); setUser({ fin: l.fin, role: l.role }) }, () => localStorage.removeItem('medasist.linked'))
   }, [])
 
   // #80: silmə cavabı gələndə başqa istifadəçi daxil olubsa, onun vəziyyətinə toxunmasın
   const liveKeys = useRef<CloudKeys | null>(null)
   useEffect(() => { liveKeys.current = keys }, [keys])
 
-  // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə
+  // Another tab of this browser saved: take its data, or the next save here would bring the old state back. Nothing is written, so tabs cannot loop;
+  // the person stays signed in, and text being typed is kept by the forms themselves.
   useEffect(() => {
-    if (!keys || backupOff || pinChanged) return
+    const changed = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setDb(load(e.newValue)) }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
+
+  const backupError = (e: unknown) => {
+    if (isBackupOff(e)) return setBackupOff(true)
+    if (isNewerCopy(e)) return setNewer('ask')
+    setCloudAt('xəta')
+    if ((e as { status?: number }).status === 403) setPinChanged(true)
+  }
+  const takeCopy = (k: CloudKeys) => (data: unknown) => liveKeys.current === k && replaceData(data)
+
+  // After sign-in the server copy is looked at first: a device that was closed for days must not send its old data
+  useEffect(() => {
+    if (!keys || opened) return
+    let stale = false
+    openBackup(keys, takeCopy(keys), false, isLocalData).then((r) => { if (stale) return; if (r.state === 'newer') setNewer('ask'); else if ('savedAt' in r) setCloudAt(r.unsent ? '' : r.savedAt) })
+      .catch((e) => { if (!stale) backupError(e) }).finally(() => { if (!stale) setOpened(true) })
+    return () => { stale = true }
+  }, [keys, opened])
+
+  // A save that failed without internet starts again when the connection is back. Never after a refusal (403, 409, 410).
+  useEffect(() => {
+    if (cloudAt !== 'xəta' || newer || backupOff || pinChanged) return
+    const again = () => setOpened(false)
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [cloudAt, newer, backupOff, pinChanged])
+
+  const loadNewer = async () => {
+    if (!keys) return
+    setNewer('busy')
+    try {
+      const r = await openBackup(keys, takeCopy(keys), true)
+      if (liveKeys.current !== keys) return
+      setNewer(r.state === 'newer' ? 'ask' : ''); if ('savedAt' in r) setCloudAt(r.savedAt)
+    } catch (e) {
+      if (liveKeys.current !== keys) return
+      if ((e as { status?: number }).status === 403) { setNewer(''); backupError(e) } else setNewer('failed')
+    }
+  }
+
+  // "Keep the data of this device": first which copy it would replace, then, after a yes, exactly that copy. If another device saves
+  // in between, the server refuses and the question comes back.
+  const askKeep = async () => {
+    if (!keys) return
+    setNewer('busy')
+    try {
+      const { savedAt } = await backupExists(keys.fin)
+      if (liveKeys.current !== keys) return
+      if (savedAt) { setKeepAt(savedAt); setNewer('ask') } else setNewer('') // the copy is gone: saving goes on as usual
+    } catch { if (liveKeys.current === keys) setNewer('failed') }
+  }
+  const keepLocal = () => { if (keys && keepAt) replaceCopy(keys.fin, keepAt); setKeepAt(null); setCloudAt(''); setNewer('') }
+
+  // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə (dəyişiklik yoxdursa, heç nə göndərilmir)
+  useEffect(() => {
+    if (!keys || !opened || newer || backupOff || pinChanged) return
     let stale = false // çıxış və ya silmədən sonra gələn cavab vəziyyəti dəyişməsin
-    const t = setTimeout(() => uploadBackup(keys, db).then((r) => { if (!stale) setCloudAt(r.savedAt) })
-      .catch((e) => { if (stale) return; if (isBackupOff(e)) setBackupOff(true); else { setCloudAt('xəta'); if ((e as { status?: number }).status === 403) setPinChanged(true) } }), 2000)
+    const t = setTimeout(() => autoBackup(keys, load).then((at) => { if (!stale) setCloudAt(at) }, (e) => { if (!stale) backupError(e) }), 2000)
     return () => { stale = true; clearTimeout(t) }
-  }, [db, keys, backupOff, pinChanged])
+  }, [db, keys, opened, newer, backupOff, pinChanged])
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   // #64: the data note returns to the screen and link it was opened from (keyboard / elderly users keep their place)
   const [noteReturn, setNoteReturn] = useState<{ screen: Screen; focus: string } | null>(null)
@@ -144,6 +229,12 @@ export default function App() {
     localStorage.setItem('medasist.contrast', contrast ? '1' : '0')
   }, [contrast])
 
+  /** A part of the start page. From another signed-out screen the start page opens first, otherwise the part does not exist yet. */
+  const goTo = (id: string) => {
+    if (!document.getElementById(id)) flushSync(() => setScreen({ name: 'home' }))
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const update = (next: typeof db) => { setDb(next); save(next) }
   /** Applied to the current state, never to a copy taken before a wait (the signature check takes about a second). */
   const changeNurse = (f: (d: NurseData) => NurseData) => setDb((cur) => { const next = { ...cur, nurse: f(cur.nurse) }; save(next); return next })
@@ -151,9 +242,11 @@ export default function App() {
   const research = (problem: string) => setScreen({ name: 'research', problem })
 
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
+  const blocked = user?.role === 'doctor' && isSuspended(db.pros, user.fin)
+
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
-    const prev = liveReadings(db.readings).filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
+    const prev = previousSession(liveReadings(db.readings), r)
     const { L, source } = activeLimits(db.limitSets, r.memberId)
     const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
@@ -167,9 +260,9 @@ export default function App() {
     return danger.length ? (m?.contacts ?? []) : null
   }
 
-  const cloudText = backupOff ? '☁️ –' : cloudAt === 'xəta' ? '☁️ ✕' : cloudAt
+  const cloudText = backupOff ? '☁️ –' : newer || cloudAt === 'xəta' ? '☁️ ✕' : cloudAt
     ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'
-  const cloudLabel = t(backupOff ? 'nav.cloudOff' : pinChanged ? 'nav.cloudPin' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
+  const cloudLabel = t(backupOff ? 'nav.cloudOff' : pinChanged ? 'nav.cloudPin' : newer ? 'nav.cloudNewer' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
 
   return (
     <div className="app">
@@ -177,7 +270,7 @@ export default function App() {
       <header className="topbar">
         <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
         <nav className="navlinks" aria-label={t('nav.menu')}>
-          {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
+          {!user && <><a href="#kime" onClick={(e) => { e.preventDefault(); goTo('kime') }}>{t('nav.who')}</a><a href="#nece" onClick={(e) => { e.preventDefault(); goTo('nece') }}>{t('nav.how')}</a></>}
           <button onClick={() => setScreen({ name: 'care' })}>{t('nav.care')}</button>
           <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
@@ -204,21 +297,50 @@ export default function App() {
             )}
           </div>
           {user ? <button onClick={logout}>{t('nav.logout')}</button>
-            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>{t('nav.login')}</button>}
+            : <button className="cta" onClick={() => goTo('login')}>{t('nav.login')}</button>}
         </div>
       </header>
 
       <InstallButton />
       <main id="main" ref={mainRef}>
+        {damaged && (
+          <section className="alertbox warn" role="alert">
+            <p>{t('save.damaged')}</p>
+            <div className="row">
+              <button className="big" onClick={() => { localStorage.removeItem(DAMAGED_NOTICE); setDamaged(false) }}>{t('save.understood')}</button>
+              <DamagedDelete onDone={() => setDamaged(false)} />
+            </div>
+          </section>
+        )}
+        {/* fixed: it must be seen wherever on the page the change was made */}
+        {notSaved && <p className="alertbox danger" role="alert" style={{ position: 'fixed', insetInline: 8, bottom: 8, margin: 0, zIndex: 60 }}>{t('save.full')}</p>}
+        {user && newer && (
+          <section className="alertbox warn" role="alert" aria-labelledby="newer-h">
+            <h2 id="newer-h">{t('sync.title')}</h2>
+            <p id="newer-p">{keepAt ? t('sync.keepAsk', { date: new Date(keepAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ') }) : t('sync.text')}</p>
+            {newer === 'failed' && <p className="error">{t('backup.error')}</p>}
+            {keepAt ? (
+              <div className="row" role="group" aria-labelledby="newer-p">
+                <button className="big" autoFocus onClick={() => setKeepAt(null)}>{t('backup.cancel')}</button>
+                <button className="primary big" onClick={keepLocal}>{t('sync.keepYes')}</button>
+              </div>
+            ) : (
+              <div className="row">
+                <button className="primary big" disabled={newer === 'busy'} onClick={loadNewer}>{t(newer === 'busy' ? 'backup.busy' : 'sync.load')}</button>
+                <button className="big" disabled={newer === 'busy'} onClick={askKeep}>{t('sync.keep')}</button>
+              </div>
+            )}
+          </section>
+        )}
         {user && keys && screen.name === 'link' && (
           <AzOnly><LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} /></AzOnly>
         )}
-        {screen.name === 'support' && <AzOnly><Support onBack={() => setScreen({ name: 'home' })} /></AzOnly>}
+        {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           keys={user && !pinChanged ? keys : null} backup={user && keys ? {
             off: backupOff,
-            onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setCloudAt('') } },
-            onResume: async () => { const r = await uploadBackup(keys, db, true); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
+            onDelete: async () => { await deleteBackup(keys); deleteDamaged(); setDamaged(false); if (liveKeys.current === keys) { setBackupOff(true); setNewer(''); setKeepAt(null); setCloudAt('') } },
+            onResume: async () => { const r = await uploadBackup(keys, db, true).catch((e) => { if (isNewerCopy(e) && liveKeys.current === keys) { setBackupOff(false); setNewer('ask') } throw e }); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
           } : undefined} />}
 
         {screen.name === 'care' && <CareFinder pros={db.pros} stock={db.pharmacy.stock ?? []} onBack={() => setScreen({ name: 'home' })} />}
@@ -328,7 +450,8 @@ export default function App() {
           <AzOnly><PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
             onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })} onFamily={() => setScreen({ name: 'family' })}
             name={db.names[user.fin] || 'Psixoloq'} onRename={(n) => update({ ...db, names: { ...db.names, [user.fin]: n } })}
-            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} /></AzOnly>
+            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions, ses] }; save(next); return next })}
+            onChange={(id, f) => setDb((cur) => { const next = { ...cur, sessions: cur.sessions.map((x) => (x.id === id ? f(x) : x)) }; save(next); return next })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'family' && (
@@ -338,26 +461,29 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'pros' && (
-          <AzOnly><ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
             onBack={() => setScreen({ name: 'home' })}
-            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} /></AzOnly>
+            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
         )}
         {user?.role === 'family' && screen.name === 'home' && (
-          <AzOnly><MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
+          <MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
             onReview={(r) => update({ ...db, reviews: [...db.reviews, r] })}
-            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} /></AzOnly>
+            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} />
         )}
 
         {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
-          <AzOnly><ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
-            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} /></AzOnly>
+          <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
+          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} pros={db.pros} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
         )}
-        {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
-          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
+        {blocked && (screen.name === 'home' || screen.name === 'member') && (
+          <section className="card"><p role="status">{tx('Profiliniz dayandırılıb — pasiyent məlumatları açılmır. Suallar üçün administratora yazın.')}</p></section>
+        )}
+        {(user?.role === 'psychologist' || (user?.role === 'doctor' && !blocked)) && screen.name === 'home' && (
+          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans} pros={db.pros} grants={db.psychology}
             me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
             onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} /></AzOnly>
         )}
@@ -376,18 +502,18 @@ export default function App() {
           }} />
         )}
 
-        {user?.role === 'doctor' && screen.name === 'home' && (
+        {user?.role === 'doctor' && !blocked && screen.name === 'home' && (
           <AzOnly><DoctorSearch members={db.members} onOpen={(id) => {
             update({ ...db, myPatients: addToMyPatients(db.myPatients, user.fin, id) })
             setScreen({ name: 'member', id })
           }} /></AzOnly>
         )}
-        {user?.role === 'doctor' && screen.name === 'home' && (
+        {user?.role === 'doctor' && !blocked && screen.name === 'home' && (
           <AzOnly><MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
             fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} /></AzOnly>
         )}
 
-        {user && screen.name === 'member' && (() => {
+        {user && !blocked && screen.name === 'member' && (() => {
           const m = db.members.find((x) => x.id === screen.id)
           if (!m) return null
           return (
@@ -408,7 +534,7 @@ export default function App() {
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
               ) : null}
               <RxPanel memberId={m.id} fin={user.fin} role={user.role} treating={(db.myPatients[user.fin] ?? []).includes(m.id)}
-                all={db.prescriptions} today={today()} now={() => new Date().toISOString().slice(0, 16)} onChange={(prescriptions) => update({ ...db, prescriptions })}
+                all={db.prescriptions} today={today()} now={() => localNow()} onChange={(prescriptions) => update({ ...db, prescriptions })}
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
@@ -501,6 +627,7 @@ function AddMember({ onSave, onCancel, existingFins }: {
     if (!name.trim()) return setErr('Adı yazın')
     if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır')
     if (existingFins.includes(f)) return setErr('Bu FİN kod artıq əlavə edilib')
+    if (year && !validBirthYear(year, today())) return setErr('Doğum ilini düzgün yazın (məs. 1950)')
     onSave({ id: uid(), name: name.trim(), fin: f, birthYear: Number(year) || undefined, condition: 'dializ' })
   }
   return (
@@ -558,7 +685,9 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
   range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
   bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
+  date: 'Tarixi düzgün yazın',
   future: 'Tarix gələcəkdə ola bilməz',
+  number: 'Maye çəkilməsini yalnız rəqəmlə yazın (məs. 2,1) və ya boş saxlayın',
 }
 const NUMERIC_ONLY = new Set<FormKey>(['sysBefore', 'diaBefore', 'sysAfter', 'diaAfter', 'pulse'])
 
@@ -572,7 +701,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 }) {
   // #70: the SMS line is fixed at save time, from the same member state the notice was created with
   const [sent, setSent] = useState<{ to: NonNullable<Member['contacts']>; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
-  const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
+  const sorted = [...readings].reverse().sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
   const { t, tx, lang } = useI18n()
   const [restored] = useState(() => loadDraft(storage(), member.id))
@@ -621,11 +750,13 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const submit = () => {
     if (copied.length && !confirmCopy) { setErr(''); setConfirmCopy(true); return }
     const problem = save(draftFromForm(), feelsBad, note)
+    if (problem === PROBLEM_TEXT.number) document.getElementById('ufLiters')?.focus()
     if (problem) return setErr(problem)
     resetEntry()
   }
   const [chatErr, setChatErr] = useState('')
   const formDraft = draftFromForm()
+  const ufError = err === PROBLEM_TEXT.number && Number.isNaN(formDraft.ufLiters) // shown at its own field, until it is corrected
   const formWeightChange = formDraft.weightBefore !== undefined && formDraft.weightAfter !== undefined
     && !Number.isNaN(formDraft.weightBefore) && !Number.isNaN(formDraft.weightAfter)
     ? weightChange({ weightBefore: formDraft.weightBefore, weightAfter: formDraft.weightAfter }) : null
@@ -665,7 +796,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
             <button type="button" className="draftclear" onClick={discardDraft}>{confirmClear ? t('draft.confirm') : t('draft.clear')}</button>
           )}
           <label htmlFor="d">{tx('Tarix')}</label>
-          <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input id="d" type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); setChatErr('') }} />
           {last && (
             <button type="button" className="big copylast" onClick={copyLast}>{tx('↺ Boş xanalara son seansın rəqəmlərini köçür ({date})', { date: last.date })}</button>
           )}
@@ -675,8 +806,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               <div key={k} className={(k === 'ufLiters' ? 'wide ' : '') + (copied.includes(k) ? 'copied' : '')}>
                 <label htmlFor={k}>{tx(label)}</label>
                 <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
-                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : ''].filter(Boolean).join(' ') || undefined}
-                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
+                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : '', k === 'ufLiters' && ufError ? 'uf-err' : ''].filter(Boolean).join(' ') || undefined}
+                  aria-invalid={k === 'ufLiters' && ufError ? true : undefined}
+                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false); setErr('') }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
@@ -685,6 +817,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
                     document.getElementById(n ?? 'fb')?.focus()
                   }} />
                 {k === 'ufLiters' && <p className="hint" id="uf-hint">{tx('Aparat və ya heyət göstərirsə yazın; çəki fərqindən hesablanmır.')}</p>}
+                {k === 'ufLiters' && ufError && <p className="error" id="uf-err" role="alert">{tx(err)}</p>}
               </div>
             ))}
           </div>
@@ -697,7 +830,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           </label>
           <label htmlFor="nt">{tx('Qeyd')}</label>
           <input id="nt" value={note} onChange={(e) => setNote(e.target.value)} />
-          {err && <p className="error" role="alert">{tx(err)}</p>}
+          {err && err !== PROBLEM_TEXT.number && <p className="error" role="alert">{tx(err)}</p>}
           {confirmCopy && copied.length > 0 && (
             <div className="alertbox warn copyconfirm" role="alert">
               <p><b>{tx('Bu rəqəmlər {date} seansından köçürülüb və dəyişdirilməyib:', { date: last?.date ?? tx('Son') })}</b> {FIELDS.filter(([k]) => copied.includes(k)).map(([, l]) => tx(l)).join('; ')}.</p>
@@ -709,7 +842,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       )}
 
       {canEdit && (
-        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={setChatText}
+        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={(s) => { setChatText(s); setChatErr('') }}
           onConfirm={(d) => {
             const problem = save(d, !!d.feelsBad, '')
             setChatErr(problem ?? '')
@@ -717,7 +850,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           }}
           onEdit={(d) => {
             setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
-            setCopied([]); setConfirmCopy(false)
+            setCopied([]); setConfirmCopy(false); setErr(''); setChatErr('')
             setFeelsBad(!!d.feelsBad)
             document.getElementById('weightBefore')?.focus()
           }} />
@@ -746,14 +879,12 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           </thead>
           <tbody>
             {sorted.map((r) => {
-              const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
-              const prev = asc[asc.findIndex((x) => x.id === r.id) - 1]
-              const lvl = worst(checkReading(r, prev, limits.L, limits.source))
+              const lvl = worst(checkReading(r, previousSession(readings, r), limits.L, limits.source))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
+                  <td>{r.date || '—'}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
-                  <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters == null ? '—' : `${r.ufLiters} L`}</td>
                   <td>{tx(isReviewed(r) ? 'həkim' : 'yox')}</td>
                   <td><span className={'badge ' + lvl}>{tx(LEVEL_TEXT[lvl])}</span></td>
                 </tr>

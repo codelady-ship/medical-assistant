@@ -39,6 +39,23 @@ test('unverified specialist is hidden until the admin verifies; suspended disapp
   expect(errors).toEqual([])
 })
 
+test('a suspended doctor signs in but opens no patient data', async ({ page }) => {
+  const errors = collectErrors(page)
+  await login(page, '1DOC001', 'Həkim')
+  await expect(page.getByRole('heading', { name: 'Pasiyenti tap' })).toBeVisible()
+  await switchUser(page, 'SYNADM1', 'Admin (demo)')
+  const row = page.getByRole('listitem', { name: 'Dr. Aysel Məmmədova (demo)' })
+  await row.getByLabel('Səbəb: Dr. Aysel Məmmədova (demo)').fill('Yoxlama (demo)')
+  await row.getByRole('button', { name: 'Dayandır' }).click()
+  await expect(row).toContainText('dayandırılıb')
+  await switchUser(page, '1DOC001', 'Həkim', true)
+  await expect(page.getByText('Profiliniz dayandırılıb')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pasiyenti tap' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Mənim pasiyentlərim' })).toHaveCount(0)
+  await expect(page.locator('#psf')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('researcher: nothing without k; small groups suppressed; no names', async ({ page }) => {
   const errors = collectErrors(page)
   await login(page, '7XYZ789')

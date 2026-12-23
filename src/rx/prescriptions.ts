@@ -38,6 +38,7 @@ export function validateDraft(d: RxDraft, today: string): string | null {
   if (!(d.durationDays >= 1 && d.durationDays <= 365)) return 'Müddət 1–365 gün olmalıdır'
   if (!(d.quantity >= 1 && d.quantity <= 1000)) return 'Miqdar 1–1000 olmalıdır'
   if (!(d.refills >= 0 && d.refills <= 12)) return 'Təkrar 0–12 olmalıdır'
+  if (![d.durationDays, d.quantity, d.refills].every(Number.isInteger)) return 'Müddət, miqdar və təkrar tam ədəd olmalıdır'
   if (!d.validUntil || d.validUntil <= today || days(today, d.validUntil) > 365) return 'Etibarlılıq tarixi gələcəkdə və 1 il içində olmalıdır'
   return null
 }

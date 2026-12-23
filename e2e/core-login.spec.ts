@@ -58,6 +58,8 @@ test('server sign-in: phone → demo code → JWT → own dialysis sessions; tok
   expect(authed.every((s) => s.auth === 'Bearer e2e.jwt.token')).toBe(true)
   expect(seen.every((s) => !s.url.includes('e2e.jwt.token'))).toBe(true)
 
+  await page.reload() // the session of this tab stays
+  await expect(panel.getByText('Demo Pasiyent Bir kimi daxil olmusunuz (patient)')).toBeVisible()
   await panel.getByRole('button', { name: 'Serverdən çıx' }).click()
   await expect(panel.getByLabel('Telefon nömrəsi')).toBeVisible()
   expect(await page.evaluate(() => sessionStorage.getItem('core.session'))).toBeNull()

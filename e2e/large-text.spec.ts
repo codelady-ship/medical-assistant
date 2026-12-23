@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { login } from './helpers'
+import { login, switchUser } from './helpers'
 
 // #69 the elderly main user picks the largest text size: on a 360 px phone the session form and the
 // main buttons stay visible, do not overlap and cause no horizontal scrolling. Synthetic demo data.
@@ -137,3 +137,37 @@ test('largest text, 360 px: landing and login stay usable', async ({ page }) => 
   await insideWidth(page.locator('#fin'), 'FIN input')
   await insideWidth(page.getByRole('button', { name: 'Davam et' }), 'continue')
 })
+
+test('largest text, 320 px: login roles, family panel and prescription form are not cut off', async ({ page }) => {
+  test.setTimeout(60_000) // two sign-ins
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '30px' })
+  await nothingCutOff(page, 'start page')
+  await login(page, '7XYZ789')
+  await largest(page)
+  await page.getByRole('button', { name: /Ailə paneli/ }).click()
+  await expect(page.getByRole('heading', { name: 'Ailə paneli' })).toBeVisible()
+  await nothingCutOff(page, 'family panel')
+  await switchUser(page, '1DOC001', 'Həkim')
+  await page.locator('#pf').fill('5ABC123')
+  await page.locator('#pf').locator('xpath=ancestor::section[1]').getByRole('button').first().click()
+  await expect(page.getByRole('region', { name: 'E-resept' })).toBeVisible()
+  await nothingCutOff(page, 'doctor, patient page')
+})
+
+for (const from of ['Təlimlər', 'Yaxınlıqda kömək']) {
+  test(`signed out on "${from}": the header buttons open their part of the start page`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    const nav = page.getByRole('navigation', { name: 'Menyu' })
+    for (const [link, id] of [['Kimə kömək edirik', 'kime'], ['Necə işləyir', 'nece'], ['Daxil ol', 'login']]) {
+      await nav.getByRole('button', { name: from }).click()
+      await expect(page.locator('.landing')).toHaveCount(0)
+      if (id === 'login') await page.getByRole('banner').getByRole('button', { name: link }).click()
+      else await nav.getByRole('link', { name: link }).click()
+      await expect(page.locator('#' + id)).toBeInViewport()
+    }
+  })
+}

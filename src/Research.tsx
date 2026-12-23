@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { EvidenceDecisionHistory, EvidenceReview, type EvidenceDecision } from './EvidenceReview'
 import { readEvidenceFile, type EvidenceFile } from './evidenceFiles'
+import { useI18n } from './i18n/I18n'
 
 /* Server cavabının tipləri (server/evidence.mjs) */
 export interface Article {
   n: number; id: string; pmid: string | null; pmcid: string | null; doi: string | null
   title: string; journal: string; year: number | null; authors: string; openAccess: boolean
   level: string; levelRank: number; abstract: string; quotes: string[]; finding: string; relevant: boolean
+  /** the AI call for this article failed: it was not read, which is not the same as "no evidence" */
+  unread?: boolean
 }
 export interface Claim { text: string; refs: number[] }
 interface Cause extends Claim { category: string; checks: string }
 export interface Result {
   query: string; totalHits: number
-  counts: { analyzed: number; withEvidence: number; rejectedQuotes: number }
+  incomplete?: boolean
+  counts: { analyzed: number; unread?: number; withEvidence: number; rejectedQuotes: number }
   articles: Article[]
   synthesis: { summary: Claim[]; causes: Cause[]; considerations: Claim[]; redFlags: Claim[]; gaps: string[] }
 }
@@ -151,6 +155,8 @@ export default function Research({ onBack, initialProblem = '', initialContext =
             <span className="msub">Bazada cəmi {res.totalHits.toLocaleString()} uyğun nəticə</span>
           </div>
 
+          <Incomplete unread={res.counts.unread} />
+
           {res.synthesis.redFlags.length > 0 && (
             <div className="card section-danger">
               <h3>Diqqət</h3>
@@ -253,7 +259,14 @@ export function Highlighted({ text, quotes }: { text: string; quotes: string[] }
   return <p className="abstract">{parts.map((p, i) => p.m ? <mark key={i}>{p.t}</mark> : <span key={i}>{p.t}</span>)}</p>
 }
 
+/** Some articles could not be read (e.g. the AI limit): the result must not look complete. */
+export function Incomplete({ unread }: { unread?: number }) {
+  const { t, lang } = useI18n()
+  return unread ? <p className="alertbox warn" role="status" lang={lang}>{t('ev.incomplete', { n: unread })}</p> : null
+}
+
 export function ArticleCard({ a, open, onToggle }: { a: Article; open: boolean; onToggle: () => void }) {
+  const { t, lang } = useI18n()
   const has = a.quotes.length > 0
   return (
     <div id={'art-' + a.n} className={'card article' + (has ? ' has' : '')}>
@@ -264,7 +277,7 @@ export function ArticleCard({ a, open, onToggle }: { a: Article; open: boolean; 
       </div>
       <b>{a.title}</b>
       <p className="msub">{a.authors}</p>
-      {has ? <p className="finding">→ {a.finding}</p> : <p className="msub">Bu suala birbaşa sübut tapılmadı.</p>}
+      {has ? <p className="finding">→ {a.finding}</p> : a.unread ? <p className="msub" lang={lang}>{t('ev.unread')}</p> : <p className="msub">Bu suala birbaşa sübut tapılmadı.</p>}
       <div className="row">
         <button onClick={onToggle}>{open ? 'Bağla' : has ? 'Mənbəni aç (sarı = əsas)' : 'Abstraktı oxu'}</button>
         {a.pmid && <a className="extlink" href={`https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`} target="_blank" rel="noreferrer">PubMed</a>}

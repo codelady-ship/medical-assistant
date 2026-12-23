@@ -1,10 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, enterPin, login, switchUser } from './helpers'
+import { collectErrors, enterPin, login, newFin, switchUser } from './helpers'
 
 // #80 the signed-in person deletes the encrypted server copy; automatic saving stays off until they
 // turn it on again. Synthetic 7-char values, unique per run so desktop/mobile/retries never collide.
-const fin = () => 'SY' + Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, '0')
+const fin = newFin
 
 async function noSeriousA11y(page: Page, label: string) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()

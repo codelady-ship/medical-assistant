@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterPin } from './helpers'
+import { enterPin, noServerCopy } from './helpers'
 
 const opacity = (l: import('@playwright/test').Locator) => l.evaluate((el) => getComputedStyle(el).opacity)
 
@@ -20,6 +20,7 @@ test.describe('scroll reveal and icon layout', () => {
 
   test('logged-in dashboard with motion on: every card ends visible, focus reveals at once', async ({ page }) => {
     // Same steps as helpers.login, but motion stays on (that helper forces reduced motion).
+    await noServerCopy(page)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
     await page.evaluate(() => localStorage.clear())

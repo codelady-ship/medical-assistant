@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { enterPin } from './helpers'
+import { enterPin, newFin } from './helpers'
 
 // Prototype login (P001: FIN + PIN in the browser). Will be replaced by server-side verified
 // login in issue #2 — these tests pin today's behaviour, they do not endorse FIN as authentication.
-// Synthetic 7-character value accepted by the prototype's format check; not a real FIN.
-const FIN = 'SYNTEST'
+// Synthetic 7-character value accepted by the prototype's format check; not a real FIN. New in every run: the server keeps a copy.
+const FIN = newFin()
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

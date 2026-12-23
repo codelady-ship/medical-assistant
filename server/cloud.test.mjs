@@ -64,6 +64,54 @@ describe('a PIN change between the check and the write (security scans of #87)',
   })
 })
 
+describe('an old device and newer data', () => {
+  const at = () => store.get(`backup:${id}`).savedAt
+  const other = (savedAt, iv) => { store.set(`backup:${id}`, { verifier: store.get(`backup:${id}`).verifier, iv, blob: 'newer', savedAt }) }
+  it('refuses an upload that does not know the current copy, and accepts one that does', async () => {
+    const { savedAt } = await put(OWNER, { savedAt: null }) // first copy: nothing to know
+    other('2030-01-01T00:00:00.000Z', 'iv2')
+    for (const known of [savedAt, null]) await expect(put(OWNER, { savedAt: known })).rejects.toMatchObject({ code: 409 })
+    expect(store.get(`backup:${id}`).blob).toBe('newer')
+    await put(OWNER, { savedAt: at(), blob: 'mine' })
+    expect(store.get(`backup:${id}`).blob).toBe('mine')
+  })
+  it('checks and writes in one step: a copy that arrives in between is not overwritten', async () => {
+    const { savedAt } = await put()
+    beforeSwap = () => other('2030-01-01T00:00:00.000Z', 'iv2')
+    await expect(put(OWNER, { savedAt })).rejects.toMatchObject({ code: 409 })
+    expect(store.get(`backup:${id}`).blob).toBe('newer')
+  })
+  it('a page opened before this rule sends no savedAt and is not locked out', async () => {
+    await put(); await put(OWNER, { blob: 'old page' })
+    expect(store.get(`backup:${id}`).blob).toBe('old page')
+  })
+  it('an upload whose answer was lost is recognised by its iv, not taken for another device', async () => {
+    await put(OWNER, { savedAt: null, iv: 'lost' })
+    await put(OWNER, { savedAt: null, sent: 'lost', iv: 'next', blob: 'next' })
+    expect(store.get(`backup:${id}`).blob).toBe('next')
+  })
+  it('any of several unanswered uploads is recognised', async () => {
+    await put(OWNER, { savedAt: null, iv: 'a' })
+    await put(OWNER, { savedAt: null, sent: ['a', 'b'], iv: 'c', blob: 'mine' })
+    expect(store.get(`backup:${id}`).blob).toBe('mine')
+    await expect(put(OWNER, { savedAt: null, sent: ['a', 'b'] })).rejects.toMatchObject({ code: 409 })
+    await expect(put(OWNER, { savedAt: null, sent: { a: 1 } })).rejects.toMatchObject({ code: 409 })
+  })
+  it('the wrong PIN learns nothing about versions; malformed savedAt is refused', async () => {
+    await put()
+    await expect(put(OTHER, { savedAt: null })).rejects.toMatchObject({ code: 403 })
+    await expect(put(OWNER, { savedAt: { a: 1 } })).rejects.toMatchObject({ code: 400 })
+  })
+  it('after a deletion: 410 as before, and resume works whatever the device remembers', async () => {
+    const { savedAt } = await put(); await del()
+    await expect(put(OWNER, { savedAt })).rejects.toMatchObject({ code: 410 })
+    await put(OWNER, { savedAt, resume: true })
+    // another device already turned saving on: resume does not overwrite its copy
+    other('2030-01-01T00:00:00.000Z', 'iv2')
+    await expect(put(OWNER, { savedAt, resume: true })).rejects.toMatchObject({ code: 409 })
+  })
+})
+
 describe('deletion log', () => {
   it('survives resume and repeated deletions, newest 20 kept; the PIN check hash goes away on resume', async () => {
     for (let i = 0; i < 22; i++) { await put(OWNER, { resume: true }); await del() }

@@ -235,6 +235,6 @@ export const recoveryRoutes = {
     ])) throw err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
     await send('notice', id, e.email, 'MedAssist: PIN dəyişdi / PIN changed',
       'MedAssist PIN-iniz e-poçt kodu ilə dəyişdirildi. Siz etməmisinizsə, e-poçtunuzun parolunu dəyişin və PIN-i yenidən bərpa edin.\n\nYour MedAssist PIN was changed with an emailed code. If this was not you, change your email password and reset the PIN again.').catch(() => {})
-    return { ok: true }
+    return { ok: true, savedAt: h.off ? null : at }
   },
 }

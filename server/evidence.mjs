@@ -153,12 +153,15 @@ Yalnız verilən mətnə əsaslan. JSON: {"items":[{"n":1,"relevant":true,"quote
   return Array.isArray(out.items) ? out.items : []
 }
 
+/** Uğursuz tapşırığın yeri null qalır: "oxundu, sübut yoxdur" ilə "oxuna bilmədi" qarışmasın. Hamısı uğursuzdursa, xəta verir. */
 async function pool(tasks, limit) {
   const results = []
+  let failed
   let i = 0
   await Promise.all(Array.from({ length: limit }, async () => {
-    while (i < tasks.length) { const k = i++; results[k] = await tasks[k]().catch((e) => { console.warn('batch xətası', e.message); return [] }) }
+    while (i < tasks.length) { const k = i++; results[k] = await tasks[k]().catch((e) => { console.warn('batch xətası', e.message); failed = e; return null }) }
   }))
+  if (failed && results.every((r) => r === null)) throw failed
   return results
 }
 
@@ -219,7 +222,10 @@ JSON: {"query":"(\\"postpartum depression\\" OR \\"postnatal depression\\") AND 
 
   const batches = []
   for (let i = 0; i < list.length; i += 10) batches.push(list.slice(i, i + 10))
-  const results = (await pool(batches.map((b) => () => extractBatch(clinical, b)), 4)).flat()
+  const read = await pool(batches.map((b) => () => extractBatch(clinical, b)), 4)
+  const results = read.flat().filter(Boolean)
+  batches.forEach((b, i) => { if (read[i] === null) for (const a of b) a.unread = true })
+  const unread = list.filter((a) => a.unread).length
 
   let rejected = 0
   for (const it of results) {
@@ -235,11 +241,12 @@ JSON: {"query":"(\\"postpartum depression\\" OR \\"postnatal depression\\") AND 
   }
 
   const evidence = list.filter((a) => a.relevant && a.quotes.length)
-  const synthesis = evidence.length ? await synthesize(clinical, evidence) : { summary: [], causes: [], considerations: [], redFlags: [], gaps: ['Bu sual üzrə yoxlanılmış sübut tapılmadı — sorğunu dəqiqləşdirin.'] }
+  const synthesis = evidence.length ? await synthesize(clinical, evidence) : { summary: [], causes: [], considerations: [], redFlags: [], gaps: [unread ? 'Məqalələrin bir hissəsi oxuna bilmədi, oxunanlarda sübut tapılmadı — bir az sonra yenidən cəhd edin.' : 'Bu sual üzrə yoxlanılmış sübut tapılmadı — sorğunu dəqiqləşdirin.'] }
 
   return {
     clinical, query, totalHits: hits,
-    counts: { analyzed: list.length, withEvidence: evidence.length, rejectedQuotes: rejected },
+    incomplete: unread > 0,
+    counts: { analyzed: list.length - unread, unread, withEvidence: evidence.length, rejectedQuotes: rejected },
     articles: list.map(({ pubTypes, ...a }) => a),
     synthesis,
     generatedAt: new Date().toISOString(),

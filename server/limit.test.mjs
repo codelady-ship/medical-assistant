@@ -39,6 +39,24 @@ describe('AI budget per address', () => {
   })
 })
 
+describe('request body', () => {
+  const call = async (url, parts) => {
+    const out = {}
+    const req = { method: 'POST', url, headers: { 'content-type': 'application/json' }, async *[Symbol.asyncIterator]() { yield* parts } }
+    await handle(req, { setHeader() {}, writeHead(code) { out.code = code }, end(b) { out.body = String(b) } })
+    return out
+  }
+  it('a letter split between two network chunks arrives whole', async () => {
+    const text = 'Başım ağrıyır, özümü pis hiss edirəm'
+    const all = Buffer.from(JSON.stringify({ messages: [{ role: 'user', text }] }))
+    expect((await call('/api/ask', [...all].map((b) => Buffer.from([b])))).code).toBe(200)
+    expect(geminiMock.mock.calls[0][0].messages[0].text).toBe(text)
+  })
+  it('the limit counts bytes, not characters', async () => {
+    expect((await call('/api/tts', [Buffer.from(JSON.stringify({ text: 'ə'.repeat(10_001) }))])).code).toBe(413)
+  })
+})
+
 describe('the server applies it', () => {
   it('refuses before the AI is called, names 103, and leaves other visitors alone', async () => {
     for (let i = 0; i < 300; i++) waitFor('4.4.4.4', '/api/ask')

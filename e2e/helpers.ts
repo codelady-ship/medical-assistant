@@ -4,8 +4,16 @@ export async function enterPin(page: Page, pin: string) {
   for (const d of pin) await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click()
 }
 
+/** Tests share the demo FINs and one server, so a copy saved by another test would look like another device's newer data.
+ *  They run as production does now: no server storage. Tests about the server copy use a new FIN each time, starting with SX. */
+export async function noServerCopy(page: Page, fin = '') {
+  if (!fin.startsWith('SX')) await page.route('**/api/backup/**', (r) => r.fulfill({ status: 503, json: { error: 'Server yaddaşı hələ qoşulmayıb' } }))
+}
+export const newFin = () => 'SX' + Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, '0')
+
 /** Prototype login (to be replaced by server auth in #2). FIN values are synthetic. */
 export async function login(page: Page, fin: string, role: 'Ailə / pasiyent' | 'Həkim' | 'Psixoloq' | 'Admin (demo)' | 'Tədqiqatçı (demo)' | 'Aptekçi (demo)' | 'Tibb bacısı (demo)' = 'Ailə / pasiyent') {
+  await noServerCopy(page, fin)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.evaluate(() => localStorage.clear())

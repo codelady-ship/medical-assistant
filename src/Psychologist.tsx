@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStartOnChange } from './focusHeading'
-import type { CarePlan, Explore, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
-import { ArticleCard, type Article, type Result } from './Research'
-import { uid } from './store'
+import type { CarePlan, Explore, FamilyReport, MedEvent, Member, Pro, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
+import { ArticleCard, Incomplete, type Article, type Result } from './Research'
+import { today, uid } from './store'
 import { gad2, phq2 } from './rules'
 import { crisisWords } from './urgent'
+import { isSuspended, isVerifiedPro } from './directory/directory'
+import { hasGrant, type PsychData } from './psychology/psych'
+
+/** Changes the session as it is now, so a late AI answer cannot bring back older fields (for example withdrawn sharing). */
+type ChangeSession = (id: string, f: (s: Session) => Session) => void
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -41,15 +46,15 @@ async function speak(text: string) {
 
 /* ---------- Seanslar siyahısı ---------- */
 
-export function PsychSessions({ fin, sessions, onSave, onResearch, onBack, onFindPro, onFamily, name, onRename }: {
-  name: string; onRename: (n: string) => void; fin: string; sessions: Session[]; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; onFamily: () => void
+export function PsychSessions({ fin, sessions, onSave, onChange, onResearch, onBack, onFindPro, onFamily, name, onRename }: {
+  name: string; onRename: (n: string) => void; fin: string; sessions: Session[]; onSave: (s: Session) => void; onChange: ChangeSession; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; onFamily: () => void
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   useStartOnChange(openId)
   const [profile, setProfile] = useState('')
   const mine = sessions.filter((s) => s.ownerFin === fin).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const open = mine.find((s) => s.id === openId)
-  if (open) return <SessionView s={open} onSave={onSave} onResearch={onResearch} onFindPro={onFindPro} name={name} onRename={onRename} onBack={() => setOpenId(null)} />
+  if (open) return <SessionView s={open} onChange={onChange} onResearch={onResearch} onFindPro={onFindPro} name={name} onRename={onRename} onBack={() => setOpenId(null)} />
 
   return (
     <section>
@@ -93,7 +98,7 @@ const CrisisHelp = ({ kind }: { kind: 'child' | 'self' }) => (
   </div>
 )
 
-function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename }: { s: Session; onSave: (s: Session) => void; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; name: string; onRename: (n: string) => void }) {
+function SessionView({ s, onChange, onResearch, onBack, onFindPro, name, onRename }: { s: Session; onChange: ChangeSession; onResearch: (q: string) => void; onBack: () => void; onFindPro: () => void; name: string; onRename: (n: string) => void }) {
   const [text, setText] = useState('')
   const typed = crisisWords(text) // help is visible while typing: a photo, the camera or a failed request cannot delay it
   const [busy, setBusy] = useState('')
@@ -141,7 +146,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
     } catch { return undefined }
   }
 
-  const save = (messages: SessionMsg[], extra: Partial<Session> = {}) => onSave({ ...s, messages, ...extra })
+  const add = (m: SessionMsg) => onChange(s.id, (cur) => ({ ...cur, messages: [...cur.messages, m] }))
 
   const ask = async (messages: SessionMsg[], evidence?: string) => {
     const d = await post<{ reply: string; evidenceQuestion: string | null; explore: { field: string; goal: string } | null; crisis: 'child' | 'self' | null }>('/api/psych/turn',
@@ -154,13 +159,14 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
     setBusy('Real mənbələr axtarılır: kitablar, videolar, təcrübə imkanları (≈1 dəq)…')
     const ex = await post<Explore>('/api/psych/explore', { field, goal, profile: s.profile })
     const summary = `[Tapılan mənbələr — ${ex.field}: kitablar: ${ex.books.map((b) => b.title).join('; ') || 'yoxdur'}; imkanlar: ${ex.opportunities.map((o) => o.domain).join(', ') || 'tapılmadı'}; 7 günlük plan hazırdır]`
-    let next: SessionMsg[] = [...msgs, { role: 'ai', at: now(), text: `📚 "${ex.field}" üzrə topladıqlarım:`, explore: ex }]
-    save(next)
+    const found: SessionMsg = { role: 'ai', at: now(), text: `📚 "${ex.field}" üzrə topladıqlarım:`, explore: ex }
+    const next = [...msgs, found]
+    add(found)
     setBusy(`${name} mənbələri sizə uyğunlaşdırır…`)
     const d = await ask([...next, { role: 'user', at: now(), text: summary }])
-    next = [...next, { role: 'ai', at: now(), text: d.reply, crisis: d.crisis ?? undefined }]
-    save(next)
-    return next
+    const reply: SessionMsg = { role: 'ai', at: now(), text: d.reply, crisis: d.crisis ?? undefined }
+    add(reply)
+    return [...next, reply]
   }
   const [exForm, setExForm] = useState<{ field: string; goal: string } | null>(null)
 
@@ -169,14 +175,16 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
     if ((!q && !opts.image) || busy) return
     const crisis = crisisWords(q) ?? undefined // the help box appears with the message itself: no camera, no AI, no network before it
     const nonverbal = cam === 'on' && !crisis ? await look() : undefined
-    let msgs: SessionMsg[] = [...s.messages, { role: 'user', text: q || 'Şəkil əlavə etdim', at: now(), ...opts, ...(nonverbal ? { nonverbal } : {}), ...(crisis ? { crisis } : {}) }]
+    const mine: SessionMsg = { role: 'user', text: q || 'Şəkil əlavə etdim', at: now(), ...opts, ...(nonverbal ? { nonverbal } : {}), ...(crisis ? { crisis } : {}) }
+    let msgs = [...s.messages, mine]
     const voiceReply = autoRead || !!opts.voice // səsli mesaja səsli cavab
-    save(msgs); setText(''); setErr('')
+    add(mine); setText(''); setErr('')
     try {
       setBusy('Psixoloq düşünür…')
       const d = await ask(msgs)
-      msgs = [...msgs, { role: 'ai', text: d.reply, at: now(), crisis: d.crisis ?? undefined }]
-      save(msgs)
+      const reply: SessionMsg = { role: 'ai', text: d.reply, at: now(), crisis: d.crisis ?? undefined }
+      msgs = [...msgs, reply]
+      add(reply)
       if (voiceReply) speak(d.reply)
       if (d.explore) msgs = await runExplore(msgs, d.explore.field, d.explore.goal)
       if (d.evidenceQuestion) {
@@ -184,17 +192,17 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
         const r = await post<Result>('/api/evidence/analyze', { problem: d.evidenceQuestion, context: s.profile })
         const claims = [...r.synthesis.redFlags, ...r.synthesis.summary, ...r.synthesis.causes, ...r.synthesis.considerations]
         const cited = new Set(claims.flatMap((c) => c.refs))
-        const evText = claims.map((c) => `- ${c.text} [${c.refs.join(', ')}]`).join('\n') || 'Bu sual üzrə yoxlanılmış sübut tapılmadı.'
+        const evText = (claims.map((c) => `- ${c.text} [${c.refs.join(', ')}]`).join('\n') || 'Bu sual üzrə yoxlanılmış sübut tapılmadı.')
+          + (r.incomplete ? '\n(Məqalələrin bir hissəsi oxuna bilmədi: nəticə natamamdır, bunu istifadəçiyə de.)' : '')
         setBusy('Psixoloq sübutu izah edir…')
         const d2 = await ask(msgs, evText)
-        msgs = [...msgs, {
+        add({
           role: 'ai', text: d2.reply, at: now(), crisis: d2.crisis ?? undefined,
           evidence: {
             question: d.evidenceQuestion, claims, counts: r.counts,
             articles: r.articles.filter((a) => cited.has(a.n)).map((a) => ({ n: a.n, title: a.title, year: a.year, level: a.level, quotes: a.quotes, pmid: a.pmid, doi: a.doi, abstract: a.abstract, finding: a.finding })),
           },
-        }]
-        save(msgs)
+        })
         if (voiceReply) speak(d2.reply)
       }
     } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
@@ -230,7 +238,10 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
 
   const finish = async () => {
     setBusy('Seans xülasəsi hazırlanır…')
-    try { save(s.messages, { summary: await post<SessionSummary>('/api/psych/summary', { messages: s.messages }) }) }
+    try {
+      const summary = await post<SessionSummary>('/api/psych/summary', { messages: s.messages })
+      onChange(s.id, (cur) => ({ ...cur, summary }))
+    }
     catch (e) { setErr((e as Error).message) } finally { setBusy('') }
   }
 
@@ -321,7 +332,7 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
         <button className="big" disabled={!!busy || s.messages.length < 3} onClick={finish}>{s.summary ? 'Xülasəni yenilə' : 'Seansı bitir — xülasə hazırla'}</button>
         {s.summary && <SummaryView sm={s.summary} />}
         <label className="check">
-          <input type="checkbox" checked={s.shared} onChange={(e) => save(s.messages, { shared: e.target.checked })} />
+          <input type="checkbox" checked={s.shared} onChange={(e) => { const shared = e.target.checked; onChange(s.id, (cur) => ({ ...cur, shared })) }} />
           Real psixoloq FİN kodumu yazanda bu seansı (transkript və xülasə) görə bilsin
         </label>
         <p className="hint">Səs yazısının özü saxlanmır — yalnız mətn transkripti. Şəklin özü saxlanmır — yalnız təsviri.</p>
@@ -335,6 +346,7 @@ function EvidenceBlock({ ev, onMore }: { ev: NonNullable<SessionMsg['evidence']>
   return (
     <div className="evblock">
       <p className="msub">📚 {ev.counts.analyzed} məqalə analiz olundu · {ev.counts.withEvidence} məqalədə sübut · {ev.counts.rejectedQuotes} yoxlanılmayan sitat atıldı</p>
+      <Incomplete unread={ev.counts.unread} />
       <ul>{ev.claims.slice(0, 6).map((c, i) => <li key={i}>{c.text} <span className="msub">[{c.refs.join(', ')}]</span></li>)}</ul>
       <div className="row">
         <button onClick={() => setShow(!show)}>{show ? 'Mənbələri bağla' : 'Mənbələri aç (sarı = əsas)'}</button>
@@ -366,15 +378,19 @@ function SummaryView({ sm }: { sm: SessionSummary }) {
 
 /* ---------- Real psixoloq: FİN ilə baxış ---------- */
 
-export function PsychologistView({ sessions, members, history, psych, onBack, plans, me, onPlan }: {
-  sessions: Session[]; members: Member[]; history: MedEvent[]; psych: PsychCheck[]; onBack?: () => void
+export function PsychologistView({ sessions, members, history, psych, pros, grants, onBack, plans, me, onPlan }: {
+  sessions: Session[]; members: Member[]; pros: Pro[]; grants: PsychData; history: MedEvent[]; psych: PsychCheck[]; onBack?: () => void
   plans: CarePlan[]; me: { fin: string; role: CarePlan['authorRole']; name?: string }; onPlan: (p: CarePlan) => void
 }) {
   const [fin, setFin] = useState('')
   const [q, setQ] = useState('')
   const f = q.trim().toUpperCase()
-  const shared = sessions.filter((s) => s.ownerFin === f && s.shared).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-  const member = members.find((m) => m.fin === f)
+  // A psychologist must be verified, and needs the patient's own permission for everything except the shared sessions (the doctor's FIN lookup: known gap).
+  const isPsy = me.role === 'psixoloq'
+  const allowed = isPsy ? isVerifiedPro(pros, me.fin) : !isSuspended(pros, me.fin)
+  const shared = sessions.filter((s) => allowed && s.ownerFin === f && s.shared).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+  const member = members.find((m) => m.fin === f && allowed && (!isPsy || hasGrant(grants, m.id, me.fin, 'psychology')))
+  const meds = member && (!isPsy || hasGrant(grants, member.id, me.fin, 'medicines')) ? member.meds ?? [] : []
   const events = member ? history.filter((e) => e.memberId === member.id).sort((a, b) => b.date.localeCompare(a.date)) : []
   const checks = member ? psych.filter((c) => c.memberId === member.id).sort((a, b) => b.date.localeCompare(a.date)) : []
   const [openId, setOpenId] = useState<string | null>(null)
@@ -387,7 +403,7 @@ export function PsychologistView({ sessions, members, history, psych, onBack, pl
         <label htmlFor="psf">Pasiyentin FİN kodu</label>
         <input id="psf" maxLength={7} value={fin} onChange={(e) => setFin(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && setQ(fin)} />
         <button className="primary big" onClick={() => setQ(fin)}>Göstər</button>
-        <p className="hint">Yalnız pasiyentin paylaşmağa razılıq verdiyi seanslar görünür.</p>
+        <p className="hint">Yalnız pasiyentin paylaşmağa razılıq verdiyi seanslar görünür.{isPsy && ' Tibbi tarixçə, əhval sorğuları və müalicə planı yalnız pasiyent sizə giriş verəndə və profiliniz təsdiqli olanda açılır.'}</p>
       </div>
       {q && !shared.length && !member && <p className="error">Bu FİN kodla paylaşılmış məlumat tapılmadı.</p>}
 
@@ -395,7 +411,7 @@ export function PsychologistView({ sessions, members, history, psych, onBack, pl
         <div className="card">
           <h3>Həkim qeydləri və tibbi tarixçə — {member.name}</h3>
           {events.length ? <ul className="history">{events.map((e) => <li key={e.id}><span className="tdate">{e.date}</span> {e.text} <span className="msub">({e.by})</span></li>)}</ul> : <p className="msub">Qeyd yoxdur.</p>}
-          {(member.meds?.length ?? 0) > 0 && <p><b>Dərmanlar:</b> {member.meds!.join(', ')}</p>}
+          {meds.length > 0 && <p><b>Dərmanlar:</b> {meds.join(', ')}</p>}
           <h4>Əhval sorğuları (PHQ-4)</h4>
           {checks.length ? <ul>{checks.map((c) => <li key={c.id}>{c.date}: depressiya {phq2(c)}/6, narahatlıq {gad2(c)}/6</li>)}</ul> : <p className="msub">Yoxdur.</p>}
         </div>
@@ -422,7 +438,7 @@ export function PsychologistView({ sessions, members, history, psych, onBack, pl
         </div>
       ))}
 
-      {q && (shared.length > 0 || member) && <CarePlanPanel patientFin={f} plans={plans.filter((p) => p.patientFin === f)} sessions={shared} me={me} onPlan={onPlan} />}
+      {q && (member || (!isPsy && shared.length > 0)) && <CarePlanPanel patientFin={f} plans={plans.filter((p) => p.patientFin === f)} sessions={shared} me={me} onPlan={onPlan} />}
     </section>
   )
 }
@@ -483,6 +499,7 @@ export function FamilyPsych({ fin, members, sessions, reports, onSave, onBack, o
           {last.strengths.length > 0 && <><h4>Ailənin güclü tərəfləri</h4><ul>{last.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
           <h4>Elmi mənbələrə görə</h4>
           {last.evidenceCounts && <p className="msub">📚 {last.evidenceCounts.analyzed} məqalə analiz olundu · {last.evidenceCounts.withEvidence} məqalədə sübut · {last.evidenceCounts.rejectedQuotes} yoxlanılmayan sitat atıldı</p>}
+          <Incomplete unread={last.evidenceCounts?.unread} />
           {last.dynamics.length ? <ul>{last.dynamics.map((d, i) => <li key={i}>{d.text} <span className="msub">[{d.refs.join(', ')}]</span></li>)}</ul> : <p className="msub">Bu ailənin vəziyyəti üzrə yoxlanılmış sübut tapılmadı — fikir deyilmir.</p>}
           {last.steps.length > 0 && <><h4>Ailə üçün addımlar</h4><ul>{last.steps.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
           {(last.articles ?? []).map((a) => (
@@ -537,7 +554,7 @@ function CarePlanPanel({ patientFin, plans, sessions, me, onPlan }: {
       <textarea id="cn" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       <label className="check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> Assistentin seans qeydlərinə ({sessions.length}) baxdım və pasiyentlə özüm görüşdüm / görüşəcəyəm</label>
       <button className="primary big" disabled={!seen || (!methods.length && !other.trim())} onClick={() => {
-        onPlan({ id: uid(), patientFin, authorFin: me.fin, authorRole: me.role, authorName: me.name, date: new Date().toISOString().slice(0, 10),
+        onPlan({ id: uid(), patientFin, authorFin: me.fin, authorRole: me.role, authorName: me.name, date: today(),
           methods: [...methods, ...(other.trim() ? [other.trim()] : [])], frequency: frequency.trim(), goals: goals.trim(), notes: notes.trim(), reviewedSessions: sessions.map((x) => x.id) })
         setMethods([]); setOther(''); setGoals(''); setNotes(''); setSeen(false)
       }}>Planı yadda saxla</button>

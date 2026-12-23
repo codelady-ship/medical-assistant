@@ -11,6 +11,12 @@ export function credStatus(p: Pro): CredStatus {
 /** A249: only verified, not suspended specialists are listed and bookable. */
 export const bookable = (p: Pro) => credStatus(p) === 'təsdiqli'
 
+/** Patient data opens only for a specialist who is verified and not suspended now. */
+export const isVerifiedPro = (pros: Pro[], fin: string) => pros.some((p) => p.fin === fin && bookable(p))
+
+/** A suspended doctor sees no patient data. A doctor without a profile is not refused here (known gap: the demo has no doctor registry). */
+export const isSuspended = (pros: Pro[], fin: string) => pros.some((p) => p.fin === fin && !!p.suspended)
+
 export type CredProblem = 'reason' | 'same' | 'self'
 
 /** B253/B254: admin decision with a reason; the log is append-only. An admin cannot verify their own profile. */

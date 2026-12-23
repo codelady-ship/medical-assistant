@@ -190,6 +190,32 @@ describe('evidence analyze', () => {
   })
 })
 
+describe('evidence analyze when the AI fails', () => {
+  const quote = 'higher interdialytic weight gain was associated with increased all-cause mortality'
+  const abstract = 'Background: '.padEnd(60, 'x') + ` In adults, ${quote} in a large cohort. ` + 'y'.repeat(120)
+  const many = { hitCount: 12, resultList: { result: Array.from({ length: 12 }, (_, i) => ({ id: String(i), source: 'MED', title: 'T' + i, pubYear: '2020', abstractText: abstract, authorString: 'A' })) } }
+  it('every extraction failed: an error, never "no evidence found"', async () => {
+    stubFetch([['ebi.ac.uk', many]])
+    geminiMock.mockResolvedValueOnce({ query: 'q', keyTerms: [] }).mockRejectedValueOnce(new Error('Gemini 429: x')).mockRejectedValueOnce(new Error('Gemini 429: x'))
+    await expect(analyze({ problem: 'synthetic question' })).rejects.toThrow('429')
+  })
+  it('some failed: the result says it is incomplete and which articles were not read', async () => {
+    stubFetch([['ebi.ac.uk', many]])
+    geminiMock.mockResolvedValueOnce({ query: 'q', keyTerms: [] })
+      .mockResolvedValueOnce({ items: [{ n: 1, relevant: true, finding: 'f', quotes: [quote] }] }).mockRejectedValueOnce(new Error('Gemini 429: x'))
+      .mockResolvedValueOnce({ summary: [{ text: 'cited', refs: [1] }] })
+    const out = await analyze({ problem: 'synthetic question' })
+    expect(out.incomplete).toBe(true)
+    expect(out.counts).toMatchObject({ analyzed: 10, unread: 2, withEvidence: 1 })
+    expect(out.articles.filter((a) => a.unread).map((a) => a.n)).toEqual([11, 12])
+  })
+  it('some failed and the rest had nothing: it does not claim there is no evidence', async () => {
+    stubFetch([['ebi.ac.uk', many]])
+    geminiMock.mockResolvedValueOnce({ query: 'q', keyTerms: [] }).mockResolvedValueOnce({ items: [] }).mockRejectedValueOnce(new Error('Gemini 429: x'))
+    expect((await analyze({ problem: 'synthetic question' })).synthesis.gaps[0]).toContain('oxuna bilmədi')
+  })
+})
+
 describe('AI psychologist session', () => {
   it('a blocked answer still shows the crisis resources', async () => {
     geminiMock.mockRejectedValueOnce(Object.assign(new Error('103-ə zəng edin'), { blocked: true, code: 422 }))

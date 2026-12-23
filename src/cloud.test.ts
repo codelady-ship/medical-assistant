@@ -3,13 +3,19 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { approveLink, backupExists, backupId, deleteBackup, deriveKeys, isBackupOff, downloadBackup, keysFromRaw, pollLink, startLink, uploadBackup } from './cloud'
+import { approveLink, autoBackup, backupExists, backupId, deleteBackup, deriveKeys, isBackupOff, isNewerCopy, downloadBackup, keysFromRaw, markEdited, openBackup, pollLink, startLink, uploadBackup } from './cloud'
 // @ts-expect-error — plain JS module without types
 import { handle } from '../server/index.mjs'
 // @ts-expect-error — plain JS module without types
 import { kvGet } from '../server/kv.mjs'
 
+/** Each device has its own browser storage */
+const device = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } }
+const use = (d: ReturnType<typeof device>) => vi.stubGlobal('localStorage', d)
+
 let server: http.Server
+let loseAnswer = false
+let offline = false
 const seen: string[] = []
 
 beforeAll(async () => {
@@ -17,9 +23,14 @@ beforeAll(async () => {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const realFetch = globalThis.fetch
-  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+  use(device())
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (offline) throw new TypeError('network')
     seen.push(String(init?.body ?? ''))
-    return realFetch(base + url, init)
+    if (url === '/api/backup/get') expect(init?.signal).toBeInstanceOf(AbortSignal) // it holds the lock of all tabs
+    const r = await realFetch(base + url, init)
+    if (loseAnswer) { loseAnswer = false; throw new TypeError('network') }
+    return r
   })
 })
 afterAll(() => new Promise<void>((r) => server.close(() => r())))
@@ -136,6 +147,83 @@ describe('deleting the server copy (#80)', () => {
       await Promise.allSettled([uploadBackup(k, { v: 2 }), deleteBackup(k), uploadBackup(k, { v: 3 })])
       expect((await backupExists(f)).exists).toBe(false)
     }
+  })
+})
+
+describe('two devices with the same FIN and PIN', () => {
+  const none = () => { throw new Error('must not replace data') }
+  it('a device that was closed takes the newer copy and sends nothing; one with its own changes keeps them and is told', async () => {
+    const k = await deriveKeys(fin(), '4321'), phone = device(), computer = device()
+    use(phone); await uploadBackup(k, { v: 1 })
+    let mine: unknown = null
+    use(computer); expect(await openBackup(k, (d) => { mine = d; return true }, true)).toMatchObject({ state: 'taken' })
+    use(phone); markEdited(); await autoBackup(k, () => ({ v: 2 }))
+    // reopened without an edit
+    use(computer); seen.length = 0
+    expect(await openBackup(k, (d) => { mine = d; return true })).toMatchObject({ state: 'taken' })
+    expect(mine).toEqual({ v: 2 })
+    await autoBackup(k, none)
+    expect(seen).toHaveLength(1) // only the download
+    // both changed
+    use(phone); markEdited(); await autoBackup(k, () => ({ v: 3 }))
+    use(computer); markEdited()
+    expect(await autoBackup(k, () => ({ v: 'old' })).catch(isNewerCopy)).toBe(true)
+    expect(await openBackup(k, none)).toEqual({ state: 'newer' })
+    expect((await downloadBackup(k)).data).toEqual({ v: 3 })
+    await openBackup(k, (d) => { mine = d; return true }, true) // the person chose the server copy
+    markEdited(); await autoBackup(k, () => ({ v: 4 }))
+    expect((await downloadBackup(k)).data).toEqual({ v: 4 })
+  })
+  it('a lost answer is not another device: the next save and the next opening go on', async () => {
+    const k = await deriveKeys(fin(), '4321')
+    use(device()); await uploadBackup(k, { v: 1 })
+    markEdited(); loseAnswer = true
+    await expect(autoBackup(k, () => ({ v: 2 }))).rejects.toThrow('Serverlə əlaqə yoxdur')
+    await autoBackup(k, () => ({ v: 3 }))
+    markEdited(); loseAnswer = true
+    await expect(autoBackup(k, () => ({ v: 4 }))).rejects.toThrow('Serverlə əlaqə yoxdur')
+    expect(await openBackup(k, none)).toMatchObject({ state: 'same' })
+    expect((await downloadBackup(k)).data).toEqual({ v: 4 })
+  })
+  it('a lost answer followed by failed saves is still our own copy, on the next save and on opening', async () => {
+    const k = await deriveKeys(fin(), '4321')
+    use(device()); await uploadBackup(k, { v: 1 })
+    const lostThenOffline = async (v: number) => {
+      markEdited(); loseAnswer = true
+      await expect(autoBackup(k, () => ({ v }))).rejects.toThrow()
+      offline = true
+      for (let i = 1; i < 4; i++) { markEdited(); await expect(autoBackup(k, () => ({ v: v + i }))).rejects.toThrow() }
+      offline = false
+    }
+    await lostThenOffline(2)
+    await autoBackup(k, () => ({ v: 5 }))
+    await lostThenOffline(6)
+    expect(await openBackup(k, none)).toMatchObject({ state: 'same', unsent: true })
+    await autoBackup(k, () => ({ v: 9 }))
+    expect((await downloadBackup(k)).data).toEqual({ v: 9 })
+  })
+  it('data that turns out damaged during a save is not sent over a known copy', async () => {
+    const k = await deriveKeys(fin(), '4321')
+    use(device()); await uploadBackup(k, { v: 'real' }); markEdited()
+    const reseed = () => { localStorage.removeItem('medasist.sync'); return { v: 'demo' } } // what load() does
+    expect(await autoBackup(k, reseed).catch(isNewerCopy)).toBe(true)
+    expect((await downloadBackup(k)).data).toEqual({ v: 'real' })
+  })
+  it('saves started together do not refuse each other, and a change made during a save is sent', async () => {
+    const k = await deriveKeys(fin(), '4321')
+    use(device())
+    await Promise.all([1, 2, 3].map((v) => uploadBackup(k, { v })))
+    let v = 4
+    markEdited(); await autoBackup(k, () => { const now = v; v = 5; markEdited(); return { v: now } })
+    await autoBackup(k, () => ({ v }))
+    expect((await downloadBackup(k)).data).toEqual({ v: 5 })
+  })
+  it('taking a copy for one FIN makes the browser forget what other FINs had saved', async () => {
+    const a = await deriveKeys(fin(), '4321'), b = await deriveKeys(fin(), '4321')
+    use(device()); await uploadBackup(b, { of: 'b' })
+    use(device()); await uploadBackup(a, { of: 'a' })
+    await openBackup(b, () => true, true)
+    expect(await autoBackup(a, () => ({ of: 'b' })).catch(isNewerCopy)).toBe(true)
   })
 })
 

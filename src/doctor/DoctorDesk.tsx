@@ -1,3 +1,4 @@
+import { localNow } from '../nurse/nurse'
 import { useState } from 'react'
 import type { DialysisReading, Member, Notice } from '../types'
 import { NOTE_TYPES, addNote, dashboard, editNote, type ClinicalNote, type NoteError } from './doctor'
@@ -58,7 +59,7 @@ export function ClinicalNotes({ memberId, notes, me, onChange }: { memberId: str
       <ul>
         {mine.map((n) => (
           <li key={n.id}>
-            <b>{n.at.slice(0, 10)}</b> · {n.type} · {n.by}{n.version > 0 ? ` · düzəliş v${n.version}` : ''}
+            <b>{localNow(new Date(n.at)).slice(0, 10)}</b> · {n.type} · {n.by}{n.version > 0 ? ` · düzəliş v${n.version}` : ''}
             {editing?.id === n.id ? (
               <>
                 <label>Qeydi düzəlt <textarea value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} /></label>
