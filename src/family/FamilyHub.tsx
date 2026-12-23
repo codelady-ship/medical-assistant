@@ -102,7 +102,7 @@ export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, 
           <label>{tx('Saat')} <input type="time" value={ev.time ?? ''} onChange={(e) => setEv({ ...ev, time: e.target.value })} /></label>
           <label>{tx('Növ')} <select value={ev.kind} onChange={(e) => setEv({ ...ev, kind: e.target.value as CalKind })}>
             {CAL_KINDS.map((k) => <option key={k} value={k}>{tx(k)}</option>)}</select></label>
-          {evErr.length > 0 && <ul className="errors" role="alert">{evErr.map((p) => <li key={p}>{tx(PROBLEM[p])}</li>)}</ul>}
+          {evErr.length > 0 && <div role="alert"><ul className="errors">{evErr.map((p) => <li key={p}>{tx(PROBLEM[p])}</li>)}</ul></div>}
           <button className="primary" onClick={addEvent}>{tx('Təqvimə əlavə et')}</button>
         </fieldset>
       </div>
@@ -128,7 +128,7 @@ export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, 
           <label>{tx('Növ')} <select value={doc.kind} onChange={(e) => setDoc({ ...doc, kind: e.target.value as DocKind })}>
             {DOC_KINDS.map((k) => <option key={k} value={k}>{tx(k)}</option>)}</select></label>
           <label>{tx('Qeyd')} <input value={doc.note ?? ''} maxLength={500} onChange={(e) => setDoc({ ...doc, note: e.target.value })} /></label>
-          {docErr.length > 0 && <ul className="errors" role="alert">{docErr.map((p) => <li key={p}>{tx(PROBLEM[p])}</li>)}</ul>}
+          {docErr.length > 0 && <div role="alert"><ul className="errors">{docErr.map((p) => <li key={p}>{tx(PROBLEM[p])}</li>)}</ul></div>}
           <button className="primary" onClick={addDoc}>{tx('Sənədi əlavə et')}</button>
           <p className="hint">{tx('Fayl yükləmə server (şifrəli saxlama) qoşulandan sonra əlavə olunacaq; indi yalnız qeyd saxlanır.')}</p>
         </fieldset>

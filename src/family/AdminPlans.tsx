@@ -46,7 +46,7 @@ export function AdminPlans({ config, onSave, today }: { config: PlanConfig[]; on
         </table>
       </div>
       {Object.entries(err).map(([plan, p]) => (
-        <ul key={plan} className="errors" role="alert">{p.map((x) => <li key={x}>{TITLE[plan as keyof typeof TITLE]}: {PROBLEM[x]}</li>)}</ul>
+        <div key={plan} role="alert"><ul className="errors">{p.map((x) => <li key={x}>{TITLE[plan as keyof typeof TITLE]}: {PROBLEM[x]}</li>)}</ul></div>
       ))}
       <button className="primary big" onClick={save}>Yadda saxla</button>
       {saved && <p role="status">Saxlanıldı.</p>}
