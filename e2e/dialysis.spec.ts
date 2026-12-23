@@ -91,6 +91,19 @@ test('fluid that is not a number is refused at its field; a session typed again 
   await expect(page.locator('.alertbox.danger')).toHaveCount(0)
 })
 
+test('a session needs a date; the message goes away after the correction', async ({ page }) => {
+  await openDemoMember(page)
+  await page.locator('#d').fill('')
+  const chat = page.locator('.chatentry')
+  await chat.locator('#chatmsg').fill('Çəki əvvəl 63 sonra 61; təzyiq əvvəl 200/110 sonra 130/80; nəbz 76')
+  await chat.getByRole('button', { name: 'Oxu' }).click()
+  await chat.getByRole('button', { name: 'Təsdiq et və saxla' }).click()
+  await expect(chat.getByRole('alert')).toContainText('Tarixi düzgün yazın')
+  // the message goes away when the entry is corrected
+  await page.locator('#d').fill('2026-12-01')
+  await expect(chat.getByRole('alert')).toHaveCount(0)
+})
+
 test('chat entry: preview, missing fields block saving, confirm saves, edit fills the form', async ({ page }) => {
   await openDemoMember(page)
   const chat = page.locator('.chatentry')

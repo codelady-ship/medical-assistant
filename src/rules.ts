@@ -1,4 +1,4 @@
-import { latest, previousSession } from './dialysis/quick'
+import { isSessionDate, latest, previousSession } from './dialysis/quick'
 import type { HistoryEvent, PsychCheck } from './types'
 import type { Alert, DialysisReading, Level } from './types'
 
@@ -71,11 +71,16 @@ export function worst(alerts: Alert[]): Level {
   return 'ok'
 }
 
+export const UNDATED = 'Tarixi yazılmamış seansda siqnal var — bu, son seans ola bilər'
+
 /** Üzvün son ölçməsi üçün siqnallar */
 export function latestAlerts(readings: DialysisReading[], L?: Limits, source?: string): Alert[] {
   const last = latest(readings)
   if (!last) return []
-  return checkReading(last, previousSession(readings, last), L, source)
+  // A saved session without a real date may be the newest one, so its alerts are always shown, never hidden behind "Normal"
+  const undated = readings.filter((r) => !isSessionDate(r.date)).flatMap((r) => checkReading(r, undefined, L, source))
+  const note: Alert[] = undated.length ? [{ level: worst(undated), text: UNDATED }] : []
+  return [...note, ...undated, ...(isSessionDate(last.date) ? checkReading(last, previousSession(readings, last), L, source) : [])]
 }
 
 

@@ -1,4 +1,5 @@
 import type { DialysisReading } from '../types'
+import { isDate } from '../family/family'
 import { FIELD_KEYS, type FieldKey } from './draft'
 
 /**
@@ -10,14 +11,17 @@ import { FIELD_KEYS, type FieldKey } from './draft'
 export type FormKey = FieldKey
 export const ORDER: readonly FormKey[] = FIELD_KEYS
 
-/** The newest session; when several have the same date, the last one entered. */
+/** False for an empty or impossible date, also for a half-typed year such as 0026: it would sort as the oldest session. */
+export const isSessionDate = (date: string) => isDate(date) && date >= '1900'
+
+/** The newest session; when several have the same date, the last one entered. One without a real date counts only if there is no other. */
 export function latest(readings: DialysisReading[]): DialysisReading | undefined {
-  return [...readings].sort((a, b) => a.date.localeCompare(b.date)).pop()
+  return readings.filter((r) => isSessionDate(r.date)).sort((a, b) => a.date.localeCompare(b.date)).pop() ?? readings.at(-1)
 }
 
 /** The session before `r`: strictly earlier dates only, so a session typed again is never compared with its first version. */
 export const previousSession = (readings: DialysisReading[], r: DialysisReading): DialysisReading | undefined =>
-  latest(readings.filter((x) => x.memberId === r.memberId && x.date < r.date))
+  latest(readings.filter((x) => x.memberId === r.memberId && isSessionDate(x.date) && isSessionDate(r.date) && x.date < r.date))
 
 const usable = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 

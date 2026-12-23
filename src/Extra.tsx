@@ -98,7 +98,7 @@ export function DoctorSummary({ member, readings, psych, limits }: { member: Mem
         <ol className="timeline">
           {events.map((e, i) => (
             <li key={i} className={e.level}>
-              <span className="tdate">{e.date}</span>
+              <span className="tdate">{e.date || 'tarixsiz'}</span>
               <span className={'badge ' + e.level}>{e.kind}</span>
               <span>{e.text}</span>
             </li>

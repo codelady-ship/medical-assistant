@@ -29,7 +29,8 @@ export function upcoming(events: CalEvent[], ids: string[], from: string): CalEv
 
 export const CAL_KINDS: CalKind[] = ['dializ', 'görüş', 'analiz', 'dərman', 'digər']
 export const DOC_KINDS: DocKind[] = ['analiz', 'epikriz', 'resept', 'sığorta', 'digər']
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'))
+/** A real calendar date: 2026-02-31 is not one. */
+export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s
 
 export type HubProblem = 'member' | 'title' | 'date' | 'time' | 'kind' | 'future' | 'past'
 

@@ -45,6 +45,7 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
+import { validBirthYear } from './memberData'
 import { cancelReading, hasConsent, liveReadings, markNotices, localNow, mayConsent, type NurseData } from './nurse/nurse'
 import { hasGrant } from './psychology/psych'
 import { checkPin } from './pin'
@@ -501,6 +502,7 @@ function AddMember({ onSave, onCancel, existingFins }: {
     if (!name.trim()) return setErr('Adı yazın')
     if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır')
     if (existingFins.includes(f)) return setErr('Bu FİN kod artıq əlavə edilib')
+    if (year && !validBirthYear(year, today())) return setErr('Doğum ilini düzgün yazın (məs. 1950)')
     onSave({ id: uid(), name: name.trim(), fin: f, birthYear: Number(year) || undefined, condition: 'dializ' })
   }
   return (
@@ -558,6 +560,7 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
   range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
   bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
+  date: 'Tarixi düzgün yazın',
   future: 'Tarix gələcəkdə ola bilməz',
   number: 'Maye çəkilməsini yalnız rəqəmlə yazın (məs. 2,1) və ya boş saxlayın',
 }
@@ -668,7 +671,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
             <button type="button" className="draftclear" onClick={discardDraft}>{confirmClear ? t('draft.confirm') : t('draft.clear')}</button>
           )}
           <label htmlFor="d">{tx('Tarix')}</label>
-          <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input id="d" type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); setChatErr('') }} />
           {last && (
             <button type="button" className="big copylast" onClick={copyLast}>{tx('↺ Boş xanalara son seansın rəqəmlərini köçür ({date})', { date: last.date })}</button>
           )}
@@ -680,7 +683,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
                 <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
                   aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : '', k === 'ufLiters' && ufError ? 'uf-err' : ''].filter(Boolean).join(' ') || undefined}
                   aria-invalid={k === 'ufLiters' && ufError ? true : undefined}
-                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
+                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false); setErr('') }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
@@ -714,7 +717,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       )}
 
       {canEdit && (
-        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={setChatText}
+        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={(s) => { setChatText(s); setChatErr('') }}
           onConfirm={(d) => {
             const problem = save(d, !!d.feelsBad, '')
             setChatErr(problem ?? '')
@@ -722,7 +725,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           }}
           onEdit={(d) => {
             setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
-            setCopied([]); setConfirmCopy(false)
+            setCopied([]); setConfirmCopy(false); setErr(''); setChatErr('')
             setFeelsBad(!!d.feelsBad)
             document.getElementById('weightBefore')?.focus()
           }} />
@@ -754,7 +757,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               const lvl = worst(checkReading(r, previousSession(readings, r), limits.L, limits.source))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
+                  <td>{r.date || '—'}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
                   <td>{r.pulse}</td><td>{r.ufLiters == null ? '—' : `${r.ufLiters} L`}</td>
                   <td>{tx(isReviewed(r) ? 'həkim' : 'yox')}</td>

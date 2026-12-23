@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPsych, checkReading, DEMO_LIMITS, history, latestAlerts, worst } from './rules'
+import { checkPsych, checkReading, DEMO_LIMITS, history, latestAlerts, UNDATED, worst } from './rules'
 import type { DialysisReading, PsychCheck } from './types'
 
 const reading = (over: Partial<DialysisReading> = {}): DialysisReading => ({
@@ -72,6 +72,18 @@ describe('worst / latestAlerts / history', () => {
     // the last one entered is the latest
     expect(latestAlerts([...list, reading({ id: 'd', date: '2026-12-03', weightBefore: 64 })])[0].level).toBe('danger')
     expect(latestAlerts([...list, reading({ id: 'e', date: '2026-12-05', weightBefore: 63.5 })])).toMatchObject([{ level: 'danger' }]) // 63.5 - 60, the retyped weight
+  })
+
+  it.each(['', '0026-12-20', 'abc'])('a dangerous session saved with the date "%s" is never hidden behind "Normal"', (date) => {
+    const bad = reading({ id: 'x', date, sysBefore: 200, diaBefore: 110 }); const ok = reading({ id: 'a', date: '2026-12-01' })
+    for (const list of [[bad], [bad, ok], [ok, bad]]) {
+      expect(worst(latestAlerts(list))).toBe('danger')
+      expect(latestAlerts(list).map((a) => a.text)).toEqual([UNDATED, 'Təzyiq yüksəkdir (əvvəl: 200)'])
+      expect(history(list, [])).toMatchObject([{ level: 'danger' }])
+    }
+    expect(latestAlerts([{ ...bad, sysBefore: 130 }, ok])).toEqual([])
+    // its weight is never used as the previous session
+    expect(latestAlerts([{ ...bad, sysBefore: 130, weightAfter: 50 }, ok])).toEqual([])
   })
 
   it('history merges physical and psychological events newest first', () => {

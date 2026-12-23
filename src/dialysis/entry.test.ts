@@ -16,6 +16,7 @@ describe('dialysis entry validation (mirrors the API)', () => {
     expect(validate({ ...ok, ufLiters: 25 }, '2026-12-01', '2026-12-07')).toContainEqual({ field: 'ufLiters', code: 'range' })
     expect(validate(ok, '2026-12-08', '2026-12-07')).toContainEqual({ code: 'future' })
   })
+  it.each(['', 'abc', '2026-02-31', '0026-12-01'])('requires a real date: "%s"', (date) => expect(validate(ok, date, '2026-12-07')).toEqual([{ code: 'date' }]))
   it('refuses a measured fluid that is not a number, although it is optional', () => {
     expect(validate({ ...ok, ufLiters: num('2 L') }, '2026-12-01', '2026-12-07')).toEqual([{ field: 'ufLiters', code: 'number' }])
     expect(validate({ ...ok, ufLiters: num('') }, '2026-12-01', '2026-12-07')).toEqual([])

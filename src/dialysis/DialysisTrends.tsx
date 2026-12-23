@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import type { DialysisReading } from '../types'
 import { TrendChart } from './TrendChart'
+import { isSessionDate } from './quick'
 import { compare, METRICS, type Metric } from './trends'
 
 const L = {
@@ -14,7 +15,8 @@ const L = {
 
 const sign = (n?: number) => (n === undefined ? '—' : n > 0 ? `+${n}` : String(n))
 
-export function DialysisTrends({ readings }: { readings: DialysisReading[] }) {
+export function DialysisTrends({ readings: all }: { readings: DialysisReading[] }) {
+  const readings = all.filter((r) => isSessionDate(r.date)) // a session without a date has no place on a time line; the history table shows it
   const { lang, tx } = useI18n()
   const t = L[lang]
   const [metric, setMetric] = useState<Metric>('weight')

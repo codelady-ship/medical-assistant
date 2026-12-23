@@ -2,6 +2,7 @@
 // with preview + confirmation (B137). The reader is NOT AI; nothing is saved without confirmation.
 import { localNow } from '../nurse/nurse'
 import type { DialysisReading } from '../types'
+import { isSessionDate } from './quick'
 
 export type Draft = Partial<Pick<DialysisReading,
   'weightBefore' | 'weightAfter' | 'sysBefore' | 'diaBefore' | 'sysAfter' | 'diaAfter' | 'pulse' | 'ufLiters'>> & { feelsBad?: boolean }
@@ -13,7 +14,7 @@ const RANGES: Record<string, [number, number]> = {
   diaBefore: [20, 200], diaAfter: [20, 200], pulse: [20, 250], ufLiters: [0, 10],
 }
 
-export type Problem = { field?: string; code: 'required' | 'range' | 'bp' | 'future' | 'number' }
+export type Problem = { field?: string; code: 'required' | 'range' | 'bp' | 'future' | 'number' | 'date' }
 
 /** Same rules as the API (DialysisController/Validation): data-entry checks, not clinical limits. */
 export function validate(d: Draft, date: string, today = localNow().slice(0, 10)): Problem[] {
@@ -26,7 +27,8 @@ export function validate(d: Draft, date: string, today = localNow().slice(0, 10)
   }
   if (d.sysBefore !== undefined && d.diaBefore !== undefined && d.sysBefore <= d.diaBefore) out.push({ field: 'sysBefore', code: 'bp' })
   if (d.sysAfter !== undefined && d.diaAfter !== undefined && d.sysAfter <= d.diaAfter) out.push({ field: 'sysAfter', code: 'bp' })
-  if (date > today) out.push({ code: 'future' })
+  if (!isSessionDate(date)) out.push({ code: 'date' }) // an empty date would hide the session behind older ones
+  else if (date > today) out.push({ code: 'future' })
   return out
 }
 

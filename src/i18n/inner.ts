@@ -110,6 +110,8 @@ const EN: Record<string, string> = {
   'Demo: ödəniş hələ qoşulmayıb, "Seç" dərhal aktivləşdirir.': 'Demo: payment is not connected yet, “Choose” activates it at once.',
   // medical history
   'Tibbi tarixçə (keçmiş xəstəliklər, müalicələr)': 'Medical history (past illnesses and treatment)', 'Pasiyent həkimə deməsə də, burada yazılan hər şey resept yoxlamasında nəzərə alınır.': 'Everything written here is used in the prescription check, even if the patient does not tell the doctor.',
+  'Tarixi il-ay kimi yazın (məs. 2025-03); gələcək tarix olmaz': 'Enter the date as year-month (e.g. 2025-03), not in the future', 'Bu dərman artıq siyahıdadır': 'This medicine is already on the list', 'Doğum ilini düzgün yazın (məs. 1950)': 'Enter a correct year of birth (e.g. 1950)',
+  'Tarixi yazılmamış seansda siqnal var — bu, son seans ola bilər': 'A session saved without a date has an alert; it may be the latest one',
   'Qeyd yoxdur.': 'No entries.', 'Tarix (il-ay)': 'Date (year-month)', 'Nə olub': 'What happened', 'Orqan (istəyə görə)': 'Organ (optional)', '+ Əlavə et': '+ Add',
   'Hazırda qəbul etdiyi dərmanlar': 'Medicines taken now', 'Yoxdur.': 'None.', '{name} sil': 'Delete {name}', 'Dərman adı': 'Medicine name', '+ Dərman': '+ Medicine',
   'Mədə xorası, müalicə alıb': 'Stomach ulcer, treated', 'mədə': 'stomach',
