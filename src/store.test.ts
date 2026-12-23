@@ -29,6 +29,12 @@ it('the demo calendar always has plans ahead of today', () => {
   vi.useRealTimers()
 })
 
+it('a damaged calendar entry without a title never replaces the saved data with the demo', () => {
+  const db = load()
+  save({ ...db, members: [{ ...db.members[0], name: 'Test' }], calendar: [{ id: 'c1', date: '2020-01-01' } as unknown as DB['calendar'][0]] })
+  expect(load().members[0].name).toBe('Test')
+})
+
 describe('subscriptions', () => {
   it('adds one month or one year', () => {
     expect(addPlan('2026-01-15', 'monthly')).toBe('2026-02-15')

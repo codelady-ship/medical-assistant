@@ -90,7 +90,7 @@ const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOSt
 
 /** Demo data saved earlier: its two demo plans move ahead again once they are past. Plans people added are never touched. */
 const freshDemo = (c: CalEvent): CalEvent => {
-  const days = c.title.endsWith('(demo)') ? ({ c1: 2, c2: 5 } as Record<string, number>)[c.id] : undefined
+  const days = c.title?.endsWith('(demo)') ? ({ c1: 2, c2: 5 } as Record<string, number>)[c.id] : undefined
   return days && c.date < today() ? { ...c, date: ahead(days) } : c
 }
 
