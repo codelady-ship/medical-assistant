@@ -5,7 +5,7 @@ import { ArticleCard, Incomplete, type Article, type Result } from './Research'
 import { today, uid } from './store'
 import { gad2, phq2 } from './rules'
 import { crisisWords } from './urgent'
-import { isVerifiedPro } from './directory/directory'
+import { isSuspended, isVerifiedPro } from './directory/directory'
 import { hasGrant, type PsychData } from './psychology/psych'
 
 /** Changes the session as it is now, so a late AI answer cannot bring back older fields (for example withdrawn sharing). */
@@ -387,9 +387,9 @@ export function PsychologistView({ sessions, members, history, psych, pros, gran
   const f = q.trim().toUpperCase()
   // A psychologist must be verified, and needs the patient's own permission for everything except the shared sessions (the doctor's FIN lookup: known gap).
   const isPsy = me.role === 'psixoloq'
-  const allowed = !isPsy || isVerifiedPro(pros, me.fin)
+  const allowed = isPsy ? isVerifiedPro(pros, me.fin) : !isSuspended(pros, me.fin)
   const shared = sessions.filter((s) => allowed && s.ownerFin === f && s.shared).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-  const member = members.find((m) => m.fin === f && (!isPsy || (allowed && hasGrant(grants, m.id, me.fin, 'psychology'))))
+  const member = members.find((m) => m.fin === f && allowed && (!isPsy || hasGrant(grants, m.id, me.fin, 'psychology')))
   const meds = member && (!isPsy || hasGrant(grants, member.id, me.fin, 'medicines')) ? member.meds ?? [] : []
   const events = member ? history.filter((e) => e.memberId === member.id).sort((a, b) => b.date.localeCompare(a.date)) : []
   const checks = member ? psych.filter((c) => c.memberId === member.id).sort((a, b) => b.date.localeCompare(a.date)) : []

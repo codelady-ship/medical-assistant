@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { StockUpload } from '../care/StockUpload'
 import type { Prescription } from '../rx/prescriptions'
 import { num } from '../num'
+import { localNow } from '../nurse/nurse'
 import { AMOUNT, DEMO_PHARMACIES, SUPPLY_TEXT, allowedTotal, dispense, dispensed, isAmount, issueQr, move, nextMoves, resolve, type PharmacyData, type SupplyStatus } from './pharmacy'
 
 const id = () => Math.random().toString(36).slice(2, 10)
@@ -33,7 +34,7 @@ export function RxQr({ rx, data, canIssue, onChange }: { rx: Prescription; data:
           <figcaption>{tx('Kod:')} <code data-testid="qr-text">{live.token}</code> · {tx('{date}-dək', { date: new Date(live.expiresAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az') })}</figcaption>
         </figure>
       )}
-      <p className="hint">{tx('Verilib:')} {dispensed(data, rx.id)} / {allowedTotal(rx)}{given.length > 0 && ` · ${given.map((g) => `${g.at.slice(0, 10)} (${g.qty})`).join(', ')}`}</p>
+      <p className="hint">{tx('Verilib:')} {dispensed(data, rx.id)} / {allowedTotal(rx)}{given.length > 0 && ` · ${given.map((g) => `${localNow(new Date(g.at)).slice(0, 10)} (${g.qty})`).join(', ')}`}</p>
     </div>
   )
 }
