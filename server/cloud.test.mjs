@@ -90,6 +90,13 @@ describe('an old device and newer data', () => {
     await put(OWNER, { savedAt: null, sent: 'lost', iv: 'next', blob: 'next' })
     expect(store.get(`backup:${id}`).blob).toBe('next')
   })
+  it('any of several unanswered uploads is recognised', async () => {
+    await put(OWNER, { savedAt: null, iv: 'a' })
+    await put(OWNER, { savedAt: null, sent: ['a', 'b'], iv: 'c', blob: 'mine' })
+    expect(store.get(`backup:${id}`).blob).toBe('mine')
+    await expect(put(OWNER, { savedAt: null, sent: ['a', 'b'] })).rejects.toMatchObject({ code: 409 })
+    await expect(put(OWNER, { savedAt: null, sent: { a: 1 } })).rejects.toMatchObject({ code: 409 })
+  })
   it('the wrong PIN learns nothing about versions; malformed savedAt is refused', async () => {
     await put()
     await expect(put(OTHER, { savedAt: null })).rejects.toMatchObject({ code: 403 })

@@ -54,7 +54,7 @@ export async function checkAuth(rec, id, auth) {
 
 export const cloudRoutes = {
   /** `savedAt`: cihazın bildiyi son nüsxənin vaxtı (null = heç birini görməyib); server başqasını saxlayırsa → 409.
-   *  `sent`: cavabı itmiş əvvəlki yazının iv-si — serverdəki nüsxə odursa, cihazın özününküdür.
+   *  `sent`: cavabı itmiş əvvəlki yazıların iv-ləri (siyahı və ya bir mətn) — serverdəki nüsxə onlardan biridirsə, cihazın özününküdür.
    *  `savedAt` ümumiyyətlə yoxdursa (yeniləmədən əvvəl açılmış səhifə), əvvəlki kimi qəbul olunur. */
   '/api/backup/put': async ({ id, auth, iv, blob, resume, savedAt: known, sent }) => {
     if (!auth || typeof iv !== 'string' || !iv || iv.length > 64 || typeof blob !== 'string') throw err(400, 'məlumat natamamdır')
@@ -63,7 +63,7 @@ export const cloudRoutes = {
     if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
     return change(id, auth, ({ rec, off, log }) => {
       if (off && resume !== true) return { writes: [[B(id), null]], done: () => { throw gone() } } // köhnə qalıq varsa, silinir
-      if (!off && rec && known !== undefined && rec.savedAt !== known && !(sent && rec.iv === sent)) throw newer()
+      if (!off && rec && known !== undefined && rec.savedAt !== known && ![sent].flat().slice(-20).includes(rec.iv)) throw newer()
       const savedAt = new Date().toISOString()
       const writes = [[B(id), { verifier: sha(auth), iv, blob, savedAt }]]
       if (off) writes.push([D(id), { log: [...log.slice(0, -1), { ...log.at(-1), resumedAt: savedAt }] }])

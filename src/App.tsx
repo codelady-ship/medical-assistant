@@ -12,10 +12,11 @@ import { latest, nextField, prefillInto, previousSession, type FormKey } from '.
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
-import { activeSub, addPlan, canSee, DAMAGED_NOTICE, isValidFin, KEY, load, normFin, save as store, today, uid, type DB } from './store'
+import { activeSub, addPlan, canSee, DAMAGED_NOTICE, deleteDamaged, isLocalData, isValidFin, KEY, load, normFin, readCopy, save as store, today, uid, type DB } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import DataNote from './DataNote'
+import { DamagedDelete } from './DamagedDelete'
 import Advisor from './Advisor'
 import Hero from './Hero'
 import { useReveal } from './reveal'
@@ -27,7 +28,7 @@ import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
 import { PinLogin, type Restored, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
-import { adoptedCopy, autoBackup, deleteBackup, deriveKeys, isBackupOff, isNewerCopy, keysFromRaw, markEdited, openBackup, uploadBackup, type CloudKeys } from './cloud'
+import { adoptedCopy, autoBackup, backupExists, deleteBackup, deriveKeys, isBackupOff, isNewerCopy, keysFromRaw, markEdited, openBackup, replaceCopy, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
@@ -99,18 +100,19 @@ export default function App() {
   const [pinChanged, setPinChanged] = useState(false) // server bu PIN-i qəbul etmir: təkrar cəhd sahibi bloklayardı
   const [opened, setOpened] = useState(false) // the server copy was looked at after sign-in; nothing is sent before that
   const [newer, setNewer] = useState<'' | 'ask' | 'busy' | 'failed'>('') // another device saved newer data: saving stops until the person decides
+  const [keepAt, setKeepAt] = useState<string | null>(null) // the server copy that the data of this device would replace: waits for "yes"
   const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
-  const replaceData = (data: unknown) => { const d = load(JSON.stringify(data)); const ok = save(d); if (ok) setDb(d); return ok }
+  const replaceData = (data: unknown) => { const d = readCopy(data); if (!d || !save(d)) return false; setDb(d); return true }
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
   const login = (fin: string, role: Role, k: CloudKeys, restored?: Restored) => {
     const taken = !!restored && replaceData(restored.data)
     if (taken) adoptedCopy(fin, restored.savedAt)
-    setOpened(taken); setNewer(''); setBackupOff(false); setPinChanged(false); setCloudAt(taken ? restored.savedAt : ''); setKeys(k); setUser({ fin, role })
+    setOpened(taken); setNewer(''); setKeepAt(null); setBackupOff(false); setPinChanged(false); setCloudAt(taken ? restored.savedAt : ''); setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
-  const logout = () => { setUser(null); setKeys(null); setOpened(false); setNewer(''); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
+  const logout = () => { setUser(null); setKeys(null); setOpened(false); setNewer(''); setKeepAt(null); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
 
   // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
   useEffect(() => {
@@ -143,7 +145,7 @@ export default function App() {
   useEffect(() => {
     if (!keys || opened) return
     let stale = false
-    openBackup(keys, takeCopy(keys)).then((r) => { if (stale) return; if (r.state === 'newer') setNewer('ask'); else if ('savedAt' in r) setCloudAt(r.unsent ? '' : r.savedAt) })
+    openBackup(keys, takeCopy(keys), false, isLocalData).then((r) => { if (stale) return; if (r.state === 'newer') setNewer('ask'); else if ('savedAt' in r) setCloudAt(r.unsent ? '' : r.savedAt) })
       .catch((e) => { if (!stale) backupError(e) }).finally(() => { if (!stale) setOpened(true) })
     return () => { stale = true }
   }, [keys, opened])
@@ -168,6 +170,19 @@ export default function App() {
       if ((e as { status?: number }).status === 403) { setNewer(''); backupError(e) } else setNewer('failed')
     }
   }
+
+  // "Keep the data of this device": first which copy it would replace, then, after a yes, exactly that copy. If another device saves
+  // in between, the server refuses and the question comes back.
+  const askKeep = async () => {
+    if (!keys) return
+    setNewer('busy')
+    try {
+      const { savedAt } = await backupExists(keys.fin)
+      if (liveKeys.current !== keys) return
+      if (savedAt) { setKeepAt(savedAt); setNewer('ask') } else setNewer('') // the copy is gone: saving goes on as usual
+    } catch { if (liveKeys.current === keys) setNewer('failed') }
+  }
+  const keepLocal = () => { if (keys && keepAt) replaceCopy(keys.fin, keepAt); setKeepAt(null); setCloudAt(''); setNewer('') }
 
   // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə (dəyişiklik yoxdursa, heç nə göndərilmir)
   useEffect(() => {
@@ -291,7 +306,10 @@ export default function App() {
         {damaged && (
           <section className="alertbox warn" role="alert">
             <p>{t('save.damaged')}</p>
-            <button className="big" onClick={() => { localStorage.removeItem(DAMAGED_NOTICE); setDamaged(false) }}>{t('save.understood')}</button>
+            <div className="row">
+              <button className="big" onClick={() => { localStorage.removeItem(DAMAGED_NOTICE); setDamaged(false) }}>{t('save.understood')}</button>
+              <DamagedDelete onDone={() => setDamaged(false)} />
+            </div>
           </section>
         )}
         {/* fixed: it must be seen wherever on the page the change was made */}
@@ -299,9 +317,19 @@ export default function App() {
         {user && newer && (
           <section className="alertbox warn" role="alert" aria-labelledby="newer-h">
             <h2 id="newer-h">{t('sync.title')}</h2>
-            <p>{t('sync.text')}</p>
+            <p id="newer-p">{keepAt ? t('sync.keepAsk', { date: new Date(keepAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ') }) : t('sync.text')}</p>
             {newer === 'failed' && <p className="error">{t('backup.error')}</p>}
-            <button className="primary big" disabled={newer === 'busy'} onClick={loadNewer}>{t(newer === 'busy' ? 'backup.busy' : 'sync.load')}</button>
+            {keepAt ? (
+              <div className="row" role="group" aria-labelledby="newer-p">
+                <button className="big" autoFocus onClick={() => setKeepAt(null)}>{t('backup.cancel')}</button>
+                <button className="primary big" onClick={keepLocal}>{t('sync.keepYes')}</button>
+              </div>
+            ) : (
+              <div className="row">
+                <button className="primary big" disabled={newer === 'busy'} onClick={loadNewer}>{t(newer === 'busy' ? 'backup.busy' : 'sync.load')}</button>
+                <button className="big" disabled={newer === 'busy'} onClick={askKeep}>{t('sync.keep')}</button>
+              </div>
+            )}
           </section>
         )}
         {user && keys && screen.name === 'link' && (
@@ -311,7 +339,7 @@ export default function App() {
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           keys={user && !pinChanged ? keys : null} backup={user && keys ? {
             off: backupOff,
-            onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setNewer(''); setCloudAt('') } },
+            onDelete: async () => { await deleteBackup(keys); deleteDamaged(); setDamaged(false); if (liveKeys.current === keys) { setBackupOff(true); setNewer(''); setKeepAt(null); setCloudAt('') } },
             onResume: async () => { const r = await uploadBackup(keys, db, true).catch((e) => { if (isNewerCopy(e) && liveKeys.current === keys) { setBackupOff(false); setNewer('ask') } throw e }); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
           } : undefined} />}
 

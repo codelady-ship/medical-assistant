@@ -15,6 +15,7 @@ const use = (d: ReturnType<typeof device>) => vi.stubGlobal('localStorage', d)
 
 let server: http.Server
 let loseAnswer = false
+let offline = false
 const seen: string[] = []
 
 beforeAll(async () => {
@@ -24,7 +25,9 @@ beforeAll(async () => {
   const realFetch = globalThis.fetch
   use(device())
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (offline) throw new TypeError('network')
     seen.push(String(init?.body ?? ''))
+    if (url === '/api/backup/get') expect(init?.signal).toBeInstanceOf(AbortSignal) // it holds the lock of all tabs
     const r = await realFetch(base + url, init)
     if (loseAnswer) { loseAnswer = false; throw new TypeError('network') }
     return r
@@ -181,6 +184,30 @@ describe('two devices with the same FIN and PIN', () => {
     await expect(autoBackup(k, () => ({ v: 4 }))).rejects.toThrow('Serverlə əlaqə yoxdur')
     expect(await openBackup(k, none)).toMatchObject({ state: 'same' })
     expect((await downloadBackup(k)).data).toEqual({ v: 4 })
+  })
+  it('a lost answer followed by failed saves is still our own copy, on the next save and on opening', async () => {
+    const k = await deriveKeys(fin(), '4321')
+    use(device()); await uploadBackup(k, { v: 1 })
+    const lostThenOffline = async (v: number) => {
+      markEdited(); loseAnswer = true
+      await expect(autoBackup(k, () => ({ v }))).rejects.toThrow()
+      offline = true
+      for (let i = 1; i < 4; i++) { markEdited(); await expect(autoBackup(k, () => ({ v: v + i }))).rejects.toThrow() }
+      offline = false
+    }
+    await lostThenOffline(2)
+    await autoBackup(k, () => ({ v: 5 }))
+    await lostThenOffline(6)
+    expect(await openBackup(k, none)).toMatchObject({ state: 'same', unsent: true })
+    await autoBackup(k, () => ({ v: 9 }))
+    expect((await downloadBackup(k)).data).toEqual({ v: 9 })
+  })
+  it('data that turns out damaged during a save is not sent over a known copy', async () => {
+    const k = await deriveKeys(fin(), '4321')
+    use(device()); await uploadBackup(k, { v: 'real' }); markEdited()
+    const reseed = () => { localStorage.removeItem('medasist.sync'); return { v: 'demo' } } // what load() does
+    expect(await autoBackup(k, reseed).catch(isNewerCopy)).toBe(true)
+    expect((await downloadBackup(k)).data).toEqual({ v: 'real' })
   })
   it('saves started together do not refuse each other, and a change made during a save is sent', async () => {
     const k = await deriveKeys(fin(), '4321')

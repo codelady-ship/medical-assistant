@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { isValidFin, normFin } from './store'
+import { hasUnsentData, isValidFin, normFin } from './store'
 import { useI18n } from './i18n/I18n'
 import { backupExists, deriveKeys, downloadBackup, keysFromRaw, pollLink, replaceCopy, startLink, type CloudKeys } from './cloud'
 import { ForgotPin } from './recovery/ForgotPin'
@@ -34,6 +34,8 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
   const [cloud, setCloud] = useState<string | null>(null) // serverdə nüsxənin tarixi
   const [found, setFound] = useState<{ pin: string; keys: CloudKeys; copy: Restored } | null>(null) // serverdəki PIN ilə açılan nüsxə, seçim gözləyir
 
+  const cancelWhich = () => { setFound(null); setStep(loadPins()[fin] ? 'pin' : 'fin') }
+
   const next = async () => {
     const f = normFin(fin)
     if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır (hərf və rəqəm). Məsələn: 7XYZ789')
@@ -60,8 +62,8 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
       try {
         const keys = await deriveKeys(fin, p)
         const copy = await downloadBackup(keys)
-        // this browser has its own data and PIN: nothing is replaced until the person chooses
-        if (step === 'server') { setFound({ pin: p, keys, copy }); setPin(''); setStep('which'); return }
+        // this browser has its own PIN, or data (perhaps of another FIN) that is on no server: nothing is replaced until the person chooses
+        if (step === 'server' || hasUnsentData()) { setFound({ pin: p, keys, copy }); setPin(''); setStep('which'); return }
         await rememberPin(fin, p)
         return onLogin(fin, role, keys, copy)
       } catch (e) { setErr((e as Error).message === 'The operation failed for an operation-specific reason' ? 'PIN səhvdir' : (e as Error).message); setPin('') } finally { setBusy('') }
@@ -75,7 +77,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
 
   // #40: the keypad replaces the FIN field, so the focus moves to its title; digits can also be typed on a keyboard
   const head = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { if (step === 'pin' || step === 'new' || step === 'confirm' || step === 'restore' || step === 'server' || step === 'which') head.current?.focus({ preventScroll: true }) }, [step])
+  useEffect(() => { if (step === 'pin' || step === 'new' || step === 'confirm' || step === 'restore' || step === 'server') head.current?.focus({ preventScroll: true }) }, [step])
   const typed = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
     if (/^[0-9]$/.test(e.key)) press(e.key)
@@ -91,7 +93,7 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
         <button role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>{t('login.web')}</button>
       </div>
       {tab === 'web' ? <WebLink onLogin={onLogin} /> : step === 'forgot' ? (
-        <ForgotPin fin={fin} local={!!loadPins()[fin]} onBack={() => { setStep('fin'); setPin(''); setErr('') }} onDone={async (p, keys, savedAt, data) => {
+        <ForgotPin fin={fin} local={!!loadPins()[fin] || hasUnsentData()} onBack={() => { setStep('fin'); setPin(''); setErr('') }} onDone={async (p, keys, savedAt, data) => {
           await rememberPin(fin, p)
           if (savedAt && !data) replaceCopy(fin, savedAt)
           onLogin(fin, role, keys, savedAt && data ? { data, savedAt } : undefined)
@@ -110,12 +112,8 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
           <p className="hint">{tx(role === 'doctor' ? 'Dövlət və özəl klinika həkimləri. Pasiyentin məlumatını FİN kodu ilə açırsınız.' : role === 'psychologist' ? 'Pasiyent paylaşdığı seansları FİN kodu ilə görürsünüz.' : role === 'nurse' ? 'Demo tibb bacısı FİN 4NRS004. Yalnız sizə icazə vermiş xəstəni görürsünüz.' : role === 'pharmacist' ? 'Demo aptek FİN 1APT001. Resepti yalnız pasiyentin QR kodu ilə açırsınız.' : 'Demo: ailə FİN 7XYZ789, xəstə FİN 5ABC123')}</p>
         </>
       ) : step === 'which' && found ? (
-        <>
-          <h2 ref={head} tabIndex={-1}>{t('rec.which')}</h2>
-          <p>{t('pin.whichHint')}</p>
-          <button className="primary big" onClick={async () => { await rememberPin(fin, found.pin); onLogin(fin, role, found.keys, found.copy) }}>{t('rec.useServer')} ({new Date(found.copy.savedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ')})</button>
-          <button className="big" onClick={() => { setFound(null); setStep('pin') }}>{t('pin.keep')}</button>
-        </>
+        <Which savedAt={found.copy.savedAt} hint={t('pin.whichHint')} onKeep={cancelWhich}
+          onTake={async () => { await rememberPin(fin, found.pin); onLogin(fin, role, found.keys, found.copy) }} />
       ) : (
         <div onKeyDown={typed}>
           <button className="linkbtn" onClick={() => { setStep('fin'); setPin(''); setErr('') }}>← {fin}</button>
@@ -145,6 +143,22 @@ export function PinLogin({ onLogin }: { onLogin: Login }) {
   )
 }
 
+/** The server copy would replace the data of this browser: the person decides */
+function Which({ savedAt, hint, onTake, onKeep }: { savedAt: string; hint: string; onTake: () => void; onKeep: () => void }) {
+  const { t, lang } = useI18n()
+  const head = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { head.current?.focus({ preventScroll: true }) }, [])
+  return (
+    <>
+      <h2 ref={head} tabIndex={-1}>{t('rec.which')}</h2>
+      {hasUnsentData() && <p className="alertbox warn">{t('pin.unsent')}</p>}
+      <p>{hint}</p>
+      <button className="primary big" onClick={onTake}>{t('rec.useServer')} ({new Date(savedAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az-AZ')})</button>
+      <button className="big" onClick={onKeep}>{t('pin.keep')}</button>
+    </>
+  )
+}
+
 /** Kompüter: QR və kod göstərir, telefon təsdiqləyəndə avtomatik daxil olur (WhatsApp Web kimi) */
 function WebLink({ onLogin }: { onLogin: Login }) {
   const { t, tx } = useI18n()
@@ -153,6 +167,7 @@ function WebLink({ onLogin }: { onLogin: Login }) {
   const [err, setErr] = useState('')
   const [round, setRound] = useState(0)
   const [retry, setRetry] = useState<(() => void) | null>(null)
+  const [choice, setChoice] = useState<{ savedAt: string; take: () => void } | null>(null) // data that is on no server would be replaced
   const login = useRef(onLogin)
   login.current = onLogin
   useEffect(() => {
@@ -166,8 +181,11 @@ function WebLink({ onLogin }: { onLogin: Login }) {
         const keys = await keysFromRaw(r.fin, r.raw)
         const copy = await downloadBackup(keys).catch((e) => { if (e.status === 404) return undefined; throw e })
         if (stop) return
-        localStorage.setItem('medasist.linked', JSON.stringify({ fin: r.fin, raw: r.raw, role: r.role }))
-        login.current(r.fin, r.role as Role, keys, copy)
+        const enter = () => {
+          localStorage.setItem('medasist.linked', JSON.stringify({ fin: r.fin, raw: r.raw, role: r.role }))
+          login.current(r.fin, r.role as Role, keys, copy)
+        }
+        if (copy && hasUnsentData()) setChoice({ savedAt: copy.savedAt, take: enter }); else enter()
       } catch (e) {
         if (stop) return
         const refused = (e as { status?: number }).status === 403 // the PIN was changed meanwhile: these keys will never work, a new code is needed
@@ -195,6 +213,7 @@ function WebLink({ onLogin }: { onLogin: Login }) {
     return () => { stop = true; clearTimeout(timer) }
   }, [round]) // a language change must not start a new code
 
+  if (choice) return <Which savedAt={choice.savedAt} hint={t('link.whichHint')} onTake={choice.take} onKeep={() => { setChoice(null); setRound((n) => n + 1) }} />
   return (
     <div className="weblink">
       <h2>{tx('Kompüterdə istifadə edin')}</h2>

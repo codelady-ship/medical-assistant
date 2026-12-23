@@ -5,6 +5,8 @@ import type { Key } from './i18n/strings'
 import type { CloudKeys } from './cloud'
 import { RecoverySettings } from './recovery/RecoverySettings'
 import { recoveryEnabled } from './recovery/recovery'
+import { DamagedDelete } from './DamagedDelete'
+import { hasDamaged } from './store'
 import { DeletionRequest } from './deletion/DeletionRequest'
 
 export interface BackupControl { off: boolean; onDelete: () => Promise<void>; onResume: () => Promise<void> }
@@ -37,7 +39,7 @@ function BackupDelete({ off, onDelete, onResume }: BackupControl) {
         : !asking ? <button className="big" autoFocus={cancelled} onClick={() => { setCancelled(false); setMsg(''); setErr(''); setAsking(true) }}>{t('backup.delete')}</button>
           : (
             <div role="group" aria-labelledby="bd-warn">
-              <p id="bd-warn">{t('backup.warn')}{recovery && ` ${t('rec.deleteWarn')}`}</p>
+              <p id="bd-warn">{t('backup.warn')}{recovery && ` ${t('rec.deleteWarn')}`}{hasDamaged() && ` ${t('damaged.also')}`}</p>
               <div className="row">
                 <button className="big" autoFocus disabled={busy} onClick={() => { setCancelled(true); setAsking(false) }}>{t('backup.cancel')}</button>
                 <button className="primary big" disabled={busy} onClick={() => run(onDelete, 'backup.off')}>{t(busy ? 'backup.busy' : 'backup.confirm')}</button>
@@ -66,6 +68,7 @@ export default function DataNote({ onBack, backup, keys }: { onBack: () => void;
           <ul>{s.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
           {s.id === 'pin' && keys && <RecoverySettings keys={keys} />}
           {s.id === 'delete' && backup && <BackupDelete {...backup} />}
+          {s.id === 'delete' && <DamagedDelete />}
           {s.id === 'delete' && <DeletionRequest />}
         </div>
       ))}

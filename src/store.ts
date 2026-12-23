@@ -1,4 +1,4 @@
-import { SYNC } from './cloud'
+import { allSent, SYNC } from './cloud'
 import { emptyPsych, type PsychData } from './psychology/psych'
 import type { Prescription } from './rx/prescriptions'
 import { emptyPharmacy, type PharmacyData } from './pharmacy/pharmacy'
@@ -141,24 +141,43 @@ const LISTS = ['members', 'readings', 'psych', 'subs', 'notices', 'history', 'se
 
 /** Moves unreadable data aside and forgets the known server copies, so the demo data below can never replace a server copy. False: no room. */
 function setAside(raw: string): boolean {
+  localStorage.removeItem(SYNC) // also when there is no room: the demo data is shown then too
   localStorage.removeItem(KEY) // first, so that its room is free
   try {
     localStorage.setItem(DAMAGED + new Date().toISOString(), raw)
     localStorage.setItem(DAMAGED_NOTICE, '1')
-    localStorage.removeItem(SYNC)
     return true
   } catch { localStorage.setItem(KEY, raw); return false }
+}
+
+const damagedKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(DAMAGED))
+export const hasDamaged = () => damagedKeys().length > 0
+export const deleteDamaged = () => [...damagedKeys(), DAMAGED_NOTICE].forEach((k) => localStorage.removeItem(k))
+
+/** A copy from elsewhere; null if it cannot be read */
+export const readCopy = (data: unknown): DB | null => { try { return parse(JSON.stringify(data)) } catch { return null } }
+/** The copy holds the same data as this browser */
+export const isLocalData = (data: unknown) => { const d = readCopy(data); return !!d && JSON.stringify(d) === JSON.stringify(load()) }
+/** This browser holds data that is in no server copy (demo data does not count): it must not be replaced without asking */
+export function hasUnsentData(): boolean {
+  if (allSent()) return false
+  // the dates of the demo plans depend on the day they were made
+  const plain = (d: DB) => JSON.stringify({ ...d, calendar: d.calendar.map((c) => (c.title?.endsWith('(demo)') ? { ...c, date: '' } : c)) })
+  return plain(load()) !== plain(readCopy(seed())!)
+}
+
+/** Throws when the text is not data of this app */
+function parse(raw: string): DB {
+  const d = JSON.parse(raw)
+  if (!d || typeof d !== 'object' || LISTS.some((k) => d[k] != null && !Array.isArray(d[k]))) throw new Error('unreadable')
+  return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: (d.calendar ?? []).map(freshDemo), docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
 }
 
 export function load(rawOverride?: string): DB {
   let keep = false
   try {
     const raw = rawOverride ?? localStorage.getItem(KEY)
-    if (raw) {
-      const d = JSON.parse(raw)
-      if (!d || typeof d !== 'object' || LISTS.some((k) => d[k] != null && !Array.isArray(d[k]))) throw new Error('unreadable')
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: (d.calendar ?? []).map(freshDemo), docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
-    }
+    if (raw) return parse(raw)
   } catch {
     if (rawOverride !== undefined) return load() // a bad copy from elsewhere never replaces the data of this browser
     const raw = localStorage.getItem(KEY)

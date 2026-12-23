@@ -34,3 +34,42 @@ test('a new browser with the same PIN is asked first; another tab gets the chang
   await page.waitForTimeout(3000)
   await expect(page.getByRole('alert').filter({ hasText: 'Serverdə başqa məlumat var' })).toHaveCount(0)
 })
+
+test('the person can keep the data of this device; an identical copy is not a conflict', async ({ page }) => {
+  const f = newFin()
+  await login(page, f)
+  await expect(page.locator('.cloud')).toContainText('✓', { timeout: 15_000 })
+  const notice = page.getByRole('alert').filter({ hasText: 'Serverdə başqa məlumat var' })
+  const signIn = async () => {
+    await page.reload()
+    await page.locator('#fin').fill(f)
+    await page.getByRole('button', { name: 'Davam et' }).click()
+    await enterPin(page, '2580')
+  }
+
+  // this browser no longer knows the server copy, but the data is the same
+  await page.evaluate(() => localStorage.removeItem('medasist.sync'))
+  await signIn()
+  await expect(page.locator('.cloud')).toContainText('✓', { timeout: 15_000 })
+  await expect(notice).toHaveCount(0)
+
+  // now the data here is different
+  await page.evaluate((owner) => {
+    localStorage.removeItem('medasist.sync')
+    const db = JSON.parse(localStorage.getItem('medasist.v5')!)
+    Object.assign(db.members[0], { name: 'Bu Cihaz (demo)', ownerFin: owner })
+    localStorage.setItem('medasist.v5', JSON.stringify(db))
+  }, f)
+  await signIn()
+  await expect(notice).toBeVisible({ timeout: 15_000 })
+  await notice.getByRole('button', { name: 'Bu cihazdakı məlumatı saxla' }).click()
+  await expect(notice.getByRole('button', { name: 'Ləğv et' })).toBeFocused()
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([])
+  await notice.getByRole('button', { name: 'Ləğv et' }).click()
+  await notice.getByRole('button', { name: 'Bu cihazdakı məlumatı saxla' }).click()
+  await notice.getByRole('button', { name: 'Bəli, bu cihazdakını saxla' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator('.cloud')).toContainText('✓', { timeout: 15_000 })
+  await expect(page.locator('.memberrow', { hasText: 'Bu Cihaz (demo)' })).toBeVisible()
+})

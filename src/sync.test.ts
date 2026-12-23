@@ -287,3 +287,130 @@ it('AI adviser and prescription check: plain Azerbaijani messages when offline a
     await act(async () => root!.unmount())
   }
 })
+
+const NOTICE = 'Serverdə başqa məlumat var'
+
+it('a server copy identical to the data here is not a conflict, also without a sync record', async () => {
+  const k = await deriveKeys(fin(), '2580')
+  localStorage.setItem('medasist.linked', JSON.stringify({ fin: k.fin, raw: k.raw, role: 'family' }))
+  localStorage.setItem(KEY, JSON.stringify(named('Eyni Demo')))
+  await other(k, named('Eyni Demo'))
+  await show()
+  await until(() => text().includes('☁️ ✓'))
+  await pause(2300)
+  expect(text()).not.toContain(NOTICE)
+  expect(count(PUT)).toBe(0)
+})
+
+it('the person can keep the data of this device: asked once more, then it replaces exactly the copy that was shown', async () => {
+  const k = await deriveKeys(fin(), '2580')
+  localStorage.setItem('medasist.linked', JSON.stringify({ fin: k.fin, raw: k.raw, role: 'family' }))
+  localStorage.setItem(KEY, JSON.stringify(named('Mənim Demo')))
+  await other(k, named('Server Demo'))
+  await show()
+  await press('Bu cihazdakı məlumatı saxla')
+  await press('Ləğv et')
+  await pause(2300)
+  expect(await serverName(k)).toBe('Server Demo')
+  await press('Bu cihazdakı məlumatı saxla')
+  await until(() => button('Bəli, bu cihazdakını saxla'))
+  await other(k, named('Daha Yeni')) // saved by another device while the question was open
+  await press('Bəli, bu cihazdakını saxla')
+  await until(() => text().includes(NOTICE))
+  await pause(100)
+  expect(await serverName(k)).toBe('Daha Yeni')
+  await press('Bu cihazdakı məlumatı saxla')
+  await press('Bəli, bu cihazdakını saxla')
+  await until(() => text().includes('☁️ ✓'))
+  expect(await serverName(k)).toBe('Mənim Demo')
+  expect(load().members[0].name).toBe('Mənim Demo')
+})
+
+it('damaged data that does not fit aside: the known server copy is forgotten all the same', () => {
+  localStorage.setItem(KEY, '{"members":[{"na')
+  localStorage.setItem('medasist.sync', '{"SYNTEST":{"at":"x","edit":""}}')
+  const real = Storage.prototype.setItem
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, v) { if (key.startsWith(DAMAGED)) throw new DOMException('full', 'QuotaExceededError'); real.call(this, key, v) })
+  load()
+  full.mockRestore()
+  expect(localStorage.getItem('medasist.sync')).toBeNull()
+  expect(localStorage.getItem(KEY)).toBe('{"members":[{"na')
+})
+
+it('restoring another FIN asks first when this browser holds unsent data of someone else', async () => {
+  const k = await deriveKeys(fin(), '1379')
+  await other(k, named('Server Demo'))
+  localStorage.setItem(KEY, JSON.stringify(named('Başqasının'))); localStorage.setItem('medasist.edit', 'x')
+  await show()
+  const restore = async () => {
+    await type(document.querySelector<HTMLInputElement>('#fin')!, k.fin); await press('Davam et')
+    await press('Məlumatları geri gətir'); await enterPin('1379')
+  }
+  await restore()
+  await until(() => text().includes('serverə göndərilməmiş'))
+  await press('Heç nəyi dəyişmə')
+  expect(load().members[0].name).toBe('Başqasının')
+  expect(loadPins()[k.fin]).toBeUndefined()
+  await restore()
+  await press('Serverdəki məlumat (')
+  await until(() => button('Çıxış'))
+  expect(load().members[0].name).toBe('Server Demo')
+})
+
+it('restoring does not ask when there is only demo data, or when the data is already in a server copy', async () => {
+  const k = await deriveKeys(fin(), '1379')
+  await other(k, named('Server Demo'))
+  for (const sent of [false, true]) {
+    localStorage.clear()
+    if (sent) { localStorage.setItem(KEY, JSON.stringify(named('Göndərilib'))); localStorage.setItem('medasist.edit', 'x'); localStorage.setItem('medasist.sync', '{"SYNTEST":{"at":"2026-01-01T00:00:00.000Z","edit":"x"}}') }
+    await show()
+    await type(document.querySelector<HTMLInputElement>('#fin')!, k.fin); await press('Davam et')
+    await press('Məlumatları geri gətir'); await enterPin('1379')
+    await until(() => button('Çıxış'))
+    expect(load().members[0].name).toBe('Server Demo')
+    await act(async () => root!.unmount())
+  }
+})
+
+it('linking a computer that holds unsent data asks first', async () => {
+  const k = await deriveKeys(fin(), '2580')
+  await other(k, named('Telefon Demo'))
+  localStorage.setItem(KEY, JSON.stringify(named('Başqasının'))); localStorage.setItem('medasist.edit', 'x')
+  await show()
+  await press('Web versiya')
+  await until(() => document.querySelector('.linkcode'))
+  const { approveLink } = await import('./cloud')
+  await approveLink(document.querySelector('.linkcode')!.textContent!.replace(/\D/g, ''), k, 'family')
+  await until(() => text().includes('serverə göndərilməmiş'))
+  expect(localStorage.getItem('medasist.linked')).toBeNull()
+  expect(load().members[0].name).toBe('Başqasının')
+  await press('Serverdəki məlumat (')
+  await until(() => button('Çıxış'))
+  expect(load().members[0].name).toBe('Telefon Demo')
+  expect(localStorage.getItem('medasist.linked')).not.toBeNull()
+})
+
+it('damaged copies can be deleted, after one more question, and go away with the server copy', async () => {
+  const kept = () => Object.keys(localStorage).filter((x) => x.startsWith(DAMAGED)).length
+  localStorage.setItem(KEY, '{"members":[{"na')
+  await show()
+  expect(kept()).toBe(1)
+  await press('Zədəli məlumatı bu cihazdan sil')
+  await press('Ləğv et')
+  expect(kept()).toBe(1)
+  await press('Zədəli məlumatı bu cihazdan sil')
+  await press('Bəli, sil')
+  expect(kept()).toBe(0)
+  await act(async () => root!.unmount())
+
+  const k = await deriveKeys(fin(), '2580')
+  localStorage.setItem('medasist.linked', JSON.stringify({ fin: k.fin, raw: k.raw, role: 'family' }))
+  localStorage.setItem(DAMAGED + 'x', 'raw')
+  await show()
+  await until(() => text().includes('☁️ ✓'))
+  await act(async () => document.querySelector<HTMLButtonElement>('#dn-link-cloud')!.click())
+  await press('Serverdəki nüsxəni sil')
+  expect(text()).toContain('zədəli məlumat da silinəcək')
+  await press('Bəli, nüsxəni sil')
+  await until(() => kept() === 0)
+})
