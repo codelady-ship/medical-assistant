@@ -107,7 +107,7 @@ class AuthTest {
 
     @Test
     void startsAreRateLimitedPerNumberAndOnlySandboxNumbersAccepted() throws Exception {
-        String phone = "+994000000460";
+        String phone = "+994000000460";   // demo mode is off: the demo limit (default 30) must not apply
         for (int i = 0; i < 3; i++) start(phone);
         mvc.perform(post("/api/v1/auth/otp/start").contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"" + phone + "\"}"))
             .andExpect(status().isTooManyRequests());

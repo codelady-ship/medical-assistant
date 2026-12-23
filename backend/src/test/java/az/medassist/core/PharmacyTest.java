@@ -15,6 +15,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -206,5 +207,19 @@ class PharmacyTest {
         json(post("/api/v1/clinician/patient-lookup"), ph.auth(), "{\"fin\":\"7XYZ789\",\"purpose\":\"treatment\"}")
             .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(403, 404));
         mvc.perform(get("/api/v1/patients/" + rx.patientId() + "/prescriptions").with(ph.auth())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void simultaneousDispensesNeverExceedThePrescription() throws Exception {
+        Actor ph = make("pharmacist");
+        pharmacy(ph, make("admin"), true);
+        for (int round = 0; round < 8; round++) {
+            Rx rx = approvedRx(30, 0, false);
+            String body = "{\"token\":\"" + qr(rx) + "\",\"quantity\":30}";
+            Callable<Integer> dispense = () -> json(post("/api/v1/pharmacy/dispenses"), ph.auth(), body).andReturn().getResponse().getStatus();
+            assertThat(Together.statuses(List.of(dispense, dispense))).containsExactly(201, 409);
+            assertThat(jdbc.sql("select sum(quantity) from rx_dispense where prescription_id = ?::uuid").param(rx.id())
+                .query(Integer.class).single()).isEqualTo(30);
+        }
     }
 }

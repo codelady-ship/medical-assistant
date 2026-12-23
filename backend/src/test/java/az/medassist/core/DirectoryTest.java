@@ -144,4 +144,37 @@ class DirectoryTest {
         RequestPostProcessor doc = make("doctor");
         mvc.perform(post("/api/v1/bookings").param("slotId", UUID.randomUUID().toString()).with(doc)).andExpect(status().isNotFound());
     }
+
+    @Test
+    void searchShowsExactlyTheSlotsThatCanBeBooked() throws Exception {
+        RequestPostProcessor doc = make("doctor"), admin = make("admin"), p1 = make("patient"), p2 = make("patient");
+        String spec = "Slot-" + UUID.randomUUID().toString().substring(0, 6);
+        String id = create(doc, spec, "paid", 4000);
+        verify(admin, id, "verified");
+        String slotId = slot(doc, id, 48);
+
+        String cancelled = book(slotId, p1);
+        assertFree(spec, p2, false);
+        mvc.perform(post("/api/v1/bookings/" + cancelled + "/cancel-by-specialist").with(doc)).andExpect(status().isOk());
+        assertFree(spec, p2, true);
+
+        String held = book(slotId, p1);
+        assertFree(spec, p2, false);
+        jdbc.sql("update booking set hold_expires_at = now() - interval '1 second' where id = ?::uuid").param(held).update();
+        assertFree(spec, p2, true);
+        book(slotId, p2);
+        assertFree(spec, p1, false);
+    }
+
+    String book(String slotId, RequestPostProcessor who) throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/v1/bookings").param("slotId", slotId).with(who)).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    void assertFree(String spec, RequestPostProcessor who, boolean free) throws Exception {
+        mvc.perform(get("/api/v1/specialists").param("specialty", spec).with(who)).andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(free ? jsonPath("$[0].nextSlot").isNotEmpty() : jsonPath("$[0].nextSlot").isEmpty());
+        mvc.perform(get("/api/v1/specialists").param("specialty", spec).param("availableFrom", OffsetDateTime.now().toString()).with(who))
+            .andExpect(jsonPath("$", hasSize(free ? 1 : 0)));
+    }
 }

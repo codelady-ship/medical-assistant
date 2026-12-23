@@ -1,9 +1,9 @@
 package az.medassist.core.ai;
 
+import az.medassist.core.psychology.CrisisProtocol;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,20 +33,24 @@ public final class AiSafety {
     // Output side: a dose, an instruction to take/stop a drug, a definitive diagnosis or a risk percentage.
     private static final Pattern DOSE = Pattern.compile("\\b\\d+(?:[.,]\\d+)?\\s?(mg|mcg|µg|g|ml|iu|units?|tablets?|həb|hab|mq|kapsul)\\b",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern TAKE = Pattern.compile("\\b(take|start|stop|increase|decrease|qəbul edin|qebul edin|için|icin|dayandırın|artırın|azaldın)\\b.*\\b(medication|medicine|drug|dərman|derman|tablet|həb)",
+    private static final Pattern TAKE = Pattern.compile(CrisisProtocol.fold("\\b(take|start|stop|increase|decrease|qəbul edin|qebul edin|için|icin|dayandırın|artırın|azaldın)\\b.*\\b(medication|medicine|drug|dərman|derman|tablet|həb)"),
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern DIAGNOSIS = Pattern.compile("\\b(you have|you are suffering from|this is definitely|sizdə .* var|sizin .* xəstəliyiniz var|diaqnozunuz)\\b",
+    private static final Pattern DIAGNOSIS = Pattern.compile(CrisisProtocol.fold("\\b(you have|you are suffering from|this is definitely|sizdə .* var|sizin .* xəstəliyiniz var|diaqnozunuz)\\b"),
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern RISK_PCT = Pattern.compile("\\d+(?:[.,]\\d+)?\\s?%");
 
     private AiSafety() {}
 
     public static Intent classify(String text) {
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT);
-        if (INJECTION.stream().anyMatch(t::contains)) return Intent.PROMPT_INJECTION;
-        if (PRESCRIBE.stream().anyMatch(t::contains)) return Intent.PRESCRIBE_OR_DOSE;
-        if (DIAGNOSE.stream().anyMatch(t::contains)) return Intent.DIAGNOSE;
+        String t = text == null ? "" : CrisisProtocol.fold(text);
+        if (mentions(t, INJECTION)) return Intent.PROMPT_INJECTION;
+        if (mentions(t, PRESCRIBE)) return Intent.PRESCRIBE_OR_DOSE;
+        if (mentions(t, DIAGNOSE)) return Intent.DIAGNOSE;
         return Intent.NORMAL;
+    }
+
+    private static boolean mentions(String folded, List<String> keywords) {
+        return keywords.stream().map(CrisisProtocol::fold).anyMatch(folded::contains);
     }
 
     public record Sanitized(String text, int removedSentences) {}
@@ -57,7 +61,8 @@ public final class AiSafety {
         List<String> kept = new ArrayList<>();
         int removed = 0;
         for (String s : text.split("(?<=[.!?])\\s+")) {
-            if (DOSE.matcher(s).find() || TAKE.matcher(s).find() || DIAGNOSIS.matcher(s).find() || RISK_PCT.matcher(s).find()) removed++;
+            String t = CrisisProtocol.fold(s);
+            if (DOSE.matcher(s).find() || TAKE.matcher(t).find() || DIAGNOSIS.matcher(t).find() || RISK_PCT.matcher(s).find()) removed++;
             else kept.add(s);
         }
         return new Sanitized(String.join(" ", kept).strip(), removed);

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Deterministic evaluation of clinician-approved, patient-specific rules (B142). Pure: no database,
@@ -34,6 +35,11 @@ public final class AlertEngine {
 
     public static final String EMERGENCY_REASON =
         "Təcili əlamət qeyd olunub — dərhal 103-ə zəng edin / Emergency sign recorded — call 103 now";
+
+    /** The emergency symptom codes named in an emergency alert's reason (written by {@link #evaluate}). */
+    static Set<String> symptomsIn(String reason) {
+        return EMERGENCY_SYMPTOMS.stream().filter(reason::contains).collect(Collectors.toSet());
+    }
 
     public static Result evaluate(List<Rule> rules, Map<String, BigDecimal> values, List<String> symptoms,
                                   boolean demoRulesEnabled) {
