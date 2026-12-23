@@ -67,6 +67,30 @@ test('measured fluid is optional and weight change is never called fluid removal
   expect(errors).toEqual([])
 })
 
+test('fluid that is not a number is refused at its field; a session typed again raises no false weight alarm', async ({ page }) => {
+  await openDemoMember(page)
+  const form = page.locator('.card', { has: page.getByRole('heading', { name: 'Bugünkü dializ nəticəsini yaz' }) })
+  const enter = async (weightAfter: string, uf: string) => {
+    const values: Record<string, string> = { weightBefore: '63', weightAfter, sysBefore: '150', diaBefore: '85', sysAfter: '130', diaAfter: '75', pulse: '78', ufLiters: uf }
+    for (const [id, v] of Object.entries(values)) await page.locator('#' + id).fill(v)
+    await form.getByRole('button', { name: 'Yadda saxla' }).click()
+  }
+  await enter('59', '2 L')
+  await expect(page.locator('#uf-err')).toContainText('yalnız rəqəmlə')
+  await expect(page.locator('#ufLiters')).toBeFocused()
+  await page.locator('#ufLiters').fill('2')
+  await expect(page.locator('#uf-err')).toHaveCount(0)
+  await form.getByRole('button', { name: 'Yadda saxla' }).click()
+  await expect(page.locator('#weightBefore')).toHaveValue('')
+  await enter('61', '')
+  await expect(page.locator('#weightBefore')).toHaveValue('')
+  // seed: 61 kg after the session before; 63 - 59 (the first version of today) would be a false danger
+  const newest = page.locator('h3', { hasText: 'Tarixçə' }).locator('xpath=following-sibling::div[1]//tbody/tr[1]')
+  await expect(newest).toContainText('63 / 61')
+  await expect(newest.locator('.badge')).toHaveClass('badge ok')
+  await expect(page.locator('.alertbox.danger')).toHaveCount(0)
+})
+
 test('chat entry: preview, missing fields block saving, confirm saves, edit fills the form', async ({ page }) => {
   await openDemoMember(page)
   const chat = page.locator('.chatentry')

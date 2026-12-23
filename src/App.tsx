@@ -7,7 +7,7 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
-import { latest, nextField, prefillInto, type FormKey } from './dialysis/quick'
+import { latest, nextField, prefillInto, previousSession, type FormKey } from './dialysis/quick'
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
@@ -153,7 +153,7 @@ export default function App() {
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
-    const prev = liveReadings(db.readings).filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
+    const prev = previousSession(liveReadings(db.readings), r)
     const { L, source } = activeLimits(db.limitSets, r.memberId)
     const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
@@ -559,6 +559,7 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
   bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
   future: 'Tarix gələcəkdə ola bilməz',
+  number: 'Maye çəkilməsini yalnız rəqəmlə yazın (məs. 2,1) və ya boş saxlayın',
 }
 const NUMERIC_ONLY = new Set<FormKey>(['sysBefore', 'diaBefore', 'sysAfter', 'diaAfter', 'pulse'])
 
@@ -572,7 +573,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 }) {
   // #70: the SMS line is fixed at save time, from the same member state the notice was created with
   const [sent, setSent] = useState<{ to: NonNullable<Member['contacts']>; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
-  const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
+  const sorted = [...readings].reverse().sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
   const { t, tx, lang } = useI18n()
   const [restored] = useState(() => loadDraft(storage(), member.id))
@@ -621,11 +622,13 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const submit = () => {
     if (copied.length && !confirmCopy) { setErr(''); setConfirmCopy(true); return }
     const problem = save(draftFromForm(), feelsBad, note)
+    if (problem === PROBLEM_TEXT.number) document.getElementById('ufLiters')?.focus()
     if (problem) return setErr(problem)
     resetEntry()
   }
   const [chatErr, setChatErr] = useState('')
   const formDraft = draftFromForm()
+  const ufError = err === PROBLEM_TEXT.number && Number.isNaN(formDraft.ufLiters) // shown at its own field, until it is corrected
   const formWeightChange = formDraft.weightBefore !== undefined && formDraft.weightAfter !== undefined
     && !Number.isNaN(formDraft.weightBefore) && !Number.isNaN(formDraft.weightAfter)
     ? weightChange({ weightBefore: formDraft.weightBefore, weightAfter: formDraft.weightAfter }) : null
@@ -675,7 +678,8 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               <div key={k} className={(k === 'ufLiters' ? 'wide ' : '') + (copied.includes(k) ? 'copied' : '')}>
                 <label htmlFor={k}>{tx(label)}</label>
                 <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
-                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : ''].filter(Boolean).join(' ') || undefined}
+                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : '', k === 'ufLiters' && ufError ? 'uf-err' : ''].filter(Boolean).join(' ') || undefined}
+                  aria-invalid={k === 'ufLiters' && ufError ? true : undefined}
                   onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
@@ -685,6 +689,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
                     document.getElementById(n ?? 'fb')?.focus()
                   }} />
                 {k === 'ufLiters' && <p className="hint" id="uf-hint">{tx('Aparat və ya heyət göstərirsə yazın; çəki fərqindən hesablanmır.')}</p>}
+                {k === 'ufLiters' && ufError && <p className="error" id="uf-err" role="alert">{tx(err)}</p>}
               </div>
             ))}
           </div>
@@ -697,7 +702,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           </label>
           <label htmlFor="nt">{tx('Qeyd')}</label>
           <input id="nt" value={note} onChange={(e) => setNote(e.target.value)} />
-          {err && <p className="error" role="alert">{tx(err)}</p>}
+          {err && err !== PROBLEM_TEXT.number && <p className="error" role="alert">{tx(err)}</p>}
           {confirmCopy && copied.length > 0 && (
             <div className="alertbox warn copyconfirm" role="alert">
               <p><b>{tx('Bu rəqəmlər {date} seansından köçürülüb və dəyişdirilməyib:', { date: last?.date ?? tx('Son') })}</b> {FIELDS.filter(([k]) => copied.includes(k)).map(([, l]) => tx(l)).join('; ')}.</p>
@@ -746,14 +751,12 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           </thead>
           <tbody>
             {sorted.map((r) => {
-              const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
-              const prev = asc[asc.findIndex((x) => x.id === r.id) - 1]
-              const lvl = worst(checkReading(r, prev, limits.L, limits.source))
+              const lvl = worst(checkReading(r, previousSession(readings, r), limits.L, limits.source))
               return (
                 <tr key={r.id}>
                   <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
-                  <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters == null ? '—' : `${r.ufLiters} L`}</td>
                   <td>{tx(isReviewed(r) ? 'həkim' : 'yox')}</td>
                   <td><span className={'badge ' + lvl}>{tx(LEVEL_TEXT[lvl])}</span></td>
                 </tr>

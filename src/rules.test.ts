@@ -65,6 +65,15 @@ describe('worst / latestAlerts / history', () => {
     expect(latestAlerts([])).toEqual([])
   })
 
+  it('a session typed again is compared with the earlier date, not with its first version', () => {
+    const list = [reading({ id: 'a', date: '2026-12-01', weightAfter: 60 }), reading({ id: 'b', date: '2026-12-03', weightBefore: 62, weightAfter: 58.4 }), reading({ id: 'c', date: '2026-12-03', weightBefore: 62, weightAfter: 60 })]
+    expect(latestAlerts(list)).toEqual([])
+    expect(history(list, [])).toEqual([])
+    // the last one entered is the latest
+    expect(latestAlerts([...list, reading({ id: 'd', date: '2026-12-03', weightBefore: 64 })])[0].level).toBe('danger')
+    expect(latestAlerts([...list, reading({ id: 'e', date: '2026-12-05', weightBefore: 63.5 })])).toMatchObject([{ level: 'danger' }]) // 63.5 - 60, the retyped weight
+  })
+
   it('history merges physical and psychological events newest first', () => {
     const ev = history(
       [reading({ date: '2026-11-01', sysBefore: 190 }), reading({ date: '2026-11-03' })],

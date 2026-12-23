@@ -1,3 +1,4 @@
+import { latest, previousSession } from './dialysis/quick'
 import type { HistoryEvent, PsychCheck } from './types'
 import type { Alert, DialysisReading, Level } from './types'
 
@@ -72,10 +73,9 @@ export function worst(alerts: Alert[]): Level {
 
 /** Üzvün son ölçməsi üçün siqnallar */
 export function latestAlerts(readings: DialysisReading[], L?: Limits, source?: string): Alert[] {
-  const sorted = [...readings].sort((a, b) => a.date.localeCompare(b.date))
-  const last = sorted[sorted.length - 1]
+  const last = latest(readings)
   if (!last) return []
-  return checkReading(last, sorted[sorted.length - 2], L, source)
+  return checkReading(last, previousSession(readings, last), L, source)
 }
 
 
@@ -92,9 +92,8 @@ export function checkPsych(c: PsychCheck): Alert[] {
 
 /** Həkim üçün: indiyədək olan bütün problemlər, tarixi ilə (yenidən köhnəyə) */
 export function history(readings: DialysisReading[], psych: PsychCheck[], L?: Limits, source?: string): HistoryEvent[] {
-  const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
   const ev: HistoryEvent[] = []
-  asc.forEach((r, i) => checkReading(r, asc[i - 1], L, source).forEach((a) => ev.push({ date: r.date, kind: 'fiziki', level: a.level, text: a.text })))
+  readings.forEach((r) => checkReading(r, previousSession(readings, r), L, source).forEach((a) => ev.push({ date: r.date, kind: 'fiziki', level: a.level, text: a.text })))
   psych.forEach((c) => checkPsych(c).forEach((a) => ev.push({ date: c.date, kind: 'psixoloji', level: a.level, text: a.text })))
   return ev.sort((a, b) => b.date.localeCompare(a.date))
 }

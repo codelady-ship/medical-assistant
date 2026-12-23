@@ -20,7 +20,7 @@ const en = {
   stats: 'Work and yearly numbers', experience: 'Experience', years: 'years', declared: 'declared by the person, not checked', notGiven: 'not given', year: 'Year', patientsSeen: 'Patients', visits: 'Appointments', entries: 'Entries', noStats: 'No finished work in this system yet.', statsHint: 'Counted only from records in this system. Numbers only, no patient names.', since: 'Year you started work', badYear: 'Check the year',
   eDrug: 'Write the medicine', eDose: 'Write the dose', eTime: 'Choose the time', eFuture: 'The time cannot be in the future', eAccess: 'The patient has withdrawn the permission',
   eRepeat: 'This medicine is already recorded for this patient:', eRepeatAsk: 'Confirm only if it really was given again.', deleted: 'The entry is marked as deleted', locked: 'Too many wrong PINs. Wait 5 minutes.', fewer: 'fewer than 5', again: 'Yes, it was given again',
-  eRequired: 'Fill in weight, pressure and pulse with numbers', eRange: 'Some values are not possible. Check the typing', eBp: 'The upper pressure must be higher than the lower one', eFutureDate: 'The date cannot be in the future',
+  eRequired: 'Fill in weight, pressure and pulse with numbers', eRange: 'Some values are not possible. Check the typing', eBp: 'The upper pressure must be higher than the lower one', eFutureDate: 'The date cannot be in the future', eNumber: 'Enter the fluid removal as a number only (e.g. 2.1) or leave it empty',
 }
 type Text = { [K in keyof typeof en]: string }
 const az: Text = {
@@ -43,6 +43,6 @@ const az: Text = {
   stats: 'İş təcrübəsi və illik statistika', experience: 'İş təcrübəsi', years: 'il', declared: 'özü bildirib, yoxlanılmayıb', notGiven: 'yazılmayıb', year: 'İl', patientsSeen: 'Xəstə', visits: 'Görüş', entries: 'Qeyd', noStats: 'Bu sistemdə hələ bitmiş iş yoxdur.', statsHint: 'Yalnız bu sistemdəki qeydlərdən sayılır. Xəstə adı göstərilmir, yalnız rəqəm.', since: 'İşə başladığınız il', badYear: 'İli yoxlayın',
   eDrug: 'Dərmanın adını yazın', eDose: 'Dozanı yazın', eTime: 'Vaxtı seçin', eFuture: 'Vaxt gələcəkdə ola bilməz', eAccess: 'Xəstə icazəni geri alıb',
   eRepeat: 'Bu dərman bu xəstəyə artıq qeyd olunub:', eRepeatAsk: 'Yalnız həqiqətən yenidən verilibsə, təsdiqləyin.', deleted: 'Qeyd “silinib” kimi işarələndi', locked: 'Çox səhv PIN. 5 dəqiqə gözləyin.', fewer: '5-dən az', again: 'Bəli, yenidən verilib',
-  eRequired: 'Çəki, təzyiq və nəbzi rəqəmlə doldurun', eRange: 'Bəzi dəyərlər mümkün deyil, yazılışı yoxlayın', eBp: 'Yuxarı təzyiq aşağıdan böyük olmalıdır', eFutureDate: 'Tarix gələcəkdə ola bilməz',
+  eRequired: 'Çəki, təzyiq və nəbzi rəqəmlə doldurun', eRange: 'Bəzi dəyərlər mümkün deyil, yazılışı yoxlayın', eBp: 'Yuxarı təzyiq aşağıdan böyük olmalıdır', eFutureDate: 'Tarix gələcəkdə ola bilməz', eNumber: 'Maye çəkilməsini yalnız rəqəmlə yazın (məs. 2,1) və ya boş saxlayın',
 }
 export const nurseText = (l: Lang): Text => (l === 'en' ? en : az)

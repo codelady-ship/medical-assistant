@@ -10,9 +10,14 @@ import { FIELD_KEYS, type FieldKey } from './draft'
 export type FormKey = FieldKey
 export const ORDER: readonly FormKey[] = FIELD_KEYS
 
+/** The newest session; when several have the same date, the last one entered. */
 export function latest(readings: DialysisReading[]): DialysisReading | undefined {
   return [...readings].sort((a, b) => a.date.localeCompare(b.date)).pop()
 }
+
+/** The session before `r`: strictly earlier dates only, so a session typed again is never compared with its first version. */
+export const previousSession = (readings: DialysisReading[], r: DialysisReading): DialysisReading | undefined =>
+  latest(readings.filter((x) => x.memberId === r.memberId && x.date < r.date))
 
 const usable = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 

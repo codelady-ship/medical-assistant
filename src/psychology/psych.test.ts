@@ -62,6 +62,7 @@ describe('#12 chronic templates', () => {
   it('takes the latest reading per metric and never invents glucose', () => {
     const rs = [r('2026-12-01', 130), r('2026-12-05', 142)]
     expect(latest(rs, 'm1', 'sys')).toEqual({ value: 142, date: '2026-12-05' })
+    expect(latest([...rs, r('2026-12-05', 150)], 'm1', 'sys')?.value).toBe(150) // typed again on the same date: the last one counts
     expect(latest(rs, 'm1', 'glucose')).toBeNull()
     expect(latest(rs, 'm2', 'sys')).toBeNull()
   })
