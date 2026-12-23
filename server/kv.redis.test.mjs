@@ -33,7 +33,7 @@ describe.skipIf(!port)('kv.mjs on real Redis', () => {
   let rest, kv
   beforeAll(async () => {
     rest = http.createServer(async (req, res) => {
-      let b = ''; for await (const c of req) b += c
+      let b = ''; req.setEncoding('utf8'); for await (const c of req) b += c
       const out = await command(JSON.parse(b)).then((result) => ({ result }), (e) => ({ error: e.message }))
       res.end(JSON.stringify(out))
     })

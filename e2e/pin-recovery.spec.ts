@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, login } from './helpers'
+import { collectErrors, login, newFin } from './helpers'
 
 // #80 PIN recovery by e-mail. The E2E server writes mails to server/data/outbox; nothing is sent. Synthetic values.
-const fin = () => 'SY' + Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, '0')
+const fin = newFin
 const box = (f: string) => `server/data/outbox/${createHash('sha256').update(`medasist-backup:${f}`).digest('hex')}.json`
 async function codeFor(f: string) {
   let code = ''

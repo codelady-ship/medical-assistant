@@ -1,4 +1,5 @@
 import { useI18n } from './i18n/I18n'
+import { post } from './cloud'
 import { typed } from './i18n/inner'
 import { useState } from 'react'
 import type { DialysisReading, MedEvent, Member } from './types'
@@ -86,21 +87,16 @@ export function RxCheck({ member, events, readings }: { member: Member; events: 
     setErr(''); setBusy(true); setRes(null)
     const last = [...readings].sort((a, b) => a.date.localeCompare(b.date)).pop()
     try {
-      const r = await fetch('/api/rx/check', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          drugs,
-          patient: {
-            age: member.birthYear ? new Date(today()).getFullYear() - member.birthYear : undefined,
-            sex: member.sex,
-            history: events.map((e) => ({ date: e.date, text: e.text, organ: e.organ })),
-            currentMeds: member.meds ?? [],
-            recent: last ? `${last.date}: təzyiq ${last.sysBefore}/${last.diaBefore}, çəki ${last.weightBefore} kq, nəbz ${last.pulse}; dializ xəstəsi` : undefined,
-          },
-        }),
+      const d = await post<{ results: RxResult[] }>('/api/rx/check', {
+        drugs,
+        patient: {
+          age: member.birthYear ? new Date(today()).getFullYear() - member.birthYear : undefined,
+          sex: member.sex,
+          history: events.map((e) => ({ date: e.date, text: e.text, organ: e.organ })),
+          currentMeds: member.meds ?? [],
+          recent: last ? `${last.date}: təzyiq ${last.sysBefore}/${last.diaBefore}, çəki ${last.weightBefore} kq, nəbz ${last.pulse}; dializ xəstəsi` : undefined,
+        },
       })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Xəta')
       setRes(d.results)
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { post } from './cloud'
 import { isUrgent } from './urgent'
 
 interface Msg { role: 'user' | 'ai'; text: string }
@@ -34,9 +35,7 @@ export default function Advisor({ hasSub, onPlans, onBack }: { hasSub: boolean; 
     const next: Msg[] = [...msgs, { role: 'user', text: q }]
     setMsgs(next); setText(''); setBusy(true); setErr('')
     try {
-      const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: next }) })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Xəta')
+      const d = await post<{ answer: string }>('/api/ask', { messages: next })
       setMsgs([...next, { role: 'ai', text: d.answer }])
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Xəta baş verdi')

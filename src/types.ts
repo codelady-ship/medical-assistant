@@ -125,7 +125,7 @@ export interface SessionMsg {
   image?: string // şəklin təsviri (şəklin özü saxlanmır)
   nonverbal?: string[] // kamera: görünən davranışın neytral təsviri (kadr saxlanmır)
   explore?: Explore // koç: sahə üzrə real mənbələr
-  evidence?: { question: string; claims: { text: string; refs: number[] }[]; articles: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]; counts: { analyzed: number; withEvidence: number; rejectedQuotes: number } }
+  evidence?: { question: string; claims: { text: string; refs: number[] }[]; articles: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]; counts: { analyzed: number; unread?: number; withEvidence: number; rejectedQuotes: number } }
   crisis?: 'child' | 'self'
 }
 
@@ -194,7 +194,7 @@ export interface FamilyReport {
   perMember: { label: string; note: string }[]
   strengths: string[]
   steps: string[]
-  evidenceCounts?: { analyzed: number; withEvidence: number; rejectedQuotes: number }
+  evidenceCounts?: { analyzed: number; unread?: number; withEvidence: number; rejectedQuotes: number }
   articles?: { n: number; title: string; year: number | null; level: string; quotes: string[]; pmid: string | null; doi: string | null; abstract: string; finding: string }[]
 }
 

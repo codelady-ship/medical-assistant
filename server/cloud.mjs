@@ -19,8 +19,9 @@ export const authOk = (a) => { if (typeof a !== 'string' || !/^[0-9a-f]{64}$/.te
 const F = (id) => `tries:${id}`
 const L = (code) => `link:${String(code).replace(/\D/g, '').slice(0, 8)}`
 
-/** Qeydin dəyişmədiyini yoxlayan başlanğıc: `verifier` ilk sahədir, yəni PIN arada dəyişibsə, yazı keçmir */
-export const same = (rec) => (rec ? (rec.verifier ? `{"verifier":"${rec.verifier}"` : '{"log"') : null)
+/** Qeydin dəyişmədiyini yoxlayan başlanğıc: `verifier` və `iv` ilk sahələrdir (hər yazının iv-si təsadüfidir),
+ *  yəni PIN və ya nüsxə arada dəyişibsə, yazı keçmir */
+export const same = (rec) => (rec ? (rec.verifier ? JSON.stringify({ verifier: rec.verifier, iv: rec.iv }).slice(0, -1) : '{"log"') : null)
 /** Bu FİN-in hazırkı qeydi: nüsxə və ya (saxlama söndürülübsə) silinmə qeydi. `checks`: kvSwap üçün "heç nə dəyişməyib" */
 export async function holder(id) {
   const raw = await kvGet(D(id)), d = raw ?? { log: [] }
@@ -28,6 +29,7 @@ export async function holder(id) {
   return { key: d.verifier ? D(id) : B(id), rec, off: !!d.verifier, log: d.log,
     checks: d.verifier ? [[D(id), same(d)]] : [[D(id), same(raw)], [B(id), same(rec)]] }
 }
+const newer = () => err(409, 'Serverdə başqa cihazdan yazılmış daha yeni məlumat var. Səhifəni yeniləyib yenidən cəhd edin.')
 const busy = () => err(409, 'Başqa cihaz eyni anda yazır. Yenidən cəhd edin.')
 /** Oxu → yoxla → atomik yaz; arada nəsə dəyişibsə, yenidən oxuyub PIN-i yenidən yoxlayır */
 async function change(id, auth, plan) {
@@ -51,12 +53,17 @@ export async function checkAuth(rec, id, auth) {
 }
 
 export const cloudRoutes = {
-  '/api/backup/put': async ({ id, auth, iv, blob, resume }) => {
+  /** `savedAt`: cihazın bildiyi son nüsxənin vaxtı (null = heç birini görməyib); server başqasını saxlayırsa → 409.
+   *  `sent`: cavabı itmiş əvvəlki yazının iv-si — serverdəki nüsxə odursa, cihazın özününküdür.
+   *  `savedAt` ümumiyyətlə yoxdursa (yeniləmədən əvvəl açılmış səhifə), əvvəlki kimi qəbul olunur. */
+  '/api/backup/put': async ({ id, auth, iv, blob, resume, savedAt: known, sent }) => {
     if (!auth || typeof iv !== 'string' || !iv || iv.length > 64 || typeof blob !== 'string') throw err(400, 'məlumat natamamdır')
     authOk(auth)
+    if (known != null && typeof known !== 'string') throw err(400, 'savedAt səhvdir')
     if (blob.length > 4_000_000) throw err(413, 'Ehtiyat nüsxə çox böyükdür')
-    return change(id, auth, ({ off, log }) => {
+    return change(id, auth, ({ rec, off, log }) => {
       if (off && resume !== true) return { writes: [[B(id), null]], done: () => { throw gone() } } // köhnə qalıq varsa, silinir
+      if (!off && rec && known !== undefined && rec.savedAt !== known && !(sent && rec.iv === sent)) throw newer()
       const savedAt = new Date().toISOString()
       const writes = [[B(id), { verifier: sha(auth), iv, blob, savedAt }]]
       if (off) writes.push([D(id), { log: [...log.slice(0, -1), { ...log.at(-1), resumedAt: savedAt }] }])

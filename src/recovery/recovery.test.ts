@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, post, uploadBackup, type CloudKeys } from '../cloud'
+import { backupExists, backupId, deleteBackup, deriveKeys, downloadBackup, post, replaceCopy, uploadBackup, type CloudKeys } from '../cloud'
 import { confirmContact, recoveryContact as contact, removeContact, setNewPin, startContact, startRemove, startReset, verifyReset } from './recovery'
 // @ts-expect-error — plain JS module without types
 import { handle } from '../../server/index.mjs'
@@ -16,6 +16,8 @@ const dir = mkdtempSync(path.join(tmpdir(), 'medasist-outbox-'))
 const KEY = 'test-only-synthetic-recovery-key-0123456789'
 let server: http.Server
 beforeAll(async () => {
+  const m = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) })
   server = http.createServer(handle)
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -56,6 +58,7 @@ describe('reset', () => {
     expect(m.text).not.toContain(f)
     const r = await setNewPin(await verifyReset(f, await codeOf(f)), '2222')
     expect(r.data).toEqual({ note: 'synthetic' })
+    replaceCopy(f, r.savedAt!) // what the sign-in does: this device now knows the re-encrypted copy
     const fresh = await deriveKeys(f, '2222')
     expect((await downloadBackup(fresh)).data).toEqual({ note: 'synthetic' })
     await expect(uploadBackup(k, { v: 'old device' })).rejects.toMatchObject({ status: 403 })

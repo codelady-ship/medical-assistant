@@ -6,8 +6,9 @@ const LOCK_MS = 5 * 60_000
 interface Fails { fails: number; lockUntil: number }
 interface PinRec extends Fails { salt: string; hash: string }
 
-const read = <T,>(key: string): Record<string, T> => { try { return JSON.parse(localStorage.getItem(key) || '{}') } catch { return {} } }
-export const loadPins = () => read<PinRec>(KEY)
+const read = <T,>(key: string): Record<string, T> => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
+/** Unreadable records count as absent */
+export const loadPins = () => Object.fromEntries(Object.entries(read<PinRec>(KEY)).filter(([, r]) => typeof r?.hash === 'string' && typeof r.salt === 'string'))
 async function hash(pin: string, salt: string) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${pin}`))
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')

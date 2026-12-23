@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import { CoreApi } from '../dialysis/api'
 import { CoreAuth, CoreAuthError, coreBase, type Me } from './auth'
@@ -23,21 +23,37 @@ export function CoreLogin() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
+  const loadMe = async (stale = () => false) => {
+    if (!auth || !base) return
+    const m = await auth.get<Me>('/api/v1/me')
+    if (stale()) return
+    setMe(m)
+    if (m.roles.includes('patient')) {
+      const p = await auth.get<{ id: string }>('/api/v1/patients/me')
+      const list = await new CoreApi(base, () => auth.session()?.token ?? null).sessions(p.id).catch(() => [])
+      if (!stale()) setSessions(list)
+    }
+  }
+  const logout = () => { auth?.logout(); setMe(null); setSessions(null); setChallenge(null) }
+
+  // After a reload the token is still in this tab: open the signed-in view again. A token the server refuses is removed.
+  useEffect(() => {
+    if (!auth?.session()) return
+    let stale = false
+    setBusy(true)
+    loadMe(() => stale).catch((e) => {
+      if (stale) return
+      if (e instanceof CoreAuthError && (e.status === 401 || e.status === 403)) logout()
+      else setErr(t('core.errNet'))
+    }).finally(() => { if (!stale) setBusy(false) })
+    return () => { stale = true }
+  }, [auth])
+
   if (!auth || !base) return null
 
   const fail = (e: unknown) => {
     const s = e instanceof CoreAuthError ? e.status : 0
     setErr(s === 400 ? t('core.errSandbox') : s === 401 ? t('core.errCode') : s === 429 ? t('core.errLocked') : t('core.errNet'))
-  }
-
-  const loadMe = async () => {
-    const m = await auth.get<Me>('/api/v1/me')
-    setMe(m)
-    if (m.roles.includes('patient')) {
-      const p = await auth.get<{ id: string }>('/api/v1/patients/me')
-      const api = new CoreApi(base, () => auth.session()?.token ?? null)
-      setSessions(await api.sessions(p.id).catch(() => []))
-    }
   }
 
   const send = async () => {
@@ -49,7 +65,6 @@ export function CoreLogin() {
     setErr(''); setBusy(true)
     try { await auth.verify(challenge.id, code); await loadMe() } catch (e) { fail(e) } finally { setBusy(false) }
   }
-  const logout = () => { auth.logout(); setMe(null); setSessions(null); setChallenge(null) }
 
   return (
     <section className="card core-login" aria-labelledby="core-title">

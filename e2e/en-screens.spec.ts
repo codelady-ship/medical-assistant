@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { inner, INNER_KEYS } from '../src/i18n/inner'
 import { STRINGS, translate } from '../src/i18n/strings'
 import { check } from './a11y-check'
-import { enterPin } from './helpers'
+import { enterPin, noServerCopy } from './helpers'
 
 // #40 English mode. A screen is either translated, or marked lang="az" (WCAG 3.1.2) with a note that it is only in Azerbaijani.
 // Synthetic demo data only; names of demo people and pharmacies stay as they are.
@@ -52,6 +52,7 @@ const marked = async (page: Page, label: string) => {
 
 type Role = 'family' | 'doctor' | 'psychologist' | 'admin' | 'researcher' | 'pharmacist' | 'nurse'
 async function loginEn(page: Page, fin: string, role: Role = 'family') {
+  await noServerCopy(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('medasist.langChoice', 'en') })
@@ -71,6 +72,7 @@ const openMember = async (page: Page) => {
 }
 
 test('login in English: wrong FIN, two different PINs, wrong PIN', async ({ page }) => {
+  await noServerCopy(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.evaluate(() => localStorage.setItem('medasist.langChoice', 'en'))

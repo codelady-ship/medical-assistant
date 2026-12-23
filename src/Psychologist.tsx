@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStartOnChange } from './focusHeading'
 import type { CarePlan, Explore, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
-import { ArticleCard, type Article, type Result } from './Research'
+import { ArticleCard, Incomplete, type Article, type Result } from './Research'
 import { uid } from './store'
 import { gad2, phq2 } from './rules'
 import { crisisWords } from './urgent'
@@ -184,7 +184,8 @@ function SessionView({ s, onSave, onResearch, onBack, onFindPro, name, onRename 
         const r = await post<Result>('/api/evidence/analyze', { problem: d.evidenceQuestion, context: s.profile })
         const claims = [...r.synthesis.redFlags, ...r.synthesis.summary, ...r.synthesis.causes, ...r.synthesis.considerations]
         const cited = new Set(claims.flatMap((c) => c.refs))
-        const evText = claims.map((c) => `- ${c.text} [${c.refs.join(', ')}]`).join('\n') || 'Bu sual üzrə yoxlanılmış sübut tapılmadı.'
+        const evText = (claims.map((c) => `- ${c.text} [${c.refs.join(', ')}]`).join('\n') || 'Bu sual üzrə yoxlanılmış sübut tapılmadı.')
+          + (r.incomplete ? '\n(Məqalələrin bir hissəsi oxuna bilmədi: nəticə natamamdır, bunu istifadəçiyə de.)' : '')
         setBusy('Psixoloq sübutu izah edir…')
         const d2 = await ask(msgs, evText)
         msgs = [...msgs, {
@@ -335,6 +336,7 @@ function EvidenceBlock({ ev, onMore }: { ev: NonNullable<SessionMsg['evidence']>
   return (
     <div className="evblock">
       <p className="msub">📚 {ev.counts.analyzed} məqalə analiz olundu · {ev.counts.withEvidence} məqalədə sübut · {ev.counts.rejectedQuotes} yoxlanılmayan sitat atıldı</p>
+      <Incomplete unread={ev.counts.unread} />
       <ul>{ev.claims.slice(0, 6).map((c, i) => <li key={i}>{c.text} <span className="msub">[{c.refs.join(', ')}]</span></li>)}</ul>
       <div className="row">
         <button onClick={() => setShow(!show)}>{show ? 'Mənbələri bağla' : 'Mənbələri aç (sarı = əsas)'}</button>
@@ -483,6 +485,7 @@ export function FamilyPsych({ fin, members, sessions, reports, onSave, onBack, o
           {last.strengths.length > 0 && <><h4>Ailənin güclü tərəfləri</h4><ul>{last.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
           <h4>Elmi mənbələrə görə</h4>
           {last.evidenceCounts && <p className="msub">📚 {last.evidenceCounts.analyzed} məqalə analiz olundu · {last.evidenceCounts.withEvidence} məqalədə sübut · {last.evidenceCounts.rejectedQuotes} yoxlanılmayan sitat atıldı</p>}
+          <Incomplete unread={last.evidenceCounts?.unread} />
           {last.dynamics.length ? <ul>{last.dynamics.map((d, i) => <li key={i}>{d.text} <span className="msub">[{d.refs.join(', ')}]</span></li>)}</ul> : <p className="msub">Bu ailənin vəziyyəti üzrə yoxlanılmış sübut tapılmadı — fikir deyilmir.</p>}
           {last.steps.length > 0 && <><h4>Ailə üçün addımlar</h4><ul>{last.steps.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
           {(last.articles ?? []).map((a) => (

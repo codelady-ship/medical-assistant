@@ -11,7 +11,7 @@ import { latest, nextField, prefillInto, type FormKey } from './dialysis/quick'
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
-import { activeSub, addPlan, canSee, isValidFin, load, normFin, save, today, uid } from './store'
+import { activeSub, addPlan, canSee, DAMAGED_NOTICE, isValidFin, KEY, load, normFin, save as store, today, uid, type DB } from './store'
 import { DoctorSummary, Plans, PsychForm } from './Extra'
 import Support from './Support'
 import DataNote from './DataNote'
@@ -24,9 +24,9 @@ import { History, RxCheck } from './Rx'
 import LabReports from './LabReports'
 import { FamilyPsych, PsychSessions, PsychologistView } from './Psychologist'
 import { InstallButton } from './Install'
-import { PinLogin, type Role } from './PinLogin'
+import { PinLogin, type Restored, type Role } from './PinLogin'
 import { LinkDevice } from './LinkDevice'
-import { deleteBackup, deriveKeys, isBackupOff, keysFromRaw, uploadBackup, type CloudKeys } from './cloud'
+import { adoptedCopy, autoBackup, deleteBackup, deriveKeys, isBackupOff, isNewerCopy, keysFromRaw, markEdited, openBackup, uploadBackup, type CloudKeys } from './cloud'
 import { MyAppointments, ProDesk, ProDirectory } from './Pros'
 import { FamilyHub } from './family/FamilyHub'
 import { AdminPlans } from './family/AdminPlans'
@@ -53,6 +53,16 @@ import type { PainReport } from './pain/pain'
 import { GivenList, NurseCard, NurseDesk } from './nurse/NurseDesk'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 
+/** The linked computer's sign-in; an unreadable value counts as absent */
+function readLinked(): { fin: string; raw: string; role: Role } | null {
+  try {
+    const l = JSON.parse(localStorage.getItem('medasist.linked') ?? 'null')
+    if (l && typeof l.fin === 'string' && typeof l.raw === 'string' && typeof l.role === 'string') return l
+  } catch { /* unreadable */ }
+  localStorage.removeItem('medasist.linked')
+  return null
+}
+
 type Screen = { name: 'home' } | { name: 'member'; id: string } | { name: 'addMember' } | { name: 'support' } | { name: 'care' } | { name: 'plans' } | { name: 'advisor' } | { name: 'research'; problem?: string; context?: string } | { name: 'psych' } | { name: 'family' } | { name: 'link' } | { name: 'pros'; kind?: 'həkim' | 'psixoloq' } | { name: 'hub' } | { name: 'dataNote' }
 
 const SIZES = [20, 24, 30]
@@ -67,6 +77,15 @@ export default function App() {
   const { t, lang, setLang } = useI18n()
   useReveal()
   const [db, setDb] = useState(load)
+  const [damaged, setDamaged] = useState(() => !!localStorage.getItem(DAMAGED_NOTICE))
+  const [notSaved, setNotSaved] = useState(false) // browser storage is full
+  /** Every change is marked, so only a changed browser sends its data to the server. Runs inside state updaters too, so the message is set afterwards. */
+  const save = (next: DB) => {
+    let ok = true
+    try { store(next); markEdited() } catch { ok = false }
+    queueMicrotask(() => setNotSaved(!ok))
+    return ok
+  }
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
   const [contrast, setContrast] = useState(() => localStorage.getItem('medasist.contrast') === '1')
   const [user, setUser] = useState<{ fin: string; role: Role } | null>(null)
@@ -75,37 +94,85 @@ export default function App() {
   const [cloudAt, setCloudAt] = useState<string>('')
   const [backupOff, setBackupOff] = useState(false) // #80: istifadəçi serverdəki nüsxəni silib
   const [pinChanged, setPinChanged] = useState(false) // server bu PIN-i qəbul etmir: təkrar cəhd sahibi bloklayardı
+  const [opened, setOpened] = useState(false) // the server copy was looked at after sign-in; nothing is sent before that
+  const [newer, setNewer] = useState<'' | 'ask' | 'busy' | 'failed'>('') // another device saved newer data: saving stops until the person decides
   const [linkCode] = useState(() => parseLinkCode(location.search))
   const linked = !!localStorage.getItem('medasist.linked')
 
+  const replaceData = (data: unknown) => { const d = load(JSON.stringify(data)); const ok = save(d); if (ok) setDb(d); return ok }
   /** Giriş: açar yaddaşda saxlanılır (diskdə yox); serverdən bərpa varsa yerli məlumat onunla əvəz olunur */
-  const login = (fin: string, role: Role, k: CloudKeys, restored?: unknown) => {
-    if (restored && typeof restored === 'object') { const d = load(JSON.stringify(restored)); save(d); setDb(d) }
-    setBackupOff(false); setPinChanged(false); setCloudAt(''); setKeys(k); setUser({ fin, role })
+  const login = (fin: string, role: Role, k: CloudKeys, restored?: Restored) => {
+    const taken = !!restored && replaceData(restored.data)
+    if (taken) adoptedCopy(fin, restored.savedAt)
+    setOpened(taken); setNewer(''); setBackupOff(false); setPinChanged(false); setCloudAt(taken ? restored.savedAt : ''); setKeys(k); setUser({ fin, role })
     setScreen(linkCode && !restored ? { name: 'link' } : { name: 'home' })
   }
-  const logout = () => { setUser(null); setKeys(null); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
+  const logout = () => { setUser(null); setKeys(null); setOpened(false); setNewer(''); setCloudAt(''); setBackupOff(false); setPinChanged(false); localStorage.removeItem('medasist.linked'); clearAllDrafts(storage()); setScreen({ name: 'home' }) }
 
   // Bağlı kompüter (Web versiya): açılışda avtomatik daxil ol
   useEffect(() => {
-    const l = localStorage.getItem('medasist.linked')
+    const l = readLinked()
     if (!l) return
-    const { fin, raw, role } = JSON.parse(l)
-    keysFromRaw(fin, raw).then((k) => { setKeys(k); setUser({ fin, role }) })
+    Promise.resolve().then(() => keysFromRaw(l.fin, l.raw)).then((k) => { setKeys(k); setUser({ fin: l.fin, role: l.role }) }, () => localStorage.removeItem('medasist.linked'))
   }, [])
 
   // #80: silmə cavabı gələndə başqa istifadəçi daxil olubsa, onun vəziyyətinə toxunmasın
   const liveKeys = useRef<CloudKeys | null>(null)
   useEffect(() => { liveKeys.current = keys }, [keys])
 
-  // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə
+  // Another tab of this browser saved: take its data, or the next save here would bring the old state back. Nothing is written, so tabs cannot loop;
+  // the person stays signed in, and text being typed is kept by the forms themselves.
   useEffect(() => {
-    if (!keys || backupOff || pinChanged) return
+    const changed = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setDb(load(e.newValue)) }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
+
+  const backupError = (e: unknown) => {
+    if (isBackupOff(e)) return setBackupOff(true)
+    if (isNewerCopy(e)) return setNewer('ask')
+    setCloudAt('xəta')
+    if ((e as { status?: number }).status === 403) setPinChanged(true)
+  }
+  const takeCopy = (k: CloudKeys) => (data: unknown) => liveKeys.current === k && replaceData(data)
+
+  // After sign-in the server copy is looked at first: a device that was closed for days must not send its old data
+  useEffect(() => {
+    if (!keys || opened) return
+    let stale = false
+    openBackup(keys, takeCopy(keys)).then((r) => { if (stale) return; if (r.state === 'newer') setNewer('ask'); else if ('savedAt' in r) setCloudAt(r.unsent ? '' : r.savedAt) })
+      .catch((e) => { if (!stale) backupError(e) }).finally(() => { if (!stale) setOpened(true) })
+    return () => { stale = true }
+  }, [keys, opened])
+
+  // A save that failed without internet starts again when the connection is back. Never after a refusal (403, 409, 410).
+  useEffect(() => {
+    if (cloudAt !== 'xəta' || newer || backupOff || pinChanged) return
+    const again = () => setOpened(false)
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [cloudAt, newer, backupOff, pinChanged])
+
+  const loadNewer = async () => {
+    if (!keys) return
+    setNewer('busy')
+    try {
+      const r = await openBackup(keys, takeCopy(keys), true)
+      if (liveKeys.current !== keys) return
+      setNewer(r.state === 'newer' ? 'ask' : ''); if ('savedAt' in r) setCloudAt(r.savedAt)
+    } catch (e) {
+      if (liveKeys.current !== keys) return
+      if ((e as { status?: number }).status === 403) { setNewer(''); backupError(e) } else setNewer('failed')
+    }
+  }
+
+  // Avtomatik şifrəli ehtiyat nüsxə: hər dəyişiklikdən 2 san sonra serverə (dəyişiklik yoxdursa, heç nə göndərilmir)
+  useEffect(() => {
+    if (!keys || !opened || newer || backupOff || pinChanged) return
     let stale = false // çıxış və ya silmədən sonra gələn cavab vəziyyəti dəyişməsin
-    const t = setTimeout(() => uploadBackup(keys, db).then((r) => { if (!stale) setCloudAt(r.savedAt) })
-      .catch((e) => { if (stale) return; if (isBackupOff(e)) setBackupOff(true); else { setCloudAt('xəta'); if ((e as { status?: number }).status === 403) setPinChanged(true) } }), 2000)
+    const t = setTimeout(() => autoBackup(keys, load).then((at) => { if (!stale) setCloudAt(at) }, (e) => { if (!stale) backupError(e) }), 2000)
     return () => { stale = true; clearTimeout(t) }
-  }, [db, keys, backupOff, pinChanged])
+  }, [db, keys, opened, newer, backupOff, pinChanged])
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   // #64: the data note returns to the screen and link it was opened from (keyboard / elderly users keep their place)
   const [noteReturn, setNoteReturn] = useState<{ screen: Screen; focus: string } | null>(null)
@@ -167,9 +234,9 @@ export default function App() {
     return danger.length ? (m?.contacts ?? []) : null
   }
 
-  const cloudText = backupOff ? '☁️ –' : cloudAt === 'xəta' ? '☁️ ✕' : cloudAt
+  const cloudText = backupOff ? '☁️ –' : newer || cloudAt === 'xəta' ? '☁️ ✕' : cloudAt
     ? `☁️ ✓ ${new Date(cloudAt).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'az-AZ', { hour: '2-digit', minute: '2-digit' })}` : '☁️ …'
-  const cloudLabel = t(backupOff ? 'nav.cloudOff' : pinChanged ? 'nav.cloudPin' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
+  const cloudLabel = t(backupOff ? 'nav.cloudOff' : pinChanged ? 'nav.cloudPin' : newer ? 'nav.cloudNewer' : cloudAt === 'xəta' ? 'nav.cloudError' : 'nav.cloud')
 
   return (
     <div className="app">
@@ -210,6 +277,22 @@ export default function App() {
 
       <InstallButton />
       <main id="main" ref={mainRef}>
+        {damaged && (
+          <section className="alertbox warn" role="alert">
+            <p>{t('save.damaged')}</p>
+            <button className="big" onClick={() => { localStorage.removeItem(DAMAGED_NOTICE); setDamaged(false) }}>{t('save.understood')}</button>
+          </section>
+        )}
+        {/* fixed: it must be seen wherever on the page the change was made */}
+        {notSaved && <p className="alertbox danger" role="alert" style={{ position: 'fixed', insetInline: 8, bottom: 8, margin: 0, zIndex: 60 }}>{t('save.full')}</p>}
+        {user && newer && (
+          <section className="alertbox warn" role="alert" aria-labelledby="newer-h">
+            <h2 id="newer-h">{t('sync.title')}</h2>
+            <p>{t('sync.text')}</p>
+            {newer === 'failed' && <p className="error">{t('backup.error')}</p>}
+            <button className="primary big" disabled={newer === 'busy'} onClick={loadNewer}>{t(newer === 'busy' ? 'backup.busy' : 'sync.load')}</button>
+          </section>
+        )}
         {user && keys && screen.name === 'link' && (
           <AzOnly><LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} /></AzOnly>
         )}
@@ -217,8 +300,8 @@ export default function App() {
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           keys={user && !pinChanged ? keys : null} backup={user && keys ? {
             off: backupOff,
-            onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setCloudAt('') } },
-            onResume: async () => { const r = await uploadBackup(keys, db, true); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
+            onDelete: async () => { await deleteBackup(keys); if (liveKeys.current === keys) { setBackupOff(true); setNewer(''); setCloudAt('') } },
+            onResume: async () => { const r = await uploadBackup(keys, db, true).catch((e) => { if (isNewerCopy(e) && liveKeys.current === keys) { setBackupOff(false); setNewer('ask') } throw e }); if (liveKeys.current === keys) { setBackupOff(false); setCloudAt(r.savedAt) } },
           } : undefined} />}
 
         {screen.name === 'care' && <CareFinder pros={db.pros} stock={db.pharmacy.stock ?? []} onBack={() => setScreen({ name: 'home' })} />}

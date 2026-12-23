@@ -23,9 +23,9 @@ export async function verifyReset(fin: string, code: string): Promise<Recovered>
   return { keys: await keysFromRaw(fin, r.raw), off: r.off, token: r.token, savedAt: r.savedAt }
 }
 /** Re-encrypts the saved copy with the new PIN. The old PIN and devices linked with it stop working. */
-export async function setNewPin({ keys, off, token }: Pick<Recovered, 'keys' | 'off' | 'token'>, pin: string): Promise<{ keys: CloudKeys; data?: unknown }> {
+export async function setNewPin({ keys, off, token }: Pick<Recovered, 'keys' | 'off' | 'token'>, pin: string): Promise<{ keys: CloudKeys; data?: unknown; savedAt: string | null }> {
   const next = await deriveKeys(keys.fin, pin)
   const data = off ? undefined : await decryptBackup(keys, await post<{ iv: string; blob: string }>('/api/recovery/copy', { id: await backupId(keys.fin), token }))
-  await post('/api/recovery/rekey', { ...(await ids(keys)), raw: next.raw, token, ...(off ? {} : await encryptBackup(next, data)) })
-  return { keys: next, data }
+  const { savedAt } = await post<{ savedAt: string | null }>('/api/recovery/rekey', { ...(await ids(keys)), raw: next.raw, token, ...(off ? {} : await encryptBackup(next, data)) })
+  return { keys: next, data, savedAt }
 }
