@@ -4,7 +4,7 @@ import { emptyPharmacy, type PharmacyData } from './pharmacy/pharmacy'
 import type { Appointment, CalEvent, LimitSet, CarePlan, DialysisReading, FamilyDoc, PlanConfig, FamilyReport, MedEvent, Member, Notice, Pro, Review, Session, Plan, PsychCheck, Subscription, CredEvent, ResearchConfig } from './types'
 import type { EvidenceDecision } from './EvidenceReview'
 import { defaultPlans, OWNER_PRICES } from './family/family'
-import { demoNurse, type NurseData } from './nurse/nurse'
+import { demoNurse, localNow, type NurseData } from './nurse/nurse'
 import type { PainReport } from './pain/pain'
 import type { ClinicalNote } from './doctor/doctor'
 
@@ -47,15 +47,17 @@ export interface DB {
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
 export const normFin = (fin: string) => fin.trim().toUpperCase()
 export const uid = () => Math.random().toString(36).slice(2, 10)
-export const today = () => new Date().toISOString().slice(0, 10)
+/** The date on the user's own calendar: in Baku the UTC date is still yesterday until 04:00. */
+export const today = () => localNow().slice(0, 10)
 
 /** Qiymətlər (AZN) — owner qərarı 2026-11-30 */
 export const PRICES: Record<Plan, number | null> = OWNER_PRICES
 
 export function addPlan(start: string, plan: Plan): string {
-  const d = new Date(start)
-  if (plan === 'monthly') d.setMonth(d.getMonth() + 1)
-  else d.setFullYear(d.getFullYear() + 1)
+  const [y, m, day] = start.split('-').map(Number)
+  const month = m - 1 + (plan === 'monthly' ? 1 : 12)
+  const lastDay = new Date(Date.UTC(y, month + 1, 0)).getUTCDate() // 31 January + 1 month = the last day of February
+  const d = new Date(Date.UTC(y, month, Math.min(day, lastDay)))
   return d.toISOString().slice(0, 10)
 }
 
@@ -84,6 +86,15 @@ export const DEMO_REVIEWS: Review[] = [
   { id: 'r2', proId: 'p1', appointmentId: 'demo-a2', patientFin: '9AAA002', stars: 4, text: 'Növbə bir az gecikdi, amma müalicə kömək etdi (demo rəy).', date: '2026-11-02', demo: true },
   { id: 'r3', proId: 'p2', appointmentId: 'demo-a3', patientFin: '9AAA003', stars: 5, text: 'Valideyn kimi özümü günahkar hiss etmədim, konkret addımlar verdi (demo rəy).', date: '2026-11-15', demo: true },
 ]
+
+/** Demo plans are always ahead of today, so the calendar is never empty in a new demo. */
+const ahead = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return localNow(d).slice(0, 10) }
+
+/** Demo data saved earlier: its two demo plans move ahead again once they are past. Plans people added are never touched. */
+const freshDemo = (c: CalEvent): CalEvent => {
+  const days = c.title?.endsWith('(demo)') ? ({ c1: 2, c2: 5 } as Record<string, number>)[c.id] : undefined
+  return days && c.date < today() ? { ...c, date: ahead(days) } : c
+}
 
 function seed(): DB {
   const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789',
@@ -115,8 +126,8 @@ function seed(): DB {
     { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
   ], sessions: [], pros: DEMO_PROS, credLog: [], research: { optedIn: [], k: null }, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [], evidenceDecisions: [], names: {},
     calendar: [
-      { id: 'c1', memberId: m.id, date: '2026-12-16', time: '09:00', title: 'Dializ seansı (demo)', kind: 'dializ', by: '7XYZ789' },
-      { id: 'c2', memberId: m.id, date: '2026-12-19', time: '14:30', title: 'Nefroloq görüşü (demo)', kind: 'görüş', by: '3QZD456' },
+      { id: 'c1', memberId: m.id, date: ahead(2), time: '09:00', title: 'Dializ seansı (demo)', kind: 'dializ', by: '7XYZ789' },
+      { id: 'c2', memberId: m.id, date: ahead(5), time: '14:30', title: 'Nefroloq görüşü (demo)', kind: 'görüş', by: '3QZD456' },
     ],
     docs: [{ id: 'd1', memberId: m.id, title: 'Aylıq analiz nəticəsi (demo)', kind: 'analiz', date: '2026-11-20', note: 'Sintetik nümunə sənəd', by: '7XYZ789' }],
     planConfig: defaultPlans(), limitSets: [], clinicalNotes: [], myPatients: {}, psychology: emptyPsych(), prescriptions: [], pharmacy: emptyPharmacy(), nurse: demoNurse([m]), pain: [] }
@@ -127,7 +138,7 @@ export function load(rawOverride?: string): DB {
     const raw = rawOverride ?? localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: (d.calendar ?? []).map(freshDemo), docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { parseLinkCode } from './linkCode'
 import { AzOnly, useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
@@ -7,7 +8,7 @@ import type { DialysisReading, MedEvent, Member, Notice, PsychCheck, Subscriptio
 import { ChatEntry } from './dialysis/ChatEntry'
 import { DialysisTrends } from './dialysis/DialysisTrends'
 import { num, validate, type Draft, type Problem } from './dialysis/entry'
-import { latest, nextField, prefillInto, type FormKey } from './dialysis/quick'
+import { latest, nextField, prefillInto, previousSession, type FormKey } from './dialysis/quick'
 import { clearAllDrafts, clearDraft, loadDraft, restoredDate, saveDraft } from './dialysis/draft'
 import { isReviewed, weightChange } from './dialysis/trends'
 import { checkReading, latestAlerts, worst, type Limits } from './rules'
@@ -38,6 +39,7 @@ import { CareGapCard, SeenBadge } from './alerts/SeenStatus'
 import { smsStatus } from './alerts/channels'
 import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
 import { addToMyPatients } from './doctor/doctor'
+import { isSuspended } from './directory/directory'
 import { AdminSpecialists } from './directory/AdminSpecialists'
 import { afterOwnEdit, bookable } from './directory/directory'
 import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
@@ -45,6 +47,7 @@ import { ChronicCard, PsychPatientCard, PsychWorkspace } from './psychology/Psyc
 import { RxPanel } from './rx/RxPanel'
 import { CoreLogin } from './core/CoreLogin'
 import { CareFinder } from './care/CareFinder'
+import { validBirthYear } from './memberData'
 import { cancelReading, hasConsent, liveReadings, markNotices, localNow, mayConsent, type NurseData } from './nurse/nurse'
 import { hasGrant } from './psychology/psych'
 import { checkPin } from './pin'
@@ -64,7 +67,7 @@ const SCREEN_TITLE = {
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
 export default function App() {
-  const { t, lang, setLang } = useI18n()
+  const { t, tx, lang, setLang } = useI18n()
   useReveal()
   const [db, setDb] = useState(load)
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])
@@ -144,6 +147,12 @@ export default function App() {
     localStorage.setItem('medasist.contrast', contrast ? '1' : '0')
   }, [contrast])
 
+  /** A part of the start page. From another signed-out screen the start page opens first, otherwise the part does not exist yet. */
+  const goTo = (id: string) => {
+    if (!document.getElementById(id)) flushSync(() => setScreen({ name: 'home' }))
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const update = (next: typeof db) => { setDb(next); save(next) }
   /** Applied to the current state, never to a copy taken before a wait (the signature check takes about a second). */
   const changeNurse = (f: (d: NurseData) => NurseData) => setDb((cur) => { const next = { ...cur, nurse: f(cur.nurse) }; save(next); return next })
@@ -151,9 +160,11 @@ export default function App() {
   const research = (problem: string) => setScreen({ name: 'research', problem })
 
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
+  const blocked = user?.role === 'doctor' && isSuspended(db.pros, user.fin)
+
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
-    const prev = liveReadings(db.readings).filter((x) => x.memberId === r.memberId && x.date < r.date).sort((a, b) => a.date.localeCompare(b.date)).pop()
+    const prev = previousSession(liveReadings(db.readings), r)
     const { L, source } = activeLimits(db.limitSets, r.memberId)
     const danger = checkReading(r, prev, L, source).filter((a) => a.level === 'danger')
     let notices = db.notices
@@ -177,7 +188,7 @@ export default function App() {
       <header className="topbar">
         <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
         <nav className="navlinks" aria-label={t('nav.menu')}>
-          {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
+          {!user && <><a href="#kime" onClick={(e) => { e.preventDefault(); goTo('kime') }}>{t('nav.who')}</a><a href="#nece" onClick={(e) => { e.preventDefault(); goTo('nece') }}>{t('nav.how')}</a></>}
           <button onClick={() => setScreen({ name: 'care' })}>{t('nav.care')}</button>
           <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
@@ -204,7 +215,7 @@ export default function App() {
             )}
           </div>
           {user ? <button onClick={logout}>{t('nav.logout')}</button>
-            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>{t('nav.login')}</button>}
+            : <button className="cta" onClick={() => goTo('login')}>{t('nav.login')}</button>}
         </div>
       </header>
 
@@ -213,7 +224,7 @@ export default function App() {
         {user && keys && screen.name === 'link' && (
           <AzOnly><LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} /></AzOnly>
         )}
-        {screen.name === 'support' && <AzOnly><Support onBack={() => setScreen({ name: 'home' })} /></AzOnly>}
+        {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           keys={user && !pinChanged ? keys : null} backup={user && keys ? {
             off: backupOff,
@@ -328,7 +339,8 @@ export default function App() {
           <AzOnly><PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
             onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })} onFamily={() => setScreen({ name: 'family' })}
             name={db.names[user.fin] || 'Psixoloq'} onRename={(n) => update({ ...db, names: { ...db.names, [user.fin]: n } })}
-            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} /></AzOnly>
+            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions, ses] }; save(next); return next })}
+            onChange={(id, f) => setDb((cur) => { const next = { ...cur, sessions: cur.sessions.map((x) => (x.id === id ? f(x) : x)) }; save(next); return next })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'family' && (
@@ -338,26 +350,29 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'pros' && (
-          <AzOnly><ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
             onBack={() => setScreen({ name: 'home' })}
-            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} /></AzOnly>
+            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
         )}
         {user?.role === 'family' && screen.name === 'home' && (
-          <AzOnly><MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
+          <MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
             onReview={(r) => update({ ...db, reviews: [...db.reviews, r] })}
-            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} /></AzOnly>
+            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} />
         )}
 
         {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
-          <AzOnly><ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
-            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} /></AzOnly>
+          <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
+          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} pros={db.pros} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
         )}
-        {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
-          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
+        {blocked && (screen.name === 'home' || screen.name === 'member') && (
+          <section className="card"><p role="status">{tx('Profiliniz dayandırılıb — pasiyent məlumatları açılmır. Suallar üçün administratora yazın.')}</p></section>
+        )}
+        {(user?.role === 'psychologist' || (user?.role === 'doctor' && !blocked)) && screen.name === 'home' && (
+          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans} pros={db.pros} grants={db.psychology}
             me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
             onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} /></AzOnly>
         )}
@@ -376,18 +391,18 @@ export default function App() {
           }} />
         )}
 
-        {user?.role === 'doctor' && screen.name === 'home' && (
+        {user?.role === 'doctor' && !blocked && screen.name === 'home' && (
           <AzOnly><DoctorSearch members={db.members} onOpen={(id) => {
             update({ ...db, myPatients: addToMyPatients(db.myPatients, user.fin, id) })
             setScreen({ name: 'member', id })
           }} /></AzOnly>
         )}
-        {user?.role === 'doctor' && screen.name === 'home' && (
+        {user?.role === 'doctor' && !blocked && screen.name === 'home' && (
           <AzOnly><MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
             fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} /></AzOnly>
         )}
 
-        {user && screen.name === 'member' && (() => {
+        {user && !blocked && screen.name === 'member' && (() => {
           const m = db.members.find((x) => x.id === screen.id)
           if (!m) return null
           return (
@@ -408,7 +423,7 @@ export default function App() {
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
               ) : null}
               <RxPanel memberId={m.id} fin={user.fin} role={user.role} treating={(db.myPatients[user.fin] ?? []).includes(m.id)}
-                all={db.prescriptions} today={today()} now={() => new Date().toISOString().slice(0, 16)} onChange={(prescriptions) => update({ ...db, prescriptions })}
+                all={db.prescriptions} today={today()} now={() => localNow()} onChange={(prescriptions) => update({ ...db, prescriptions })}
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
@@ -501,6 +516,7 @@ function AddMember({ onSave, onCancel, existingFins }: {
     if (!name.trim()) return setErr('Adı yazın')
     if (!isValidFin(f)) return setErr('FİN kod 7 simvol olmalıdır')
     if (existingFins.includes(f)) return setErr('Bu FİN kod artıq əlavə edilib')
+    if (year && !validBirthYear(year, today())) return setErr('Doğum ilini düzgün yazın (məs. 1950)')
     onSave({ id: uid(), name: name.trim(), fin: f, birthYear: Number(year) || undefined, condition: 'dializ' })
   }
   return (
@@ -558,7 +574,9 @@ const PROBLEM_TEXT: Record<Problem['code'], string> = {
   required: 'Vacib xanaları rəqəmlə doldurun (maye çəkilməsi istəyə bağlıdır)',
   range: 'Bəzi dəyərlər mümkün aralıqdan kənardır — yazılışı yoxlayın',
   bp: 'Təzyiqin yuxarı rəqəmi aşağı rəqəmdən böyük olmalıdır',
+  date: 'Tarixi düzgün yazın',
   future: 'Tarix gələcəkdə ola bilməz',
+  number: 'Maye çəkilməsini yalnız rəqəmlə yazın (məs. 2,1) və ya boş saxlayın',
 }
 const NUMERIC_ONLY = new Set<FormKey>(['sysBefore', 'diaBefore', 'sysAfter', 'diaAfter', 'pulse'])
 
@@ -572,7 +590,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
 }) {
   // #70: the SMS line is fixed at save time, from the same member state the notice was created with
   const [sent, setSent] = useState<{ to: NonNullable<Member['contacts']>; sms: 'sandbox' | 'noPhone' | 'off' } | null>(null)
-  const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date))
+  const sorted = [...readings].reverse().sort((a, b) => b.date.localeCompare(a.date))
   // #65: restore an autosaved draft (form fields only) so nothing typed is lost on reload / back
   const { t, tx, lang } = useI18n()
   const [restored] = useState(() => loadDraft(storage(), member.id))
@@ -621,11 +639,13 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
   const submit = () => {
     if (copied.length && !confirmCopy) { setErr(''); setConfirmCopy(true); return }
     const problem = save(draftFromForm(), feelsBad, note)
+    if (problem === PROBLEM_TEXT.number) document.getElementById('ufLiters')?.focus()
     if (problem) return setErr(problem)
     resetEntry()
   }
   const [chatErr, setChatErr] = useState('')
   const formDraft = draftFromForm()
+  const ufError = err === PROBLEM_TEXT.number && Number.isNaN(formDraft.ufLiters) // shown at its own field, until it is corrected
   const formWeightChange = formDraft.weightBefore !== undefined && formDraft.weightAfter !== undefined
     && !Number.isNaN(formDraft.weightBefore) && !Number.isNaN(formDraft.weightAfter)
     ? weightChange({ weightBefore: formDraft.weightBefore, weightAfter: formDraft.weightAfter }) : null
@@ -665,7 +685,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
             <button type="button" className="draftclear" onClick={discardDraft}>{confirmClear ? t('draft.confirm') : t('draft.clear')}</button>
           )}
           <label htmlFor="d">{tx('Tarix')}</label>
-          <input id="d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input id="d" type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); setChatErr('') }} />
           {last && (
             <button type="button" className="big copylast" onClick={copyLast}>{tx('↺ Boş xanalara son seansın rəqəmlərini köçür ({date})', { date: last.date })}</button>
           )}
@@ -675,8 +695,9 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
               <div key={k} className={(k === 'ufLiters' ? 'wide ' : '') + (copied.includes(k) ? 'copied' : '')}>
                 <label htmlFor={k}>{tx(label)}</label>
                 <input id={k} inputMode={NUMERIC_ONLY.has(k) ? 'numeric' : 'decimal'} enterKeyHint="next" value={form[k]}
-                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : ''].filter(Boolean).join(' ') || undefined}
-                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false) }}
+                  aria-describedby={[copied.includes(k) ? 'copyhint' : '', k === 'ufLiters' ? 'uf-hint' : '', k === 'ufLiters' && ufError ? 'uf-err' : ''].filter(Boolean).join(' ') || undefined}
+                  aria-invalid={k === 'ufLiters' && ufError ? true : undefined}
+                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setCopied(copied.filter((x) => x !== k)); setConfirmCopy(false); setErr('') }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
@@ -685,6 +706,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
                     document.getElementById(n ?? 'fb')?.focus()
                   }} />
                 {k === 'ufLiters' && <p className="hint" id="uf-hint">{tx('Aparat və ya heyət göstərirsə yazın; çəki fərqindən hesablanmır.')}</p>}
+                {k === 'ufLiters' && ufError && <p className="error" id="uf-err" role="alert">{tx(err)}</p>}
               </div>
             ))}
           </div>
@@ -697,7 +719,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           </label>
           <label htmlFor="nt">{tx('Qeyd')}</label>
           <input id="nt" value={note} onChange={(e) => setNote(e.target.value)} />
-          {err && <p className="error" role="alert">{tx(err)}</p>}
+          {err && err !== PROBLEM_TEXT.number && <p className="error" role="alert">{tx(err)}</p>}
           {confirmCopy && copied.length > 0 && (
             <div className="alertbox warn copyconfirm" role="alert">
               <p><b>{tx('Bu rəqəmlər {date} seansından köçürülüb və dəyişdirilməyib:', { date: last?.date ?? tx('Son') })}</b> {FIELDS.filter(([k]) => copied.includes(k)).map(([, l]) => tx(l)).join('; ')}.</p>
@@ -709,7 +731,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
       )}
 
       {canEdit && (
-        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={setChatText}
+        <ChatEntry problems={tx(chatErr)} text={chatText} onTextChange={(s) => { setChatText(s); setChatErr('') }}
           onConfirm={(d) => {
             const problem = save(d, !!d.feelsBad, '')
             setChatErr(problem ?? '')
@@ -717,7 +739,7 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           }}
           onEdit={(d) => {
             setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY).map(([k, v]) => [k, String(v)])) })
-            setCopied([]); setConfirmCopy(false)
+            setCopied([]); setConfirmCopy(false); setErr(''); setChatErr('')
             setFeelsBad(!!d.feelsBad)
             document.getElementById('weightBefore')?.focus()
           }} />
@@ -746,14 +768,12 @@ function MemberPage({ member, readings, psych, isDoctor, canEdit, onBack, onAddR
           </thead>
           <tbody>
             {sorted.map((r) => {
-              const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
-              const prev = asc[asc.findIndex((x) => x.id === r.id) - 1]
-              const lvl = worst(checkReading(r, prev, limits.L, limits.source))
+              const lvl = worst(checkReading(r, previousSession(readings, r), limits.L, limits.source))
               return (
                 <tr key={r.id}>
-                  <td>{r.date}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
+                  <td>{r.date || '—'}</td><td>{r.weightBefore} / {r.weightAfter}</td><td>{weightChange(r)} {tx('kq')}</td>
                   <td>{r.sysBefore}/{r.diaBefore}</td><td>{r.sysAfter}/{r.diaAfter}</td>
-                  <td>{r.pulse}</td><td>{r.ufLiters === undefined ? '—' : `${r.ufLiters} L`}</td>
+                  <td>{r.pulse}</td><td>{r.ufLiters == null ? '—' : `${r.ufLiters} L`}</td>
                   <td>{tx(isReviewed(r) ? 'həkim' : 'yox')}</td>
                   <td><span className={'badge ' + lvl}>{tx(LEVEL_TEXT[lvl])}</span></td>
                 </tr>

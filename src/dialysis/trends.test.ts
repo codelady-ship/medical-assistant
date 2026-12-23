@@ -34,6 +34,18 @@ describe('dialysis trends', () => {
     expect(fluid.delta).toBeUndefined()
   })
 
+  it('a session typed again is compared with the earlier date, not with its first version', () => {
+    const c = compare([r('2026-12-01', { weightAfter: 60 }), r('2026-12-03', { weightAfter: 50 }), r('2026-12-03', { id: 'again', weightAfter: 61 })])
+    expect(c.find((x) => x.key === 'weightAfter')).toMatchObject({ last: 61, prev: 60, delta: 1, avg: 60 })
+  })
+
+  it('an old saved null is a missing value, never 0', () => {
+    const none = null as unknown as undefined
+    const fluid = (list: DialysisReading[]) => compare(list).find((x) => x.key === 'ufLiters')!
+    expect(fluid([r('2026-12-01', { ufLiters: 2 }), r('2026-12-03', { ufLiters: none })])).toMatchObject({ last: undefined, delta: undefined, vsAvg: undefined })
+    expect(fluid([r('2026-11-29', { ufLiters: 2 }), r('2026-12-01', { ufLiters: none }), r('2026-12-03', { ufLiters: 3 })])).toMatchObject({ prev: undefined, delta: undefined, avg: 2, vsAvg: 1 })
+  })
+
   it('handles a single session and no sessions', () => {
     expect(compare([r('2026-12-01')]).find((x) => x.key === 'pulse')).toMatchObject({ last: 78, prev: undefined, delta: undefined })
     expect(compare([]).every((x) => x.last === undefined)).toBe(true)

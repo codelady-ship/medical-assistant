@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react'
 import { WorkStats } from './nurse/WorkStats'
-import { proStats } from './nurse/stats'
+import { proStats, yearsWorked } from './nurse/stats'
+import { nurseText } from './nurse/text'
 import type { Appointment, Pro, Review, Work } from './types'
 import { uid } from './store'
+import { num } from './num'
 import { useStartOnChange } from './focusHeading'
+import { useI18n } from './i18n/I18n'
+import { typed } from './i18n/inner'
+import { fold } from './urgent'
+import type { Lang } from './i18n/strings'
 
-const DAYS = ['', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B']
+const DAYS = { az: ['', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B'], en: ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const dow = (d: Date) => (d.getDay() === 0 ? 7 : d.getDay())
@@ -17,10 +23,11 @@ const initials = (n: string) => n.replace(/^Dr\.\s*/, '').split(/\s+/).slice(0, 
 export function freeSlots(p: Pro, date: Date, apps: Appointment[]): string[] {
   const wd = p.hours.find((h) => h.day === dow(date))
   if (!wd) return []
-  const taken = new Set(apps.filter((a) => a.proId === p.id && a.date === ymd(date) && a.status === 'ödənilib').map((a) => a.time))
+  // whole intervals, because the specialist may have changed the visit length since the booking
+  const taken = apps.filter((a) => a.proId === p.id && a.date === ymd(date) && a.status === 'ödənilib').map((a) => [toMin(a.time), toMin(a.time) + (a.slotMin ?? p.slotMin)])
   const nowMin = ymd(date) === ymd(new Date()) ? new Date().getHours() * 60 + new Date().getMinutes() + 30 : -1
   const out: string[] = []
-  for (let m = toMin(wd.from); m + p.slotMin <= toMin(wd.to); m += p.slotMin) if (m > nowMin && !taken.has(toTime(m))) out.push(toTime(m))
+  for (let m = toMin(wd.from); m + p.slotMin <= toMin(wd.to); m += p.slotMin) if (m > nowMin && !taken.some(([from, to]) => m < to && from < m + p.slotMin)) out.push(toTime(m))
   return out
 }
 
@@ -37,6 +44,12 @@ function nextFree(p: Pro, apps: Appointment[]): { date: string; time: string } |
 export function rating(p: Pro, reviews: Review[]) {
   const rs = reviews.filter((r) => r.proId === p.id && r.patientFin !== p.fin).sort((a, b) => b.date.localeCompare(a.date))
   return { avg: rs.length ? rs.reduce((s, r) => s + r.stars, 0) / rs.length : 0, count: rs.length, list: rs }
+}
+
+/** Search in the original text, and in the English one by the start of a word: "ENT" must not find "Centre". */
+export function matches(p: Pro, lang: Lang, q: string) {
+  const s = fold(q.trim())
+  return !s || fold(`${p.name} ${p.specialty} ${p.hospital}`).includes(s) || fold(` ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`).includes(' ' + s)
 }
 
 /** Torpilsiz sıra: pullu üstünlük yoxdur. Ən yaxın boş vaxt; bərabərdirsə — hər gün dəyişən təsadüfi sıra. */
@@ -79,8 +92,9 @@ function Avatar({ p, size = 56 }: { p: Pro; size?: number }) {
     : <span className="avatar" style={{ width: size, height: size, fontSize: size / 2.6 }} aria-hidden>{initials(p.name) || '?'}</span>
 }
 function Stars({ v, count }: { v: number; count: number }) {
-  return count ? <span className="stars" aria-label={`Reytinq ${v.toFixed(1)}, ${count} rəy`}>★ {v.toFixed(1)} <span className="msub">({count} rəy)</span></span>
-    : <span className="msub">Hələ rəy yoxdur</span>
+  const { tx } = useI18n()
+  return count ? <span className="stars" aria-label={tx('Reytinq {v}, {n} rəy', { v: v.toFixed(1), n: count })}>★ {v.toFixed(1)} <span className="msub">({tx('{n} rəy', { n: count })})</span></span>
+    : <span className="msub">{tx('Hələ rəy yoxdur')}</span>
 }
 
 /* ---------- Lent (Instagram kimi) ---------- */
@@ -89,6 +103,7 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
   pros: Pro[]; apps: Appointment[]; reviews: Review[]; fin: string; initialKind?: Pro['kind']
   onBook: (a: Appointment) => void; onBack: () => void
 }) {
+  const { lang, tx } = useI18n()
   const [kind, setKind] = useState<Pro['kind'] | 'hamısı'>(initialKind ?? 'hamısı')
   const [mode, setMode] = useState<'hamısı' | 'onlayn' | 'oflayn'>('hamısı')
   const [sector, setSector] = useState<'hamısı' | Pro['sector']>('hamısı')
@@ -97,16 +112,16 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
   useStartOnChange(open)
   const list = useMemo(() => fairOrder(pros.filter((p) =>
     (kind === 'hamısı' || p.kind === kind) && (sector === 'hamısı' || p.sector === sector) && (mode === 'hamısı' || p.modes.includes(mode)) &&
-    (!q.trim() || `${p.name} ${p.specialty} ${p.hospital}`.toLowerCase().includes(q.trim().toLowerCase()))), apps), [pros, apps, kind, mode, sector, q])
+    matches(p, lang, q)), apps), [pros, apps, kind, mode, sector, q, lang])
   const pro = pros.find((p) => p.id === open)
   if (pro) return <ProProfile p={pro} apps={apps} reviews={reviews} fin={fin} onBook={onBook} onBack={() => setOpen(null)} />
 
   return (
     <section className="feed">
-      <button className="big" onClick={onBack}>← Geri</button>
-      <h2>Həkim və psixoloqlar</h2>
+      <button className="big" onClick={onBack}>{tx('← Geri')}</button>
+      <h2>{tx('Həkim və psixoloqlar')}</h2>
 
-      <div className="stories" role="group" aria-label="Mütəxəssislər">
+      <div className="stories" role="group" aria-label={tx('Mütəxəssislər')}>
         {list.map(({ p }) => (
           <button key={p.id} className="story" onClick={() => setOpen(p.id)}>
             <span className="ring"><Avatar p={p} size={64} /></span>
@@ -115,13 +130,13 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
         ))}
       </div>
 
-      <input aria-label="Axtar" placeholder="🔍 Axtar: ixtisas, ad, xəstəxana (məs. LOR, cərrah, ailə psixoloqu)" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="chips" role="group" aria-label="Süzgəc">
-        {(['hamısı', 'həkim', 'psixoloq'] as const).map((k) => <button key={k} aria-pressed={kind === k} className={'chipbtn' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{k}</button>)}
-        {(['dövlət', 'özəl'] as const).map((x) => <button key={x} aria-pressed={sector === x} className={'chipbtn' + (sector === x ? ' on' : '')} onClick={() => setSector(sector === x ? 'hamısı' : x)}>{x}</button>)}
-        {(['onlayn', 'oflayn'] as const).map((m) => <button key={m} aria-pressed={mode === m} className={'chipbtn' + (mode === m ? ' on' : '')} onClick={() => setMode(mode === m ? 'hamısı' : m)}>{m}</button>)}
+      <input aria-label={tx('Axtar')} placeholder={tx('🔍 Axtar: ixtisas, ad, xəstəxana (məs. LOR, cərrah, ailə psixoloqu)')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="chips" role="group" aria-label={tx('Süzgəc')}>
+        {(['hamısı', 'həkim', 'psixoloq'] as const).map((k) => <button key={k} aria-pressed={kind === k} className={'chipbtn' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{tx(k)}</button>)}
+        {(['dövlət', 'özəl'] as const).map((x) => <button key={x} aria-pressed={sector === x} className={'chipbtn' + (sector === x ? ' on' : '')} onClick={() => setSector(sector === x ? 'hamısı' : x)}>{tx(x)}</button>)}
+        {(['onlayn', 'oflayn'] as const).map((m) => <button key={m} aria-pressed={mode === m} className={'chipbtn' + (mode === m ? ' on' : '')} onClick={() => setMode(mode === m ? 'hamısı' : m)}>{tx(m)}</button>)}
       </div>
-      <p className="fair">⚖️ Pulla yuxarı çıxmaq yoxdur. Reytinq yalnız görüşə gəlmiş pasiyentlərin rəyindəndir. AI ilə yaradılmış iş qəbul edilmir.</p>
+      <p className="fair">{tx('⚖️ Pulla yuxarı çıxmaq yoxdur. Reytinq yalnız görüşə gəlmiş pasiyentlərin rəyindəndir. AI ilə yaradılmış iş qəbul edilmir.')}</p>
 
       {list.map(({ p, nf }) => {
         const r = rating(p, reviews)
@@ -130,18 +145,18 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
           <article key={p.id} className="post">
             <button className="posthead" onClick={() => setOpen(p.id)}>
               <Avatar p={p} size={44} />
-              <span><b>{p.name}</b> {p.verified && <span className="tick" title="Lisenziya yoxlanılıb">✔</span>}<br /><span className="msub">{p.specialty} · {p.hospital} ({p.sector})</span></span>
+              <span><b>{p.name}</b> {p.verified && <span className="tick" title={tx('Lisenziya yoxlanılıb')}>✔</span>}<br /><span className="msub">{typed(lang, p.specialty)} · {typed(lang, p.hospital)} ({tx(p.sector)})</span></span>
             </button>
-            {w && <img className="postimg" src={w.image} alt={w.title} />}
+            {w && <img className="postimg" src={w.image} alt={typed(lang, w.title)} />}
             <div className="postbody">
-              <Stars v={r.avg} count={r.count} /> · {p.price} ₼ · {p.modes.join(' / ')}
-              <p className="msub">{nf ? `Ən yaxın boş vaxt: ${nf.date} ${nf.time}` : 'Yaxın 3 həftədə boş vaxt yoxdur'}</p>
-              <button className="primary" onClick={() => setOpen(p.id)}>Profilə bax və görüş təyin et</button>
+              <Stars v={r.avg} count={r.count} /> · {p.price} ₼ · {p.modes.map((m) => tx(m)).join(' / ')}
+              <p className="msub">{nf ? tx('Ən yaxın boş vaxt: {at}', { at: `${nf.date} ${nf.time}` }) : tx('Yaxın 3 həftədə boş vaxt yoxdur')}</p>
+              <button className="primary" onClick={() => setOpen(p.id)}>{tx('Profilə bax və görüş təyin et')}</button>
             </div>
           </article>
         )
       })}
-      {!list.length && <p>Uyğun mütəxəssis tapılmadı.</p>}
+      {!list.length && <p>{tx('Uyğun mütəxəssis tapılmadı.')}</p>}
     </section>
   )
 }
@@ -149,80 +164,84 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
 /* ---------- Profil (Instagram profili kimi) ---------- */
 
 function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: Appointment[]; reviews: Review[]; fin: string; onBook: (a: Appointment) => void; onBack: () => void }) {
+  const { lang, tx } = useI18n()
   const [tab, setTab] = useState<'işlər' | 'rəylər' | 'məlumat' | 'görüş'>('işlər')
   const [view, setView] = useState<Work | null>(null)
   const r = rating(p, reviews)
-  const done = apps.filter((a) => a.proId === p.id && a.status === 'ödənilib' && a.date < ymd(new Date())).length
+  // Same rule as WorkStats: under 5 is not shown, also when it could be found by subtracting the yearly numbers from the total
+  const stats = proStats(p.id, apps, ymd(new Date()))
+  const done = stats.reduce((sum, y) => sum + y.visits, 0)
+  const visits = done < 5 ? nurseText(lang).fewer : stats.some((y) => y.visits < 5) ? '5+' : done
 
   return (
     <section className="profile-ig">
-      <button className="big" onClick={onBack}>← Lent</button>
-      {p.demo && <p><span className="badge warn">Demo profil — uydurma şəxs</span></p>}
+      <button className="big" onClick={onBack}>{tx('← Lent')}</button>
+      {p.demo && <p><span className="badge warn">{tx('Demo profil — uydurma şəxs')}</span></p>}
       <div className="ighead">
         <span className="ring"><Avatar p={p} size={96} /></span>
         <div className="igstats">
-          <div><b>{p.works.length}</b><span>iş</span></div>
-          <div><b>{r.count ? r.avg.toFixed(1) : '—'}</b><span>reytinq</span></div>
-          <div><b>{r.count}</b><span>rəy</span></div>
-          <div><b>{done}</b><span>görüş</span></div>
+          <div><b>{p.works.length}</b><span>{tx('iş')}</span></div>
+          <div><b>{r.count ? r.avg.toFixed(1) : '—'}</b><span>{tx('reytinq')}</span></div>
+          <div><b>{r.count}</b><span>{tx('rəy')}</span></div>
+          <div><b>{visits}</b><span>{lang === 'en' ? 'visits' : 'görüş'}</span></div>
         </div>
       </div>
       <h2>{p.name} {p.verified && <span className="tick">✔</span>}</h2>
-      <p><b>{p.specialty}</b> · {p.kind}</p>
-      <p>🏥 {p.hospital} <span className="cat">{p.sector}</span> — {p.address}</p>
-      <p>{p.bio}</p>
-      <p>{p.verified ? <span className="badge ok">✓ Lisenziya yoxlanılıb: {p.license}</span> : <span className="badge warn">Lisenziya hələ yoxlanılmayıb: {p.license}</span>}</p>
-      <button className="primary big" onClick={() => setTab('görüş')}>📅 Görüş təyin et · {p.price} ₼</button>
+      <p><b>{typed(lang, p.specialty)}</b> · {tx(p.kind)}</p>
+      <p>🏥 {typed(lang, p.hospital)} <span className="cat">{tx(p.sector)}</span> — {typed(lang, p.address)}</p>
+      <p>{typed(lang, p.bio)}</p>
+      <p>{p.verified ? <span className="badge ok">✓ {tx('Lisenziya yoxlanılıb')}: {p.license}</span> : <span className="badge warn">{tx('Lisenziya hələ yoxlanılmayıb')}: {p.license}</span>}</p>
+      <button className="primary big" onClick={() => setTab('görüş')}>📅 {tx('Görüş təyin et')} · {p.price} ₼</button>
 
       <div className="tabs" role="tablist">
-        {(['işlər', 'rəylər', 'məlumat', 'görüş'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
+        {(['işlər', 'rəylər', 'məlumat', 'görüş'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{tx(t)}</button>)}
       </div>
 
       {tab === 'işlər' && (
         p.works.length ? (
           <div className="iggrid">
             {p.works.map((w, i) => (
-              <button key={i} className="igcell" onClick={() => setView(w)} aria-label={w.image ? w.title : undefined}>
-                {w.image ? <img src={w.image} alt="" /> : <span className="igtext">{w.year}<br />{w.title}</span>}
+              <button key={i} className="igcell" onClick={() => setView(w)} aria-label={w.image ? typed(lang, w.title) : undefined}>
+                {w.image ? <img src={w.image} alt="" /> : <span className="igtext">{w.year}<br />{typed(lang, w.title)}</span>}
               </button>
             ))}
           </div>
-        ) : <p className="msub">Hələ iş paylaşılmayıb.</p>
+        ) : <p className="msub">{tx('Hələ iş paylaşılmayıb.')}</p>
       )}
       {view && (
         // a real modal dialog: the focus stays inside, Escape closes it, and the focus goes back to the picture
-        <dialog className="lightbox" aria-label={view.title} ref={(el) => { if (el && !el.open) el.showModal() }} onClose={() => setView(null)}
+        <dialog className="lightbox" aria-label={typed(lang, view.title)} ref={(el) => { if (el && !el.open) el.showModal() }} onClose={() => setView(null)}
           onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
           <div className="card">
-            {view.image && <img src={view.image} alt={view.title} />}
-            <h3>{view.title} <span className="msub">({view.year})</span></h3>
+            {view.image && <img src={view.image} alt={typed(lang, view.title)} />}
+            <h3>{typed(lang, view.title)} <span className="msub">({view.year})</span></h3>
             {view.caption && <p>{view.caption}</p>}
-            {view.declaredReal && <p className="msub">✓ Mütəxəssis təsdiqləyib: real işdir, AI ilə yaradılmayıb, pasiyent razılığı var.</p>}
-            {view.link && <a className="extlink" href={view.link} target="_blank" rel="noreferrer">Mənbəyə keç</a>}
-            <button onClick={(e) => e.currentTarget.closest('dialog')?.close()}>Bağla</button>
+            {view.declaredReal && <p className="msub">✓ {tx('Mütəxəssis təsdiqləyib: real işdir, AI ilə yaradılmayıb, pasiyent razılığı var.')}</p>}
+            {view.link && <a className="extlink" href={view.link} target="_blank" rel="noreferrer">{tx('Mənbəyə keç')}</a>}
+            <button onClick={(e) => e.currentTarget.closest('dialog')?.close()}>{tx('Bağla')}</button>
           </div>
         </dialog>
       )}
 
       {tab === 'rəylər' && (
         <div>
-          <p className="hint">Rəyi yalnız bu mütəxəssisdə görüşü olmuş pasiyent yaza bilər (hər görüşə bir rəy). Reytinq yalnız bu rəylərin ortalamasıdır.</p>
+          <p className="hint">{tx('Rəyi yalnız bu mütəxəssisdə görüşü olmuş pasiyent yaza bilər (hər görüşə bir rəy). Reytinq yalnız bu rəylərin ortalamasıdır.')}</p>
           {r.list.length ? r.list.map((x) => (
             <div key={x.id} className="review">
-              <span className="stars">{'★'.repeat(x.stars)}{'☆'.repeat(5 - x.stars)}</span> <span className="msub">{x.date} · ✓ təsdiqlənmiş görüş{x.demo ? ' · demo' : ''}</span>
-              {x.text && <p>{x.text}</p>}
+              <span className="stars">{'★'.repeat(x.stars)}{'☆'.repeat(5 - x.stars)}</span> <span className="msub">{x.date} · ✓ {tx('təsdiqlənmiş görüş')}{x.demo ? ' · demo' : ''}</span>
+              {x.text && <p>{typed(lang, x.text)}</p>}
             </div>
-          )) : <p className="msub">Hələ rəy yoxdur.</p>}
+          )) : <p className="msub">{tx('Hələ rəy yoxdur.')}</p>}
         </div>
       )}
 
       {tab === 'məlumat' && (
         <div className="card">
-          <p>🌐 Dillər: {p.languages.join(', ')} · Forma: {p.modes.join(' / ')} · {p.slotMin} dəq</p>
-          <p className="msub">Təhsil: {p.education}</p>
-          <WorkStats open since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
-          <h3>İş saatları</h3>
-          <div className="tablewrap" tabIndex={0} role="region" aria-label="İş saatları"><table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table></div>
+          <p>🌐 {tx('Dillər')}: {p.languages.join(', ')} · {tx('Forma')}: {p.modes.map((m) => tx(m)).join(' / ')} · {tx('{n} dəq', { n: p.slotMin })}</p>
+          <p className="msub">{tx('Təhsil')}: {typed(lang, p.education)}</p>
+          <WorkStats open since={p.since} stats={stats} />
+          <h3>{tx('İş saatları')}</h3>
+          <div className="tablewrap" tabIndex={0} role="region" aria-label={tx('İş saatları')}><table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[lang][h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table></div>
         </div>
       )}
 
@@ -232,6 +251,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
 }
 
 function Booking({ p, apps, fin, onBook }: { p: Pro; apps: Appointment[]; fin: string; onBook: (a: Appointment) => void }) {
+  const { lang, tx } = useI18n()
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d })
   const [day, setDay] = useState(() => Math.max(0, days.findIndex((d) => freeSlots(p, d, apps).length)))
   const [time, setTime] = useState('')
@@ -240,37 +260,37 @@ function Booking({ p, apps, fin, onBook }: { p: Pro; apps: Appointment[]; fin: s
   const [agree, setAgree] = useState(false)
   const [done, setDone] = useState<Appointment | null>(null)
   const slots = freeSlots(p, days[day], apps)
-  if (p.fin === fin) return <p className="msub">Öz profilinizə görüş təyin edə bilməzsiniz.</p>
+  if (p.fin === fin) return <p className="msub">{tx('Öz profilinizə görüş təyin edə bilməzsiniz.')}</p>
   return (
     <div className="card">
       {done ? (
         <div className="alertbox ok">
-          <h3>✓ Görüş təsdiqləndi</h3>
-          <p>{done.date} saat {done.time} · {done.mode} · {done.price} ₼ (demo ödəniş)</p>
-          <p>{done.mode === 'onlayn' ? 'Video görüş linki görüşdən əvvəl göndəriləcək (növbəti mərhələ).' : `Ünvan: ${p.hospital}, ${p.address}`}</p>
+          <h3>✓ {tx('Görüş təsdiqləndi')}</h3>
+          <p>{tx('{date} saat {time}', { date: done.date, time: done.time })} · {tx(done.mode)} · {done.price} ₼ ({tx('demo ödəniş')})</p>
+          <p>{done.mode === 'onlayn' ? tx('Video görüş linki görüşdən əvvəl göndəriləcək (növbəti mərhələ).') : `${tx('Ünvan')}: ${typed(lang, p.hospital)}, ${typed(lang, p.address)}`}</p>
         </div>
       ) : (
         <>
-          <div className="days" role="group" aria-label="Gün">
+          <div className="days" role="group" aria-label={tx('Gün')}>
             {days.map((d, i) => {
               const n = freeSlots(p, d, apps).length
               return <button key={i} disabled={!n} className={i === day ? 'primary' : ''} onClick={() => { setDay(i); setTime('') }}>
-                {DAYS[dow(d)]}<br />{d.getDate()}.{pad(d.getMonth() + 1)}<br /><small>{n ? `${n} boş` : '—'}</small></button>
+                {DAYS[lang][dow(d)]}<br />{d.getDate()}.{pad(d.getMonth() + 1)}<br /><small>{n ? tx('{n} boş', { n }) : '—'}</small></button>
             })}
           </div>
           <div className="opts">
             {slots.map((t) => <button key={t} className={t === time ? 'primary' : ''} onClick={() => setTime(t)}>{t}</button>)}
-            {!slots.length && <p className="msub">Bu gün boş vaxt yoxdur.</p>}
+            {!slots.length && <p className="msub">{tx('Bu gün boş vaxt yoxdur.')}</p>}
           </div>
-          {p.modes.length > 1 && <div className="chips">{p.modes.map((m) => <button key={m} className={'chipbtn' + (m === mode ? ' on' : '')} onClick={() => setMode(m)}>{m}</button>)}</div>}
-          <label htmlFor="rs">Müraciət səbəbi (qısa)</label>
+          {p.modes.length > 1 && <div className="chips">{p.modes.map((m) => <button key={m} className={'chipbtn' + (m === mode ? ' on' : '')} onClick={() => setMode(m)}>{tx(m)}</button>)}</div>}
+          <label htmlFor="rs">{tx('Müraciət səbəbi (qısa)')}</label>
           <input id="rs" value={reason} onChange={(e) => setReason(e.target.value)} />
           <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-            {p.price} ₼ ödənişi təsdiqləyirəm (demo — real ödəniş hələ qoşulmayıb)</label>
+            {tx('{price} ₼ ödənişi təsdiqləyirəm (demo — real ödəniş hələ qoşulmayıb)', { price: p.price })}</label>
           <button className="primary big" disabled={!time || !agree} onClick={() => {
-            const a: Appointment = { id: uid(), proId: p.id, patientFin: fin, date: ymd(days[day]), time, mode, price: p.price, status: 'ödənilib', reason: reason.trim(), createdAt: new Date().toISOString() }
+            const a: Appointment = { id: uid(), proId: p.id, patientFin: fin, date: ymd(days[day]), time, slotMin: p.slotMin, mode, price: p.price, status: 'ödənilib', reason: reason.trim(), createdAt: new Date().toISOString() }
             onBook(a); setDone(a)
-          }}>Ödə və təsdiqlə</button>
+          }}>{tx('Ödə və təsdiqlə')}</button>
         </>
       )}
     </div>
@@ -282,6 +302,7 @@ function Booking({ p, apps, fin, onBook }: { p: Pro; apps: Appointment[]; fin: s
 export function MyAppointments({ apps, pros, reviews, fin, onCancel, onReview }: {
   apps: Appointment[]; pros: Pro[]; reviews: Review[]; fin: string; onCancel: (id: string) => void; onReview: (r: Review) => void
 }) {
+  const { lang, tx } = useI18n()
   const t = ymd(new Date())
   const mine = apps.filter((a) => a.patientFin === fin && a.status === 'ödənilib').sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
   const upcoming = mine.filter((a) => a.date >= t)
@@ -290,25 +311,25 @@ export function MyAppointments({ apps, pros, reviews, fin, onCancel, onReview }:
   if (!upcoming.length && !past.length) return null
   return (
     <div className="card">
-      {upcoming.length > 0 && <><h3>Mənim görüşlərim</h3>
+      {upcoming.length > 0 && <><h3>{tx('Mənim görüşlərim')}</h3>
         <ul className="history">{upcoming.map((a) => {
           const p = pros.find((x) => x.id === a.proId)
-          return <li key={a.id}><span className="tdate">{a.date} {a.time}</span> {p?.name} — {p?.specialty} · {a.mode} <button onClick={() => onCancel(a.id)}>Ləğv et</button></li>
+          return <li key={a.id}><span className="tdate">{a.date} {a.time}</span> {p?.name} — {typed(lang, p?.specialty ?? '')} · {tx(a.mode)} <button onClick={() => onCancel(a.id)}>{tx('Ləğv et')}</button></li>
         })}</ul></>}
-      {past.length > 0 && <><h3>Görüşünüz necə keçdi? Rəy yazın</h3>
+      {past.length > 0 && <><h3>{tx('Görüşünüz necə keçdi? Rəy yazın')}</h3>
         {past.map((a) => {
           const p = pros.find((x) => x.id === a.proId)
           const d = draft?.id === a.id ? draft : null
           return (
             <div key={a.id} className="review">
               <p>{a.date} · {p?.name}</p>
-              <div className="row" role="group" aria-label="Ulduz">
-                {[1, 2, 3, 4, 5].map((n) => <button key={n} className={'starbtn' + ((d?.stars ?? 0) >= n ? ' on' : '')} aria-label={`${n} ulduz`} onClick={() => setDraft({ id: a.id, stars: n, text: d?.text ?? '' })}>★</button>)}
+              <div className="row" role="group" aria-label={tx('Ulduz')}>
+                {[1, 2, 3, 4, 5].map((n) => <button key={n} className={'starbtn' + ((d?.stars ?? 0) >= n ? ' on' : '')} aria-label={tx('{n} ulduz', { n })} onClick={() => setDraft({ id: a.id, stars: n, text: d?.text ?? '' })}>★</button>)}
               </div>
-              <textarea rows={2} aria-label="Rəy" value={d?.text ?? ''} onChange={(e) => setDraft({ id: a.id, stars: d?.stars ?? 0, text: e.target.value })} />
+              <textarea rows={2} aria-label={tx('Rəy')} value={d?.text ?? ''} onChange={(e) => setDraft({ id: a.id, stars: d?.stars ?? 0, text: e.target.value })} />
               <button className="primary" disabled={!d?.stars} onClick={() => {
                 onReview({ id: uid(), proId: a.proId, appointmentId: a.id, patientFin: fin, stars: d!.stars as Review['stars'], text: d!.text.trim(), date: t }); setDraft(null)
-              }}>Rəyi göndər</button>
+              }}>{tx('Rəyi göndər')}</button>
             </div>
           )
         })}</>}
@@ -319,6 +340,7 @@ export function MyAppointments({ apps, pros, reviews, fin, onCancel, onReview }:
 /* ---------- Peşəkar paneli: profil, iş paylaşmaq, görüşlər ---------- */
 
 export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: string; kind: Pro['kind']; pros: Pro[]; apps: Appointment[]; reviews: Review[]; onSave: (p: Pro) => void }) {
+  const { lang, tx } = useI18n()
   const existing = pros.find((p) => p.fin === fin)
   const [edit, setEdit] = useState(!existing)
   const [f, setF] = useState<Pro>(existing ?? {
@@ -326,101 +348,119 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
     hours: [1, 2, 3, 4, 5].map((day) => ({ day, from: '09:00', to: '17:00' })), modes: ['oflayn'], price: 30, slotMin: 30,
     bio: '', education: '', works: [], languages: ['az'],
   })
+  const [nums, setNums] = useState({ price: String(f.price), slotMin: String(f.slotMin), since: String(f.since ?? '') }) // text while typing
   const blank = { title: '', year: String(new Date().getFullYear()), caption: '', link: '', image: undefined as string | undefined, real: false }
   const [post, setPost] = useState(blank)
   const [err, setErr] = useState('')
+  const [profErr, setProfErr] = useState('')
   const upcoming = existing ? apps.filter((a) => a.proId === existing.id && a.status === 'ödənilib' && a.date >= ymd(new Date())).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)) : []
   const set = <K extends keyof Pro>(k: K, v: Pro[K]) => setF({ ...f, [k]: v })
   const r = existing ? rating(existing, reviews) : null
 
   const pickImage = async (file: File | undefined, target: 'avatar' | 'post') => {
     if (!file) return
-    setErr('')
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setErr('Yalnız JPG, PNG və ya WEBP şəkil')
-    const mark = await aiTrace(file)
-    if (mark) return setErr(`Bu şəkildə AI generatorunun izi tapıldı (“${mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.`)
-    const url = await shrink(file, target === 'avatar' ? 240 : 720)
-    if (target === 'avatar') set('avatar', url); else setPost({ ...post, image: url })
+    const fail = target === 'avatar' ? setProfErr : setErr
+    fail('')
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return fail(tx('Yalnız JPG, PNG və ya WEBP şəkil'))
+    try {
+      const mark = await aiTrace(file)
+      if (mark) return fail(tx('Bu şəkildə AI generatorunun izi tapıldı (“{mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.', { mark }))
+      const url = await shrink(file, target === 'avatar' ? 240 : 720)
+      if (target === 'avatar') set('avatar', url); else setPost({ ...post, image: url })
+    } catch { fail(tx('Şəkil oxunmadı. Fayl zədəli ola bilər — başqa şəkil seçin.')) }
+  }
+
+  const saveProfile = () => {
+    const price = num(nums.price), slotMin = num(nums.slotMin), since = nums.since.trim() ? num(nums.since) : undefined
+    const problem = !(price >= 0) ? 'Qiyməti rəqəmlə yazın (məs. 30 və ya 9.99)'
+      : !Number.isInteger(slotMin) || slotMin < 10 ? 'Görüş müddəti ən azı 10 dəqiqə və tam ədəd olmalıdır'
+      : since !== undefined && (!Number.isInteger(since) || yearsWorked(since, new Date().getFullYear()) === null) ? 'İşə başladığınız ili düzgün yazın (1950-ci ildən bu ilə qədər)'
+      : f.hours.some((h) => !h.from || h.to <= h.from) ? 'İş saatlarının bitməsi başlamasından sonra olmalıdır' : ''
+    setProfErr(problem && tx(problem))
+    if (problem) return
+    const next = { ...f, price, slotMin, since, verified: existing?.verified ?? false }
+    setF(next); onSave(next); setEdit(false)
   }
 
   const addPost = () => {
     const w: Work = { title: post.title.trim(), year: Number(post.year), caption: post.caption.trim() || undefined, image: post.image,
       link: /^https?:\/\//.test(post.link) ? post.link : undefined, declaredReal: true, postedAt: new Date().toISOString() }
-    const next = { ...f, works: [w, ...f.works] }
-    setF(next); if (existing) onSave({ ...next, verified: existing.verified })
+    setF({ ...f, works: [w, ...f.works] }); if (existing) onSave({ ...existing, works: [w, ...existing.works] }) // only the post: open profile changes are not checked yet
     setPost(blank)
   }
 
   return (
     <div className="card">
-      <h3>Mənim profilim</h3>
+      <h3>{tx('Mənim profilim')}</h3>
       {existing && !edit && (
         <>
-          <div className="posthead"><Avatar p={existing} size={56} /><span><b>{existing.name}</b><br /><span className="msub">{existing.specialty} · {existing.hospital} ({existing.sector})</span><br />
+          <div className="posthead"><Avatar p={existing} size={56} /><span><b>{existing.name}</b><br /><span className="msub">{typed(lang, existing.specialty)} · {typed(lang, existing.hospital)} ({tx(existing.sector)})</span><br />
             {r && <Stars v={r.avg} count={r.count} />}</span></div>
-          <button onClick={() => setEdit(true)}>Profili redaktə et</button>
+          <button onClick={() => setEdit(true)}>{tx('Profili redaktə et')}</button>
           <WorkStats since={existing.since} stats={proStats(existing.id, apps, ymd(new Date()))} />
-          <h4>Qarşıdakı görüşlər ({upcoming.length})</h4>
-          {upcoming.length ? <ul className="history">{upcoming.map((a) => <li key={a.id}><span className="tdate">{a.date} {a.time}</span> FİN {a.patientFin} · {a.mode} · {a.reason || '—'}</li>)}</ul> : <p className="msub">Yoxdur.</p>}
+          {/* a suspended specialist no longer sees who booked and why */}
+          {!existing.suspended && <h4>{tx('Qarşıdakı görüşlər')} ({upcoming.length})</h4>}
+          {existing.suspended ? null : upcoming.length ? <ul className="history">{upcoming.map((a) => <li key={a.id}><span className="tdate">{a.date} {a.time}</span> {tx('FİN')} {a.patientFin} · {tx(a.mode)} · {a.reason || '—'}</li>)}</ul> : <p className="msub">{tx('Yoxdur.')}</p>}
         </>
       )}
       {edit && (
         <>
           <div className="row">
             <Avatar p={f} size={72} />
-            <label className="filebtn">Profil şəkli<input type="file" accept="image/jpeg,image/png,image/webp" className="filein" onChange={(e) => pickImage(e.target.files?.[0], 'avatar')} /></label>
+            <label className="filebtn">{tx('Profil şəkli')}<input type="file" accept="image/jpeg,image/png,image/webp" className="filein" onChange={(e) => pickImage(e.target.files?.[0], 'avatar')} /></label>
           </div>
           <div className="grid">
-            <div><label htmlFor="pn">Ad, soyad</label><input id="pn" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
-            <div><label htmlFor="ps">İxtisas</label><input id="ps" value={f.specialty} onChange={(e) => set('specialty', e.target.value)} placeholder="məs. LOR, cərrah, ailə psixoloqu" /></div>
-            <div><label htmlFor="pl">Lisenziya / diplom №</label><input id="pl" value={f.license} onChange={(e) => set('license', e.target.value)} /></div>
-            <div><label htmlFor="ph">Xəstəxana / mərkəz</label><input id="ph" value={f.hospital} onChange={(e) => set('hospital', e.target.value)} /></div>
-            <div><label htmlFor="pse">Sektor</label><select id="pse" value={f.sector} onChange={(e) => set('sector', e.target.value as Pro['sector'])}><option value="özəl">özəl</option><option value="dövlət">dövlət</option></select></div>
-            <div><label htmlFor="pa">Ünvan</label><input id="pa" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
-            <div><label htmlFor="pp">Qiymət (₼)</label><input id="pp" inputMode="numeric" value={f.price} onChange={(e) => set('price', Number(e.target.value.replace(/\D/g, '')) || 0)} /></div>
-            <div><label htmlFor="pm">Görüş müddəti (dəq)</label><input id="pm" inputMode="numeric" value={f.slotMin} onChange={(e) => set('slotMin', Math.max(10, Number(e.target.value.replace(/\D/g, '')) || 30))} /></div>
-            <div><label htmlFor="py">İşə başladığınız il</label><input id="py" inputMode="numeric" maxLength={4} value={f.since ?? ''} onChange={(e) => set('since', Number(e.target.value.replace(/\D/g, '')) || undefined)} /></div>
-            <div><label htmlFor="pe">Təhsil</label><input id="pe" value={f.education} onChange={(e) => set('education', e.target.value)} /></div>
+            <div><label htmlFor="pn">{tx('Ad, soyad')}</label><input id="pn" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
+            <div><label htmlFor="ps">{tx('İxtisas')}</label><input id="ps" value={f.specialty} onChange={(e) => set('specialty', e.target.value)} placeholder={tx('məs. LOR, cərrah, ailə psixoloqu')} /></div>
+            <div><label htmlFor="pl">{tx('Lisenziya / diplom №')}</label><input id="pl" value={f.license} onChange={(e) => set('license', e.target.value)} /></div>
+            <div><label htmlFor="ph">{tx('Xəstəxana / mərkəz')}</label><input id="ph" value={f.hospital} onChange={(e) => set('hospital', e.target.value)} /></div>
+            <div><label htmlFor="pse">{tx('Sektor')}</label><select id="pse" value={f.sector} onChange={(e) => set('sector', e.target.value as Pro['sector'])}><option value="özəl">{tx('özəl')}</option><option value="dövlət">{tx('dövlət')}</option></select></div>
+            <div><label htmlFor="pa">{tx('Ünvan')}</label><input id="pa" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
+            <div><label htmlFor="pp">{tx('Qiymət (₼)')}</label><input id="pp" inputMode="numeric" value={nums.price} onChange={(e) => setNums({ ...nums, price: e.target.value })} /></div>
+            <div><label htmlFor="pm">{tx('Görüş müddəti (dəq)')}</label><input id="pm" inputMode="numeric" value={nums.slotMin} onChange={(e) => setNums({ ...nums, slotMin: e.target.value })} /></div>
+            <div><label htmlFor="py">{tx('İşə başladığınız il')}</label><input id="py" inputMode="numeric" maxLength={4} value={nums.since} onChange={(e) => setNums({ ...nums, since: e.target.value })} /></div>
+            <div><label htmlFor="pe">{tx('Təhsil')}</label><input id="pe" value={f.education} onChange={(e) => set('education', e.target.value)} /></div>
           </div>
-          <label htmlFor="pb">Haqqında</label>
+          <label htmlFor="pb">{tx('Haqqında')}</label>
           <textarea id="pb" rows={3} value={f.bio} onChange={(e) => set('bio', e.target.value)} />
-          <label>Forma</label>
+          <label>{tx('Forma')}</label>
           <div className="row">{(['onlayn', 'oflayn'] as const).map((m) => (
-            <label key={m} className="check"><input type="checkbox" checked={f.modes.includes(m)} onChange={(e) => set('modes', e.target.checked ? [...f.modes, m] : f.modes.filter((x) => x !== m))} /> {m}</label>
+            <label key={m} className="check"><input type="checkbox" checked={f.modes.includes(m)} onChange={(e) => set('modes', e.target.checked ? [...f.modes, m] : f.modes.filter((x) => x !== m))} /> {tx(m)}</label>
           ))}</div>
-          <label>İş saatları</label>
+          <label>{tx('İş saatları')}</label>
           <div className="hoursgrid">{[1, 2, 3, 4, 5, 6, 7].map((d) => {
             const h = f.hours.find((x) => x.day === d)
             return (
               <div key={d} className="row">
-                <label className="check"><input type="checkbox" checked={!!h} onChange={(e) => set('hours', e.target.checked ? [...f.hours, { day: d, from: '09:00', to: '17:00' }].sort((a, b) => a.day - b.day) : f.hours.filter((x) => x.day !== d))} /> {DAYS[d]}</label>
-                {h && <><input type="time" aria-label={`${DAYS[d]} başlama`} value={h.from} onChange={(e) => set('hours', f.hours.map((x) => (x.day === d ? { ...x, from: e.target.value } : x)))} />
-                  <input type="time" aria-label={`${DAYS[d]} bitmə`} value={h.to} onChange={(e) => set('hours', f.hours.map((x) => (x.day === d ? { ...x, to: e.target.value } : x)))} /></>}
+                <label className="check"><input type="checkbox" checked={!!h} onChange={(e) => set('hours', e.target.checked ? [...f.hours, { day: d, from: '09:00', to: '17:00' }].sort((a, b) => a.day - b.day) : f.hours.filter((x) => x.day !== d))} /> {DAYS[lang][d]}</label>
+                {h && <><input type="time" aria-label={tx('{day} başlama', { day: DAYS[lang][d] })} value={h.from} onChange={(e) => set('hours', f.hours.map((x) => (x.day === d ? { ...x, from: e.target.value } : x)))} />
+                  <input type="time" aria-label={tx('{day} bitmə', { day: DAYS[lang][d] })} value={h.to} onChange={(e) => set('hours', f.hours.map((x) => (x.day === d ? { ...x, to: e.target.value } : x)))} /></>}
               </div>
             )
           })}</div>
-          <p className="hint">Lisenziya administrator tərəfindən yoxlanılana qədər profildə "yoxlanılmayıb" görünəcək. Reytinqi siz dəyişə bilməzsiniz — yalnız pasiyent rəyləri.</p>
+          <p className="hint">{tx('Lisenziya administrator tərəfindən yoxlanılana qədər profildə "yoxlanılmayıb" görünəcək. Reytinqi siz dəyişə bilməzsiniz — yalnız pasiyent rəyləri.')}</p>
           <button className="primary big" disabled={!f.name.trim() || !f.specialty.trim() || !f.license.trim() || !f.hours.length || !f.modes.length}
-            onClick={() => { onSave({ ...f, verified: existing?.verified ?? false }); setEdit(false) }}>Yadda saxla</button>
+            onClick={saveProfile}>{tx('Yadda saxla')}</button>
+          {profErr && <p className="error" role="alert">{profErr}</p>}
         </>
       )}
 
       {existing && (
         <>
-          <h3>İş paylaş (post)</h3>
-          <p className="hint">Məs. cərrahiyyədən əvvəl/sonra, nəşr, sertifikat. Şəkildə pasiyentin üzü və şəxsi məlumatı olmamalıdır.</p>
-          {post.image && <img className="postimg" src={post.image} alt="Önbaxış" />}
-          <label className="filebtn">🖼 Şəkil seç<input type="file" accept="image/jpeg,image/png,image/webp" className="filein" onChange={(e) => pickImage(e.target.files?.[0], 'post')} /></label>
+          <h3>{tx('İş paylaş (post)')}</h3>
+          <p className="hint">{tx('Məs. cərrahiyyədən əvvəl/sonra, nəşr, sertifikat. Şəkildə pasiyentin üzü və şəxsi məlumatı olmamalıdır.')}</p>
+          {post.image && <img className="postimg" src={post.image} alt={tx('Önbaxış')} />}
+          <label className="filebtn">🖼 {tx('Şəkil seç')}<input type="file" accept="image/jpeg,image/png,image/webp" className="filein" onChange={(e) => pickImage(e.target.files?.[0], 'post')} /></label>
           {err && <p className="error" role="alert">{err}</p>}
           <div className="grid">
-            <input aria-label="Başlıq" placeholder="Başlıq" value={post.title} onChange={(e) => setPost({ ...post, title: e.target.value })} />
-            <input aria-label="İl" placeholder="İl" inputMode="numeric" value={post.year} onChange={(e) => setPost({ ...post, year: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
-            <input aria-label="Link" placeholder="Link (istəyə görə, məs. PubMed)" value={post.link} onChange={(e) => setPost({ ...post, link: e.target.value })} />
+            <input aria-label={tx('Başlıq')} placeholder={tx('Başlıq')} value={post.title} onChange={(e) => setPost({ ...post, title: e.target.value })} />
+            <input aria-label={tx('İl')} placeholder={tx('İl')} inputMode="numeric" value={post.year} onChange={(e) => setPost({ ...post, year: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+            <input aria-label="Link" placeholder={tx('Link (istəyə görə, məs. PubMed)')} value={post.link} onChange={(e) => setPost({ ...post, link: e.target.value })} />
           </div>
-          <textarea rows={2} aria-label="Təsvir" placeholder="Qısa təsvir" value={post.caption} onChange={(e) => setPost({ ...post, caption: e.target.value })} />
+          <textarea rows={2} aria-label={tx('Təsvir')} placeholder={tx('Qısa təsvir')} value={post.caption} onChange={(e) => setPost({ ...post, caption: e.target.value })} />
           <label className="check"><input type="checkbox" checked={post.real} onChange={(e) => setPost({ ...post, real: e.target.checked })} />
-            Təsdiqləyirəm: bu mənim real işimdir, AI ilə yaradılmayıb və ya dəyişdirilməyib, pasiyentin yazılı razılığı var.</label>
-          <button className="primary" disabled={!post.title.trim() || post.year.length !== 4 || !post.real} onClick={addPost}>Paylaş</button>
+            {tx('Təsdiqləyirəm: bu mənim real işimdir, AI ilə yaradılmayıb və ya dəyişdirilməyib, pasiyentin yazılı razılığı var.')}</label>
+          <button className="primary" disabled={!post.title.trim() || post.year.length !== 4 || !post.real} onClick={addPost}>{tx('Paylaş')}</button>
         </>
       )}
     </div>

@@ -3,14 +3,16 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { StockUpload } from '../care/StockUpload'
 import type { Prescription } from '../rx/prescriptions'
-import { DEMO_PHARMACIES, SUPPLY_TEXT, allowedTotal, dispense, dispensed, issueQr, move, nextMoves, resolve, type PharmacyData, type SupplyStatus } from './pharmacy'
+import { num } from '../num'
+import { localNow } from '../nurse/nurse'
+import { AMOUNT, DEMO_PHARMACIES, SUPPLY_TEXT, allowedTotal, dispense, dispensed, isAmount, issueQr, move, nextMoves, resolve, type PharmacyData, type SupplyStatus } from './pharmacy'
 
 const id = () => Math.random().toString(36).slice(2, 10)
 
 /** #18 A263/A264/A267 — per approved prescription: QR (opaque token only) and dispense history. */
 export function RxQr({ rx, data, canIssue, onChange }: { rx: Prescription; data: PharmacyData; canIssue: boolean; onChange: (d: PharmacyData) => void }) {
   const { tx, lang } = useI18n()
-  const live = data.tokens.find((t) => t.rxId === rx.id && !t.revoked && rx.status === 'approved')
+  const live = data.tokens.find((t) => t.rxId === rx.id && !t.revoked && new Date(t.expiresAt) > new Date() && rx.status === 'approved')
   const [img, setImg] = useState('')
   const [err, setErr] = useState('')
   useEffect(() => {
@@ -32,7 +34,7 @@ export function RxQr({ rx, data, canIssue, onChange }: { rx: Prescription; data:
           <figcaption>{tx('Kod:')} <code data-testid="qr-text">{live.token}</code> · {tx('{date}-dək', { date: new Date(live.expiresAt).toLocaleString(lang === 'en' ? 'en-GB' : 'az') })}</figcaption>
         </figure>
       )}
-      <p className="hint">{tx('Verilib:')} {dispensed(data, rx.id)} / {allowedTotal(rx)}{given.length > 0 && ` · ${given.map((g) => `${g.at.slice(0, 10)} (${g.qty})`).join(', ')}`}</p>
+      <p className="hint">{tx('Verilib:')} {dispensed(data, rx.id)} / {allowedTotal(rx)}{given.length > 0 && ` · ${given.map((g) => `${localNow(new Date(g.at)).slice(0, 10)} (${g.qty})`).join(', ')}`}</p>
     </div>
   )
 }
@@ -41,7 +43,7 @@ export function RxQr({ rx, data, canIssue, onChange }: { rx: Prescription; data:
 export function PharmacyDesk({ fin, rxs, data, onChange }: { fin: string; rxs: Prescription[]; data: PharmacyData; onChange: (d: PharmacyData) => void }) {
   const ph = DEMO_PHARMACIES.find((p) => p.staffFin === fin)
   const [code, setCode] = useState('')
-  const [qty, setQty] = useState(1)
+  const [qty, setQty] = useState('1')
   const [msg, setMsg] = useState('')
   const [checked, setChecked] = useState('')
   const r = checked ? resolve(data, rxs, fin, checked, new Date()) : null
@@ -53,7 +55,7 @@ export function PharmacyDesk({ fin, rxs, data, onChange }: { fin: string; rxs: P
         <>
           <p className="msub">{ph.name} · {ph.verified ? 'yoxlanılıb' : 'yoxlamada — resept buraxa bilməz'}. Resept yalnız QR kodu ilə açılır; FİN ilə axtarış yoxdur.</p>
           <label htmlFor="pd-code">QR kodu</label>
-          <input id="pd-code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
+          <input id="pd-code" value={code} onChange={(e) => { setCode(e.target.value); setChecked(''); setMsg('') }} autoComplete="off" />
           <button onClick={() => { setChecked(code); setMsg('') }}>Yoxla</button>
           {r && !r.ok && <p className="error" role="alert">{r.reason === 'gone' ? 'QR artıq etibarlı deyil (müddəti bitib və ya ləğv edilib)' : r.reason === 'not-pharmacy' ? 'Aptek yoxlanmayıb — resept buraxıla bilməz' : 'QR tapılmadı'}</p>}
           {r && r.ok && (
@@ -61,9 +63,9 @@ export function PharmacyDesk({ fin, rxs, data, onChange }: { fin: string; rxs: P
               <p><b>{r.rx.drug}</b> ({r.rx.ingredient}) · {r.rx.dose}, {r.rx.regimen}{r.rx.controlled && <span className="badge warn">nəzarətli</span>}</p>
               <p>Qalıb: <b>{r.remaining}</b> / {allowedTotal(r.rx)} · {r.rx.validUntil}-dək</p>
               <label htmlFor="pd-qty">Verilən miqdar</label>
-              <input id="pd-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(Number(e.target.value))} />
+              <input id="pd-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
               <button onClick={() => {
-                try { onChange(dispense(data, rxs, fin, checked, qty, new Date())); setMsg('Buraxılış qeyd edildi') } catch (e) { setMsg((e as Error).message) }
+                try { onChange(dispense(data, rxs, fin, checked, num(qty), new Date())); setChecked(''); setMsg('Buraxılış qeyd edildi') } catch (e) { setMsg((e as Error).message) }
               }}>Burax</button>
             </div>
           )}
@@ -89,7 +91,8 @@ export function SupplyCard({ memberId, data, onChange }: { memberId: string; dat
   const verified = DEMO_PHARMACIES.filter((p) => p.verified)
   const [pid, setPid] = useState(verified[0]?.id ?? '')
   const [drug, setDrug] = useState('')
-  const [qty, setQty] = useState(1)
+  const [qty, setQty] = useState('1')
+  const [err, setErr] = useState('')
   const mine = data.supply.filter((s) => s.memberId === memberId)
   return (
     <section className="card" aria-labelledby="sc-h">
@@ -100,11 +103,15 @@ export function SupplyCard({ memberId, data, onChange }: { memberId: string; dat
       <label htmlFor="sc-drug">{tx('Dərman')}</label>
       <input id="sc-drug" value={drug} onChange={(e) => setDrug(e.target.value)} />
       <label htmlFor="sc-qty">{tx('Miqdar')}</label>
-      <input id="sc-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(Number(e.target.value))} />
-      <button disabled={drug.trim().length < 2 || !(qty >= 1)} onClick={() => {
-        onChange({ ...data, supply: [...data.supply, { id: id(), memberId, pharmacyId: pid, drug: drug.trim(), qty, status: 'REQUESTED', at: new Date().toISOString() }] })
+      <input id="sc-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
+      <button disabled={drug.trim().length < 2} onClick={() => {
+        const n = num(qty)
+        if (!isAmount(n)) return setErr(AMOUNT)
+        setErr('')
+        onChange({ ...data, supply: [...data.supply, { id: id(), memberId, pharmacyId: pid, drug: drug.trim(), qty: n, status: 'REQUESTED', at: new Date().toISOString() }] })
         setDrug('')
       }}>{tx('Sorğu göndər')}</button>
+      {err && <p className="error" role="alert">{tx(err)}</p>}
       <ul aria-label={tx('Dərman sorğularım')} className="list">
         {mine.map((s) => (
           <li key={s.id}>{s.drug} × {s.qty} — <b>{tx(SUPPLY_TEXT[s.status])}</b>

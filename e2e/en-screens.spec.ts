@@ -8,7 +8,7 @@ import { enterPin } from './helpers'
 // Synthetic demo data only; names of demo people and pharmacies stay as they are.
 test.setTimeout(120_000)
 
-const NAMES = ['Nənə (demo)', 'Qızı (demo)', 'Dr. Aysel Məmmədova (demo)', 'Azərbaycanca']
+const NAMES = ['Nənə (demo)', 'Leyla Həsənova (demo)', 'Qızı (demo)', 'Dr. Aysel Məmmədova (demo)', 'Azərbaycanca']
 /** Short texts without Azerbaijani letters ("Qeyd", "Doza") are found by the dictionary. */
 const SHORT = INNER_KEYS.filter((k) => inner('en', k).toLowerCase() !== k.toLowerCase())
 
@@ -22,7 +22,7 @@ const azAsEnglish = (page: Page) => page.evaluate(([names, short]) => {
   }
   for (const el of document.querySelectorAll('body *')) {
     if (el.closest('script, style')) continue
-    for (const n of el.childNodes) if (n.nodeType === 3) test(el, n.textContent)
+    if (el.tagName !== 'TEXTAREA') for (const n of el.childNodes) if (n.nodeType === 3) test(el, n.textContent) // a textarea holds what a person typed, like an input
     for (const a of ['aria-label', 'placeholder', 'alt', 'title']) test(el, el.getAttribute(a))
   }
   return [...bad]
@@ -107,7 +107,7 @@ test('family home, subscription and a new family member', async ({ page }) => {
   await translated(page, 'plans')
   await page.getByRole('button', { name: '← Back' }).click()
   await page.getByRole('button', { name: '+ Add a family member' }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('Enter the name')
   await translated(page, 'add a member')
 })
@@ -147,25 +147,71 @@ test('member page: mood check uses the original PHQ-4 wording; switching the lan
 
 test('family screens that are not translated yet say so and carry lang="az"', async ({ page }) => {
   await loginEn(page, '5ABC123')
-  for (const name of ['Guides', 'AI advice', 'Evidence review', 'Find a doctor', 'Psychologist', '💻 Web']) {
+  for (const name of ['AI advice', 'Evidence review', 'Psychologist', '💻 Web']) {
     await menu(page, name)
     await expect(page.locator('main').getByRole('heading').first()).toBeVisible()
     await marked(page, name)
   }
 })
 
+for (const [topic, sign] of [['Pregnancy', 'Waters breaking too early'], ['New mother (after birth)', 'MOTHER: heavy bleeding (a pad is soaked through in one hour)'], ['First aid', 'Unconscious and not breathing normally → 103 + chest compressions']]) {
+  test(`guides in English: ${topic}`, async ({ page }) => {
+    await page.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><title>video</title></html>' }))
+    await loginEn(page, '5ABC123')
+    await menu(page, 'Guides')
+    await expect(page.getByRole('heading', { name: 'Support and guides' })).toBeVisible()
+    await page.locator('.topicbtn', { hasText: topic }).click()
+    await expect(page.locator('.section-danger').getByRole('heading')).toHaveText('Emergency signs: call 103 or a doctor at once')
+    await expect(page.locator('.section-danger')).toContainText(sign)
+    await translated(page, `guide, ${topic}`)
+  })
+}
+
+test('specialists in English: search, profile and booking; the booking is stored in Azerbaijani', async ({ page }) => {
+  await loginEn(page, '5ABC123')
+  await menu(page, 'Find a doctor')
+  await expect(page.getByRole('heading', { name: 'Doctors and psychologists' })).toBeVisible()
+  await translated(page, 'specialists')
+  await page.getByLabel('Search', { exact: true }).fill('child psychologist')
+  await expect(page.locator('.post')).toHaveCount(1)
+  await page.getByRole('button', { name: 'See the profile and book' }).click()
+  await expect(page.getByText('Demo profile: an invented person')).toBeVisible()
+  await translated(page, 'specialist profile')
+  await page.getByRole('tab', { name: 'reviews' }).click()
+  await allEnglish(page, 'specialist reviews')
+  await page.getByRole('tab', { name: 'details' }).click()
+  await allEnglish(page, 'specialist details')
+  await page.getByRole('tab', { name: 'appointment' }).click()
+  await page.locator('.opts button').first().click()
+  await page.getByLabel(/^I confirm the payment of 50 ₼ \(demo/).check()
+  await translated(page, 'booking')
+  await page.getByRole('button', { name: 'Pay and confirm' }).click()
+  await expect(page.getByRole('heading', { name: '✓ The appointment is confirmed' })).toBeVisible()
+  await allEnglish(page, 'booked')
+  const stored = () => page.evaluate(() => (JSON.parse(localStorage.getItem('medasist.v5')!) as { appointments: { status: string; mode: string }[] }).appointments.map((a) => `${a.status} ${a.mode}`))
+  expect(await stored()).toEqual(['ödənilib onlayn'])
+  await page.getByRole('button', { name: 'Home' }).click()
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible()
+  await translated(page, 'home with an appointment')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toHaveCount(0)
+  expect(await stored()).toEqual(['ləğv edilib onlayn'])
+})
+
+test('a specialist edits their own profile in English', async ({ page }) => {
+  await loginEn(page, '1DOC001', 'doctor')
+  await page.getByRole('button', { name: 'Edit the profile' }).click()
+  await expect(page.getByLabel('Mon start')).toHaveValue('09:00')
+  await page.getByLabel('Sector').selectOption({ label: 'public' })
+  await allEnglish(page, 'own profile form')
+  await page.locator('.card', { has: page.getByRole('heading', { name: 'My profile' }) }).getByRole('button', { name: 'Save', exact: true }).click()
+  const sector = await page.evaluate(() => (JSON.parse(localStorage.getItem('medasist.v5')!) as { pros: { id: string; sector: string }[] }).pros.find((p) => p.id === 'p1')?.sector)
+  expect(sector).toBe('dövlət')
+})
+
 test('family panel: alerts, calendar and documents in English; the kinds are stored in Azerbaijani', async ({ page }) => {
   await loginEn(page, '5ABC123')
-  await page.evaluate(() => { // a plan that is always within the next 60 days
-    const db = JSON.parse(localStorage.getItem('medasist.v5')!)
-    db.calendar[1].date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)
-    localStorage.setItem('medasist.v5', JSON.stringify(db))
-  })
-  await page.reload()
-  await page.locator('#fin').fill('5ABC123')
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await enterPin(page, '2580')
-  await page.getByRole('button', { name: /^Family panel/ }).click({ timeout: 15_000 })
+  await page.getByRole('button', { name: /^Family panel/ }).click()
   await expect(page.locator('.hub-alerts')).toContainText('Blood pressure before dialysis is very high (demo)')
   await expect(page.locator('.hub-alerts .badge').first()).toHaveText('Urgent')
   await expect(page.locator('.hub-calendar')).toContainText('Nephrologist appointment (demo) (appointment, Nənə (demo))')
@@ -179,6 +225,9 @@ test('family panel: alerts, calendar and documents in English; the kinds are sto
   await cal.getByLabel('Date', { exact: true }).fill('')
   await cal.getByRole('button', { name: 'Add to the calendar' }).click()
   await expect(cal.getByRole('alert').getByRole('listitem')).toHaveText(['Enter a title (up to 120 characters)', 'Enter a correct date'])
+  await cal.getByLabel('Date', { exact: true }).fill('2020-01-01')
+  await cal.getByRole('button', { name: 'Add to the calendar' }).click()
+  await expect(cal.getByRole('alert')).toContainText('The plan date cannot be in the past')
   await docs.getByLabel('Date', { exact: true }).fill('2099-01-01')
   await docs.getByRole('button', { name: 'Add the document' }).click()
   await expect(docs.getByRole('alert')).toContainText('The document date cannot be in the future')

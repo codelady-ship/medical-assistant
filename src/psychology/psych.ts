@@ -1,4 +1,6 @@
+import { latest as latestSession } from '../dialysis/quick'
 import type { DialysisReading } from '../types'
+import { fold } from '../urgent'
 
 /**
  * #12 prototype logic — mirrors backend PsychologyService / ChronicService / CrisisProtocol.
@@ -55,8 +57,8 @@ const KEYWORDS: Record<'self-harm' | 'violence', string[]> = {
     'abuse', 'abused', 'меня бьет', 'насилие'],
 }
 export function crisisCheck(text: string): 'self-harm' | 'violence' | null {
-  const t = text.toLowerCase()
-  for (const c of ['self-harm', 'violence'] as const) if (KEYWORDS[c].some((k) => t.includes(k))) return c
+  const t = fold(text) // İ and I both become i, in the text and in the list
+  for (const c of ['self-harm', 'violence'] as const) if (KEYWORDS[c].some((k) => t.includes(fold(k)))) return c
   return null
 }
 
@@ -76,7 +78,7 @@ export const CALCULATORS = ['SCORE2', 'FINDRISC', 'KDIGO'] as const
 
 /** Latest value per metric from the member's readings (glucose is not recorded in the prototype yet). */
 export function latest(readings: DialysisReading[], memberId: string, metric: MetricKey): { value: number; date: string } | null {
-  const r = readings.filter((x) => x.memberId === memberId).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const r = latestSession(readings.filter((x) => x.memberId === memberId))
   if (!r) return null
   const v = metric === 'sys' ? r.sysBefore : metric === 'dia' ? r.diaBefore : metric === 'pulse' ? r.pulse : metric === 'weight' ? r.weightBefore : null
   return v == null ? null : { value: v, date: r.date }

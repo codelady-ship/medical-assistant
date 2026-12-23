@@ -2,6 +2,7 @@ import { useI18n } from './i18n/I18n'
 import { useState } from 'react'
 import type { DialysisReading, Member, Plan, PsychCheck, Subscription } from './types'
 import { checkPsych, gad2, history, phq2, type Limits } from './rules'
+import { latest, previousSession } from './dialysis/quick'
 import { PRICES, today, uid } from './store'
 
 /* ---------- Psixoloji yoxlama (PHQ-4) ---------- */
@@ -54,9 +55,8 @@ function phq4Label(total: number) {
 }
 
 export function DoctorSummary({ member, readings, psych, limits }: { member: Member; readings: DialysisReading[]; psych: PsychCheck[]; limits?: { L: Limits; source: string } }) {
-  const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
-  const last = asc[asc.length - 1]
-  const prev = asc[asc.length - 2]
+  const last = latest(readings)
+  const prev = last && previousSession(readings, last)
   const lastPsy = [...psych].sort((a, b) => a.date.localeCompare(b.date)).pop()
   const events = history(readings, psych, limits?.L, limits?.source)
   const age = member.birthYear ? new Date().getFullYear() - member.birthYear : null
@@ -75,7 +75,7 @@ export function DoctorSummary({ member, readings, psych, limits }: { member: Mem
               <li>Təzyiq: {last.sysBefore}/{last.diaBefore} → {last.sysAfter}/{last.diaAfter}</li>
               <li>Çəki: {last.weightBefore} → {last.weightAfter} kq
                 {prev && ` (iki dializ arası +${(last.weightBefore - prev.weightAfter).toFixed(1)} kq)`}</li>
-              <li>Nəbz: {last.pulse} · Ölçülmüş maye çəkilməsi: {last.ufLiters === undefined ? 'qeyd olunmayıb' : `${last.ufLiters} L`}</li>
+              <li>Nəbz: {last.pulse} · Ölçülmüş maye çəkilməsi: {last.ufLiters == null ? 'qeyd olunmayıb' : `${last.ufLiters} L`}</li>
               <li>Özünü hiss etmə: {last.feelsBad ? 'pis' : 'normal'}</li>
             </ul>
           ) : <p>Ölçmə yoxdur</p>}
@@ -98,7 +98,7 @@ export function DoctorSummary({ member, readings, psych, limits }: { member: Mem
         <ol className="timeline">
           {events.map((e, i) => (
             <li key={i} className={e.level}>
-              <span className="tdate">{e.date}</span>
+              <span className="tdate">{e.date || 'tarixsiz'}</span>
               <span className={'badge ' + e.level}>{e.kind}</span>
               <span>{e.text}</span>
             </li>
