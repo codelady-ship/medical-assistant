@@ -1,6 +1,7 @@
 // Trend and comparison helpers for dialysis readings (A093, A094, B139, B140).
 // Pure functions: no clinical thresholds here — they only describe the data (ADR-0004).
 import type { DialysisReading } from '../types'
+import { latest, previousSession } from './quick'
 
 export type Metric = 'weight' | 'bpBefore' | 'bpAfter' | 'pulse' | 'fluid'
 
@@ -66,15 +67,17 @@ const round1 = (n: number) => Math.round(n * 10) / 10
 
 /** Last session compared with the previous one and with the average of up to `window` earlier sessions. */
 export function compare(readings: DialysisReading[], window = 6): Change[] {
-  const asc = [...readings].sort((a, b) => a.date.localeCompare(b.date))
+  const newest = latest(readings)
+  const before = newest && previousSession(readings, newest)
+  const older = newest ? [...readings].filter((r) => r.date < newest.date).sort((a, b) => a.date.localeCompare(b.date)).slice(-window) : []
   const out: Change[] = []
   for (const m of Object.values(METRICS)) {
     for (const s of m.series) {
-      const vals = asc.map(s.get)
-      const lastIdx = vals.length - 1
-      const last = vals[lastIdx]
-      const prev = vals[lastIdx - 1]
-      const earlier = vals.slice(Math.max(0, lastIdx - window), lastIdx).filter((v): v is number => v !== undefined)
+      // an old session can hold null (a value that was not a number): it is missing, not 0
+      const value = (r?: DialysisReading) => { const v = r && s.get(r); return Number.isFinite(v) ? v : undefined }
+      const last = value(newest)
+      const prev = value(before)
+      const earlier = older.map(value).filter((v): v is number => v !== undefined)
       const avg = earlier.length ? round1(earlier.reduce((a, b) => a + b, 0) / earlier.length) : undefined
       out.push({
         key: s.key, unit: m.unit,

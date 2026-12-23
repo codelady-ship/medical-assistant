@@ -21,26 +21,25 @@ export const familyNotices = (notices: Notice[], ids: string[], fin: string) =>
   notices.filter((n) => ids.includes(n.memberId) && n.toFins.includes(fin))
     .sort((a, b) => b.date.localeCompare(a.date))
 
-/** B120: events from `from` (inclusive) for `days` days, chronological. */
-export function upcoming(events: CalEvent[], ids: string[], from: string, days = 60): CalEvent[] {
-  const end = new Date(from + 'T00:00:00Z')
-  end.setUTCDate(end.getUTCDate() + days)
-  const to = end.toISOString().slice(0, 10)
-  return events.filter((e) => ids.includes(e.memberId) && e.date >= from && e.date <= to)
+/** B120: every event from `from` (inclusive), chronological. */
+export function upcoming(events: CalEvent[], ids: string[], from: string): CalEvent[] {
+  return events.filter((e) => ids.includes(e.memberId) && e.date >= from)
     .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
 }
 
 export const CAL_KINDS: CalKind[] = ['dializ', 'görüş', 'analiz', 'dərman', 'digər']
 export const DOC_KINDS: DocKind[] = ['analiz', 'epikriz', 'resept', 'sığorta', 'digər']
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'))
+/** A real calendar date: 2026-02-31 is not one. */
+export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s
 
-export type HubProblem = 'member' | 'title' | 'date' | 'time' | 'kind' | 'future'
+export type HubProblem = 'member' | 'title' | 'date' | 'time' | 'kind' | 'future' | 'past'
 
-export function validateEvent(e: Partial<CalEvent>, allowed: string[]): HubProblem[] {
+export function validateEvent(e: Partial<CalEvent>, allowed: string[], today: string): HubProblem[] {
   const p: HubProblem[] = []
   if (!e.memberId || !allowed.includes(e.memberId)) p.push('member')
   if (!e.title?.trim() || e.title.trim().length > 120) p.push('title')
   if (!e.date || !isDate(e.date)) p.push('date')
+  else if (e.date < today) p.push('past')
   if (e.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time)) p.push('time')
   if (!e.kind || !CAL_KINDS.includes(e.kind)) p.push('kind')
   return p

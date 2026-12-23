@@ -1,3 +1,4 @@
+import { latest as latestSession } from '../dialysis/quick'
 import type { DialysisReading } from '../types'
 
 /**
@@ -76,7 +77,7 @@ export const CALCULATORS = ['SCORE2', 'FINDRISC', 'KDIGO'] as const
 
 /** Latest value per metric from the member's readings (glucose is not recorded in the prototype yet). */
 export function latest(readings: DialysisReading[], memberId: string, metric: MetricKey): { value: number; date: string } | null {
-  const r = readings.filter((x) => x.memberId === memberId).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const r = latestSession(readings.filter((x) => x.memberId === memberId))
   if (!r) return null
   const v = metric === 'sys' ? r.sysBefore : metric === 'dia' ? r.diaBefore : metric === 'pulse' ? r.pulse : metric === 'weight' ? r.weightBefore : null
   return v == null ? null : { value: v, date: r.date }

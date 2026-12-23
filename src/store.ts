@@ -4,7 +4,7 @@ import { emptyPharmacy, type PharmacyData } from './pharmacy/pharmacy'
 import type { Appointment, CalEvent, LimitSet, CarePlan, DialysisReading, FamilyDoc, PlanConfig, FamilyReport, MedEvent, Member, Notice, Pro, Review, Session, Plan, PsychCheck, Subscription, CredEvent, ResearchConfig } from './types'
 import type { EvidenceDecision } from './EvidenceReview'
 import { defaultPlans, OWNER_PRICES } from './family/family'
-import { demoNurse, type NurseData } from './nurse/nurse'
+import { demoNurse, localNow, type NurseData } from './nurse/nurse'
 import type { PainReport } from './pain/pain'
 import type { ClinicalNote } from './doctor/doctor'
 
@@ -47,15 +47,17 @@ export interface DB {
 export const isValidFin = (fin: string) => /^[0-9A-Z]{7}$/.test(fin)
 export const normFin = (fin: string) => fin.trim().toUpperCase()
 export const uid = () => Math.random().toString(36).slice(2, 10)
-export const today = () => new Date().toISOString().slice(0, 10)
+/** The date on the user's own calendar: in Baku the UTC date is still yesterday until 04:00. */
+export const today = () => localNow().slice(0, 10)
 
 /** Qiymətlər (AZN) — owner qərarı 2026-11-30 */
 export const PRICES: Record<Plan, number | null> = OWNER_PRICES
 
 export function addPlan(start: string, plan: Plan): string {
-  const d = new Date(start)
-  if (plan === 'monthly') d.setMonth(d.getMonth() + 1)
-  else d.setFullYear(d.getFullYear() + 1)
+  const [y, m, day] = start.split('-').map(Number)
+  const month = m - 1 + (plan === 'monthly' ? 1 : 12)
+  const lastDay = new Date(Date.UTC(y, month + 1, 0)).getUTCDate() // 31 January + 1 month = the last day of February
+  const d = new Date(Date.UTC(y, month, Math.min(day, lastDay)))
   return d.toISOString().slice(0, 10)
 }
 
@@ -86,7 +88,7 @@ export const DEMO_REVIEWS: Review[] = [
 ]
 
 /** Demo plans are always ahead of today, so the calendar is never empty in a new demo. */
-const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const ahead = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return localNow(d).slice(0, 10) }
 
 /** Demo data saved earlier: its two demo plans move ahead again once they are past. Plans people added are never touched. */
 const freshDemo = (c: CalEvent): CalEvent => {

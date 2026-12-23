@@ -45,7 +45,7 @@ test('typed session survives a reload, stays on a failed save and is cleared aft
   await expect(page.locator('#nt')).toHaveValue('sintetik qeyd')
   await expect(page.locator('#chatmsg')).toHaveValue('nəbz 76')
   // the entry date starts at today
-  await expect(page.locator('#d')).toHaveValue(new Date().toISOString().slice(0, 10))
+  await expect(page.locator('#d')).toHaveValue(new Date().toLocaleDateString('sv-SE'))
   // only form fields are stored, under a per-member key
   const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('medasist.draft.')).map((k) => JSON.parse(localStorage.getItem(k)!)))
   expect(stored).toHaveLength(1)

@@ -8,6 +8,7 @@ import { CAL_KINDS, DOC_KINDS, canRemove, docsFor, familyNotices, inProfile, upc
 const PROBLEM: Record<HubProblem, string> = {
   member: 'Ailə üzvünü seçin', title: 'Başlıq yazın (ən çox 120 simvol)', date: 'Tarixi düzgün yazın',
   time: 'Saat SS:DD formatında olsun', kind: 'Növü seçin', future: 'Sənəd tarixi gələcəkdə ola bilməz',
+  past: 'Plan tarixi keçmişdə ola bilməz',
 }
 const LEVEL = { ok: 'Normal', warn: 'Diqqət', danger: 'Təcili' }
 
@@ -37,7 +38,7 @@ export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, 
 
   const addEvent = () => {
     const e = { ...ev, memberId: ev.memberId ?? firstId, title: ev.title?.trim() }
-    const p = validateEvent(e, allowed); setEvErr(p)
+    const p = validateEvent(e, allowed, today); setEvErr(p)
     if (p.length) return
     onCalendar([...calendar, { id: crypto.randomUUID(), memberId: e.memberId!, date: e.date!, time: e.time || undefined, title: e.title!, kind: e.kind!, by: fin }])
     setEv({ kind: e.kind, date: e.date, memberId: e.memberId })
@@ -83,7 +84,7 @@ export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, 
 
       <div className="card hub-calendar">
         <h3>{tx('Ortaq təqvim')}</h3>
-        {events.length === 0 ? <p>{tx('Yaxın 60 gündə plan yoxdur.')}</p> : (
+        {events.length === 0 ? <p>{tx('Qarşıda plan yoxdur.')}</p> : (
           <ul>
             {events.map((e) => (
               <li key={e.id}>
@@ -98,7 +99,7 @@ export function FamilyHub({ seen, fin, members, notices, calendar, docs, today, 
           <label>{tx('Kim üçün')} <select value={ev.memberId ?? firstId} onChange={(e) => setEv({ ...ev, memberId: e.target.value })}>
             {mine.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
           <label>{tx('Başlıq')} <input value={ev.title ?? ''} maxLength={120} onChange={(e) => setEv({ ...ev, title: e.target.value })} /></label>
-          <label>{tx('Tarix')} <input type="date" value={ev.date ?? ''} onChange={(e) => setEv({ ...ev, date: e.target.value })} /></label>
+          <label>{tx('Tarix')} <input type="date" value={ev.date ?? ''} min={today} onChange={(e) => setEv({ ...ev, date: e.target.value })} /></label>
           <label>{tx('Saat')} <input type="time" value={ev.time ?? ''} onChange={(e) => setEv({ ...ev, time: e.target.value })} /></label>
           <label>{tx('Növ')} <select value={ev.kind} onChange={(e) => setEv({ ...ev, kind: e.target.value as CalKind })}>
             {CAL_KINDS.map((k) => <option key={k} value={k}>{tx(k)}</option>)}</select></label>

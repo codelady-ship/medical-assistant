@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStartOnChange } from './focusHeading'
 import type { CarePlan, Explore, FamilyReport, MedEvent, Member, PsychCheck, Session, SessionMsg, SessionSummary } from './types'
 import { ArticleCard, type Article, type Result } from './Research'
-import { uid } from './store'
+import { today, uid } from './store'
 import { gad2, phq2 } from './rules'
 import { crisisWords } from './urgent'
 
@@ -537,7 +537,7 @@ function CarePlanPanel({ patientFin, plans, sessions, me, onPlan }: {
       <textarea id="cn" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       <label className="check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> Assistentin seans qeydlərinə ({sessions.length}) baxdım və pasiyentlə özüm görüşdüm / görüşəcəyəm</label>
       <button className="primary big" disabled={!seen || (!methods.length && !other.trim())} onClick={() => {
-        onPlan({ id: uid(), patientFin, authorFin: me.fin, authorRole: me.role, authorName: me.name, date: new Date().toISOString().slice(0, 10),
+        onPlan({ id: uid(), patientFin, authorFin: me.fin, authorRole: me.role, authorName: me.name, date: today(),
           methods: [...methods, ...(other.trim() ? [other.trim()] : [])], frequency: frequency.trim(), goals: goals.trim(), notes: notes.trim(), reviewedSessions: sessions.map((x) => x.id) })
         setMethods([]); setOther(''); setGoals(''); setNotes(''); setSeen(false)
       }}>Planı yadda saxla</button>

@@ -166,7 +166,7 @@ function SessionForm({ me, member, onAdd }: { me: string; member: Member; onAdd:
     const d = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(v)])) as Draft
     const p = validate(d, date, localNow().slice(0, 10))[0]
     setDone(false)
-    if (!date || p) return setErr(!date ? s.eTime : { required: s.eRequired, range: s.eRange, bp: s.eBp, future: s.eFutureDate }[p.code])
+    if (p) return setErr({ date: s.eDate, required: s.eRequired, range: s.eRange, bp: s.eBp, future: s.eFutureDate, number: s.eNumber }[p.code])
     const isDanger = onAdd({ ...(d as DialysisReading), id: uid(), memberId: member.id, date, feelsBad: bad, note: '', by: me, source: 'CENTRE', verification: 'UNVERIFIED' })
     setErr(''); setForm(EMPTY); setBad(false); setOwn(null); setDone(true); setDanger(isDanger)
   }

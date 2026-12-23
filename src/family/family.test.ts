@@ -52,13 +52,14 @@ describe('#5 family alerts (B119)', () => {
 
 describe('#5 shared calendar (B120)', () => {
   const e = (id: string, memberId: string, date: string, time?: string): CalEvent => ({ id, memberId, date, time, title: id, kind: 'görüş', by: OWNER })
-  it('lists the next 60 days in order, in scope only', () => {
+  it('lists every future plan in order, in scope only', () => {
     const list = [e('late', 'a', '2027-03-01'), e('past', 'a', '2026-12-01'), e('pm', 'a', '2026-12-10', '15:00'), e('am', 'a', '2026-12-10', '09:00'), e('other', 'c', '2026-12-11')]
-    expect(upcoming(list, ['a'], '2026-12-08').map((x) => x.id)).toEqual(['am', 'pm'])
+    expect(upcoming(list, ['a'], '2026-12-08').map((x) => x.id)).toEqual(['am', 'pm', 'late'])
   })
   it('validates member, title, date, time and kind', () => {
-    expect(validateEvent({ memberId: 'a', title: 'Görüş', date: '2026-12-10', time: '09:30', kind: 'görüş' }, ['a'])).toEqual([])
-    expect(validateEvent({ memberId: 'c', title: ' ', date: '2026-13-40', time: '25:00', kind: 'x' as never }, ['a'])).toEqual(['member', 'title', 'date', 'time', 'kind'])
+    expect(validateEvent({ memberId: 'a', title: 'Görüş', date: '2026-12-10', time: '09:30', kind: 'görüş' }, ['a'], '2026-12-10')).toEqual([])
+    expect(validateEvent({ memberId: 'a', title: 'Görüş', date: '2026-12-09', kind: 'görüş' }, ['a'], '2026-12-10')).toEqual(['past'])
+    expect(validateEvent({ memberId: 'c', title: ' ', date: '2026-13-40', time: '25:00', kind: 'x' as never }, ['a'], '2026-12-10')).toEqual(['member', 'title', 'date', 'time', 'kind'])
   })
 })
 
