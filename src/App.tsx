@@ -67,7 +67,7 @@ const SCREEN_TITLE = {
 const LEVEL_TEXT = { ok: 'Normal', warn: 'Diqqət', danger: 'Həkimə müraciət edin' }
 
 export default function App() {
-  const { t, lang, setLang } = useI18n()
+  const { t, tx, lang, setLang } = useI18n()
   useReveal()
   const [db, setDb] = useState(load)
   const [size, setSize] = useState(() => Number(localStorage.getItem('medasist.size')) || SIZES[1])

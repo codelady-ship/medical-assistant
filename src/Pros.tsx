@@ -398,8 +398,9 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
             {r && <Stars v={r.avg} count={r.count} />}</span></div>
           <button onClick={() => setEdit(true)}>{tx('Profili redaktə et')}</button>
           <WorkStats since={existing.since} stats={proStats(existing.id, apps, ymd(new Date()))} />
-          <h4>{tx('Qarşıdakı görüşlər')} ({upcoming.length})</h4>
-          {upcoming.length ? <ul className="history">{upcoming.map((a) => <li key={a.id}><span className="tdate">{a.date} {a.time}</span> {tx('FİN')} {a.patientFin} · {tx(a.mode)} · {a.reason || '—'}</li>)}</ul> : <p className="msub">{tx('Yoxdur.')}</p>}
+          {/* a suspended specialist no longer sees who booked and why */}
+          {!existing.suspended && <h4>{tx('Qarşıdakı görüşlər')} ({upcoming.length})</h4>}
+          {existing.suspended ? null : upcoming.length ? <ul className="history">{upcoming.map((a) => <li key={a.id}><span className="tdate">{a.date} {a.time}</span> {tx('FİN')} {a.patientFin} · {tx(a.mode)} · {a.reason || '—'}</li>)}</ul> : <p className="msub">{tx('Yoxdur.')}</p>}
         </>
       )}
       {edit && (

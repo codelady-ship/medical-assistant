@@ -97,8 +97,11 @@ describe('psychologist: member data only with the patient\'s grant', () => {
   it('a suspended doctor sees nothing, not even shared sessions', async () => {
     const pros = DEMO_PROS.map((p) => (p.fin === '1DOC001' ? { ...p, suspended: true } : p))
     const over = { sessions: [session({ messages: [{ role: 'ai', text: 'Demo paylaşılan söhbət', at: '2026-12-01T10:00:00Z' }] })], me: { fin: '1DOC001', role: 'həkim' as const } }
-    expect(await open(over)).toContain('Demo paylaşılan söhbət')
+    await open(over)
+    await press('Tam transkript')
+    expect(host.textContent).toContain('Demo paylaşılan söhbət')
     const text = await open({ ...over, pros })
+    expect(text).not.toContain('Tam transkript')
     for (const secret of ['Demo paylaşılan söhbət', 'Demo tarixçə', 'Demo-Sertralin']) expect(text).not.toContain(secret)
   })
 
@@ -215,6 +218,16 @@ describe('pharmacy', () => {
     await press('Sorğu göndər')
     expect(onChange.mock.calls[0][0].supply[0].qty).toBe(3)
   })
+})
+
+it('a suspended specialist no longer sees who booked a visit and why', async () => {
+  const pro = DEMO_PROS.find((p) => p.fin === PSY)!
+  const apps: Appointment[] = [{ id: 'a', proId: pro.id, patientFin: PATIENT, date: '2099-01-05', time: '10:00', mode: 'onlayn', price: 0, status: 'ödənilib', reason: 'Demo səbəb', createdAt: 't' }]
+  const desk = (p: Pro) => show(ProDesk, { fin: p.fin, kind: p.kind, pros: [p], apps, reviews: [], onSave: () => {} })
+  await desk(pro)
+  expect(host.textContent).toContain('Demo səbəb')
+  await desk({ ...pro, suspended: true })
+  for (const secret of ['Demo səbəb', PATIENT]) expect(host.textContent).not.toContain(secret)
 })
 
 it('admin plans: 9.99 stays 9.99, a wrong value is not saved', async () => {
