@@ -106,6 +106,7 @@ const EN: Record<string, string> = {
   '✓ Yadda saxlanıldı. Sağ olun.': '✓ Saved. Thank you.', 'Əhval yoxlaması (2 həftədə bir)': 'Mood check (every 2 weeks)', 'Son 2 həftədə aşağıdakılar sizi nə qədər tez-tez narahat edib?': 'Over the last 2 weeks, how often have you been bothered by the following problems?',
   'PHQ-4 beynəlxalq skrininq sorğusudur, diaqnoz deyil. Azərbaycan dilinə tərcüməsi hələ rəsmi validasiyadan keçməyib.': 'PHQ-4 is an international screening questionnaire, not a diagnosis. Its Azerbaijani translation has not been formally validated yet.',
   // subscription
+  'Profiliniz dayandırılıb — pasiyent məlumatları açılmır. Suallar üçün administratora yazın.': 'Your profile is suspended, so patient data does not open. For questions, write to the administrator.',
   'Aylıq ailə abunəsi': 'Monthly family subscription', 'İllik ailə abunəsi': 'Yearly family subscription', 'ay': 'month', 'il': 'year', 'İstədiyiniz vaxt dayandırın': 'Stop at any time', '2 ay pulsuz — aylıqdan sərfəli': '2 months free: better value than monthly',
   'Ailə abunəsi': 'Family subscription', 'Aktiv: {plan}': 'Active: {plan}', 'Bitmə tarixi:': 'Ends on:', 'Bir abunə ailənin': 'One subscription covers', 'bütün üzvlərini': 'every member',
   'əhatə edir: izləmə, xəbərdarlıqlar, həkimlə paylaşma, dəstək və təlimlər.': 'of the family: tracking, alerts, sharing with the doctor, support and guides.', 'Qiymət təyin edilməyib': 'No price set', 'Uzat': 'Extend', 'Seç': 'Choose',

@@ -94,6 +94,14 @@ describe('psychologist: member data only with the patient\'s grant', () => {
     expect(text).toContain('Demo-Sertralin')
   })
 
+  it('a suspended doctor sees nothing, not even shared sessions', async () => {
+    const pros = DEMO_PROS.map((p) => (p.fin === '1DOC001' ? { ...p, suspended: true } : p))
+    const over = { sessions: [session({ messages: [{ role: 'ai', text: 'Demo paylaşılan söhbət', at: '2026-12-01T10:00:00Z' }] })], me: { fin: '1DOC001', role: 'həkim' as const } }
+    expect(await open(over)).toContain('Demo paylaşılan söhbət')
+    const text = await open({ ...over, pros })
+    for (const secret of ['Demo paylaşılan söhbət', 'Demo tarixçə', 'Demo-Sertralin']) expect(text).not.toContain(secret)
+  })
+
   it('a suspended doctor no longer sees the safety notes, even with an old permission', async () => {
     const data: PsychData = { ...grant(emptyPsych(), member.id, '1DOC001', 'doctor', 'safety', 't'), notes: [{ id: 'n', memberId: member.id, authorFin: PSY, tier: 'safety', body: 'Demo təhlükəsizlik qeydi', at: 't' }] as never }
     const see = (pros: Pro[]) => show(PsychPatientCard, { member, viewer: { fin: '1DOC001', role: 'doctor', isPatient: false }, pros, data, today: 't', onChange: () => {} })

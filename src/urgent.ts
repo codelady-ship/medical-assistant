@@ -10,7 +10,7 @@ const SEVERE_PAIN = /(şiddətli|dözülməz|çox güclü|dəhşətli)[^.!?]{0,3
 // English, the same subjects as the Azerbaijani lists. WAITING FOR A CLINICIAN (#40): when in doubt the warning is shown.
 const EN = new RegExp([
   String.raw`chest[^.!?]{0,15}(tight|pressure|heav|ache\b|aching|burn|squeez)|(tight|pressure|heav|squeez|discomfort)[^.!?]{0,15}chest`,
-  String.raw`(difficult|trouble|hard|struggl|unable|problem|(is|are|was|does|do|did)( not|n['’]?t)|stopp|stops)[^.!?]{0,12}breath|breathing[^.!?]{0,8}(difficult|hard\b|stopp)|breathless|gasping`,
+  String.raw`(difficult|trouble|hard|struggl|unable|problem|(is|are|was|does|do|did)( not|n['’]?t)|stopp|stops)[^.!?]{0,12}breath|breathing[^.!?]{0,8}(difficult|hard\b|stopp)|breathless|gasping|suffocat|out of breath|\b(no|without a|(not|n['’]?t) (feel|find)( a| his| her| the)?) pulse\b`,
   String.raw`\bchok(e|es|ed|ing)\b|collaps(e|es|ed|ing)\b|unresponsive|(not|n['’]?t) respond|(not|won['’]?t|can['’]?t|couldn['’]?t) wak(e|ing)`,
   String.raw`\blos[^.!?]{0,12} consciousness|black(ed|ing) out|passing out|convuls|(having|had|has) (a )?fits?\b|heart[^.!?]{0,10}(hurt|pain|ache\b|aching)|pain in (my|his|her|the) heart`,
   String.raw`(vomit|cough|throw|threw|spit|spat|pass)[^.!?]{0,15}\bblood\b(?! (pressure|test|sugar|type|group))|blood in[^.!?]{0,8} (vomit|stool|urine|cough)|\blo(st|sing)[^.!?]{0,12} blood\b(?! (pressure|test|sugar))|\bbleeds?\b`,
@@ -21,9 +21,9 @@ const EN = new RegExp([
 const SELVES = String.raw`(myself|himself|herself|themselves|themself|yourself)`
 const SELF_EN = new RegExp([
   String.raw`suicid|\bkill(s|ed|ing)? ${SELVES}|\bwan(t|ts|ted|ting|na)( to)? (die|be dead)\b|\b(wish|rather|ready to|better off)[^.!?]{0,15} (die|dead)\b`,
-  String.raw`(not|n['’]?t|no longer|never) want(s|ed)? to (live|be alive|exist)\b|(no|any) reason to live|tired of living`,
+  String.raw`(not|n['’]?t|no longer|never) wan(t|ts|ted|na)( to)? (live|be alive|exist)\b|(no|any) reason to live|tired of living|(not|n['’]?t) worth living`,
   String.raw`\bend(ing)? (it all|(my|his|her|their)( own)? life)|\b(take|taking|took) (my|his|her|their) own life`,
-  String.raw`self[- ]?harm|\bharm(s|ed|ing)? ${SELVES}|\b(hurting|cutting) ${SELVES}|\b(wan(t|ts|ted|na)|going|gonna|plan|think|thought|feel like|might|will|try|tried|urge)[^.!?]{0,15} (hurt|cut|injure) ${SELVES}`,
+  String.raw`self[- ]?harm|\bharm(s|ed|ing)? ${SELVES}|\b(hurting|cutting|hanging) ${SELVES}|\b(hang|hangs|hanged|hung) ${SELVES}|\b(i|he|she|they)( have| has|['’]ve| just| also| often| sometimes| always)* (cut|cuts|hurt|hurts|burnt|burned) ${SELVES}\b(?! (while |when )?(shaving|cooking|falling|playing))|\b(wan(t|ts|ted|na)|going|gonna|plan|think|thought|feel like|might|will|try|tried|urge)[^.!?]{0,15} (hurt|cut|injure) ${SELVES}`,
 ].join('|'))
 const KID = String.raw`(child|children|kids?|baby|babies|infant|newborn|toddler|son|sons|daughters?|boys?|girls?|grandson|granddaughter|grandchild(ren)?)`
 const BABY_EN = /\b(baby|babies|new-? ?born|infant|neonate)\b|\d ?-?days?[- ]old|\b\d+[- ]?weeks?[- ]old|(^|\D)([1-9]|1[0-2]) ?-?months?[- ]old|\b(a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|few)[- ](days?|weeks?|months?)[- ]old|\b(is|aged?)( only| just)? ([1-9]|1[0-2]) (days?|weeks?|months?)\b/

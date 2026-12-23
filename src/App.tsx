@@ -39,6 +39,7 @@ import { CareGapCard, SeenBadge } from './alerts/SeenStatus'
 import { smsStatus } from './alerts/channels'
 import { ClinicalNotes, MyPatients } from './doctor/DoctorDesk'
 import { addToMyPatients } from './doctor/doctor'
+import { isSuspended } from './directory/directory'
 import { AdminSpecialists } from './directory/AdminSpecialists'
 import { afterOwnEdit, bookable } from './directory/directory'
 import { ResearchConsent, ResearchPanel } from './research/ResearchPanel'
@@ -159,6 +160,8 @@ export default function App() {
   const research = (problem: string) => setScreen({ name: 'research', problem })
 
   /** Ölçmə yazılır; qırmızı siqnal varsa hesab sahibinə və yaxınlara avtomatik bildiriş */
+  const blocked = user?.role === 'doctor' && isSuspended(db.pros, user.fin)
+
   const addReading = (r: DialysisReading) => {
     const m = db.members.find((x) => x.id === r.memberId)
     const prev = previousSession(liveReadings(db.readings), r)
@@ -365,7 +368,10 @@ export default function App() {
         {user?.role === 'psychologist' && screen.name === 'home' && (
           <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} pros={db.pros} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
         )}
-        {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
+        {blocked && (screen.name === 'home' || screen.name === 'member') && (
+          <section className="card"><p role="status">{tx('Profiliniz dayandırılıb — pasiyent məlumatları açılmır. Suallar üçün administratora yazın.')}</p></section>
+        )}
+        {(user?.role === 'psychologist' || (user?.role === 'doctor' && !blocked)) && screen.name === 'home' && (
           <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans} pros={db.pros} grants={db.psychology}
             me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
             onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} /></AzOnly>
@@ -385,18 +391,18 @@ export default function App() {
           }} />
         )}
 
-        {user?.role === 'doctor' && screen.name === 'home' && (
+        {user?.role === 'doctor' && !blocked && screen.name === 'home' && (
           <AzOnly><DoctorSearch members={db.members} onOpen={(id) => {
             update({ ...db, myPatients: addToMyPatients(db.myPatients, user.fin, id) })
             setScreen({ name: 'member', id })
           }} /></AzOnly>
         )}
-        {user?.role === 'doctor' && screen.name === 'home' && (
+        {user?.role === 'doctor' && !blocked && screen.name === 'home' && (
           <AzOnly><MyPatients members={db.members} ids={db.myPatients[user.fin] ?? []} readings={liveReadings(db.readings)} notices={db.notices}
             fin={user.fin} today={today()} onOpen={(id) => setScreen({ name: 'member', id })} /></AzOnly>
         )}
 
-        {user && screen.name === 'member' && (() => {
+        {user && !blocked && screen.name === 'member' && (() => {
           const m = db.members.find((x) => x.id === screen.id)
           if (!m) return null
           return (
@@ -417,7 +423,7 @@ export default function App() {
                   onChange={(labReports) => update({ ...db, members: db.members.map((x) => x.id === m.id ? { ...x, labReports } : x) })} />
               ) : null}
               <RxPanel memberId={m.id} fin={user.fin} role={user.role} treating={(db.myPatients[user.fin] ?? []).includes(m.id)}
-                all={db.prescriptions} today={today()} now={() => new Date().toISOString().slice(0, 16)} onChange={(prescriptions) => update({ ...db, prescriptions })}
+                all={db.prescriptions} today={today()} now={() => localNow()} onChange={(prescriptions) => update({ ...db, prescriptions })}
                 extra={(rx) => <RxQr rx={rx} data={db.pharmacy} canIssue={user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin)} onChange={(pharmacy) => update({ ...db, pharmacy })} />} />
               {user.role === 'family' && (m.ownerFin === user.fin || m.fin === user.fin) && (
                 <SupplyCard memberId={m.id} data={db.pharmacy} onChange={(pharmacy) => update({ ...db, pharmacy })} />)}
