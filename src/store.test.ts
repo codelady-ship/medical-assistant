@@ -18,6 +18,23 @@ describe('FIN helpers (prototype only — FIN is an identifier, never authentica
   })
 })
 
+it('the demo calendar always has plans ahead of today', () => {
+  vi.useFakeTimers({ now: new Date('2027-05-30T10:00:00Z') })
+  expect(load().calendar.map((c) => c.date)).toEqual(['2027-06-01', '2027-06-04'])
+  // the same browser three weeks later: demo plans move ahead, a plan of the user stays where it was
+  const db = load()
+  save({ ...db, calendar: [...db.calendar, { ...db.calendar[0], id: 'x1', title: 'Analiz' }] })
+  vi.setSystemTime(new Date('2027-06-20T10:00:00Z'))
+  expect(load().calendar.map((c) => c.date)).toEqual(['2027-06-22', '2027-06-25', '2027-06-01'])
+  vi.useRealTimers()
+})
+
+it('a damaged calendar entry without a title never replaces the saved data with the demo', () => {
+  const db = load()
+  save({ ...db, members: [{ ...db.members[0], name: 'Test' }], calendar: [{ id: 'c1', date: '2020-01-01' } as unknown as DB['calendar'][0]] })
+  expect(load().members[0].name).toBe('Test')
+})
+
 describe('subscriptions', () => {
   it('adds one month or one year', () => {
     expect(addPlan('2026-01-15', 'monthly')).toBe('2026-02-15')
