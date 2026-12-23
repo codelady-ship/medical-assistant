@@ -184,6 +184,14 @@ test('family panel: alerts, calendar and documents in English; the kinds are sto
   await expect(docs.getByRole('alert')).toContainText('The document date cannot be in the future')
   await translated(page, 'family panel, errors')
 
+  await cal.getByLabel('Date', { exact: true }).fill(new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10))
+  await cal.getByLabel('Title', { exact: true }).fill('Test visit')
+  await cal.getByLabel(/^Type/).selectOption({ label: 'appointment' })
+  await cal.getByRole('button', { name: 'Add to the calendar' }).click()
+  await expect(cal.locator('ul').first()).toContainText('Test visit (appointment, ')
+  const planKind = await page.evaluate(() => (JSON.parse(localStorage.getItem('medasist.v5')!) as { calendar: { title: string; kind: string }[] }).calendar.find((c) => c.title === 'Test visit')?.kind)
+  expect(planKind).toBe('görüş')
+
   await docs.getByLabel('Date', { exact: true }).fill('2026-11-01')
   await docs.getByLabel('Name', { exact: true }).fill('Test summary')
   await docs.getByLabel(/^Type/).selectOption({ label: 'discharge summary' })
