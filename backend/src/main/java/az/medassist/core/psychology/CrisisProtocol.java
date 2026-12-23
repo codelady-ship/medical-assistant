@@ -30,10 +30,15 @@ public final class CrisisProtocol {
 
     private CrisisProtocol() {}
 
+    /** I, İ, ı and i all become "i", for the text and the keywords alike. Same as fold() in src/urgent.ts. */
+    public static String fold(String s) {
+        return s.toLowerCase(Locale.ROOT).replace("\u0307", "").replace('ı', 'i');
+    }
+
     public static Result check(String text) {
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT);
+        String t = text == null ? "" : fold(text);
         for (String category : List.of("self-harm", "violence")) {
-            if (KEYWORDS.get(category).stream().anyMatch(t::contains)) {
+            if (KEYWORDS.get(category).stream().map(CrisisProtocol::fold).anyMatch(t::contains)) {
                 return new Result(true, category, CONTACTS,
                     "Təhlükə varsa dərhal 112 və ya 103-ə zəng edin. Siz tək deyilsiniz. / If you are in danger, call 112 or 103 now. You are not alone.");
             }

@@ -114,6 +114,26 @@ class ResearchTest {
     }
 
     @Test
+    void anotherDimensionNeverRevealsAHiddenGroup() throws Exception {
+        RequestPostProcessor researcher = make("researcher"), admin = make("admin");
+        String id = approvedStudy(researcher, admin);
+        for (int i = 0; i < 8; i++) {
+            Pt p = patient(i % 2 == 0 ? "F" : "M", "Demo " + i);
+            // ages: 6 + 1 + 1. With the total 8 from "sex", 8 - 6 = 2 would show that both hidden groups are 1.
+            if (i > 5) jdbc.sql("update patient set birth_year = ? where id = ?").params(i == 6 ? 1940 : 2000, p.patientId()).update();
+            mvc.perform(post("/api/v1/research/studies/" + id + "/participation").with(p.auth())).andExpect(status().isNoContent());
+        }
+        String url = "/api/v1/research/studies/" + id + "/aggregate";
+        mvc.perform(get(url).param("dimension", "age-band").with(researcher)).andExpect(jsonPath("$.total", nullValue()))
+            .andExpect(jsonPath("$.cells[?(@.suppressed==true)]", org.hamcrest.Matchers.hasSize(2)))
+            .andExpect(jsonPath("$.cells[?(@.suppressed==false)].count").value(6));
+        for (String other : List.of("sex", "dialysis")) {
+            mvc.perform(get(url).param("dimension", other).with(researcher)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total", nullValue())).andExpect(jsonPath("$.cells", org.hamcrest.Matchers.hasSize(0)));
+        }
+    }
+
+    @Test
     void creatorCannotApproveOwnStudyAndOnlyAdminApproves() throws Exception {
         RequestPostProcessor researcher = make("researcher");
         String body = mvc.perform(post("/api/v1/research/studies").with(researcher).contentType(MediaType.APPLICATION_JSON)

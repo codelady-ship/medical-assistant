@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -426,5 +427,21 @@ class FamilySubscriptionTest {
         int after = jdbc.sql("select count(*) from audit_event where resource_type in ('family_group','consent','subscription')")
             .query(Integer.class).single();
         assertThat(after).isEqualTo(before + 2);
+    }
+
+    @Test
+    void oneInvitationAcceptedByTwoPeopleAtOnceAdmitsOnlyOne() throws Exception {
+        for (int round = 0; round < 6; round++) {
+            Person owner = newPatient("Demo Yarış"), a = newPatient("Demo A"), b = newPatient("Demo B");
+            String groupId = createFamily(owner);
+            startPlan(owner, "family");
+            String body = "{\"token\":\"" + invite(owner, groupId) + "\"}";
+            assertThat(Together.statuses(List.of(
+                () -> postJson("/api/v1/family/invitations/accept", a.auth(), body).andReturn().getResponse().getStatus(),
+                () -> postJson("/api/v1/family/invitations/accept", b.auth(), body).andReturn().getResponse().getStatus())))
+                .containsExactly(200, 409);
+            assertThat(jdbc.sql("select count(*) from family_membership where group_id = ?::uuid and left_at is null").param(groupId)
+                .query(Integer.class).single()).isEqualTo(2);   // owner + one
+        }
     }
 }

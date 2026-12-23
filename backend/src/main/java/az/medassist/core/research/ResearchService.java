@@ -6,12 +6,14 @@ import az.medassist.core.web.ConflictException;
 import az.medassist.core.web.NotFoundException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -19,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
  * study the caller is a member of, over patients who opted in and have not withdrawn.
  * Cells smaller than k are suppressed; when exactly one cell is suppressed the next smallest is
  * suppressed too (so it cannot be recovered by subtraction) and the total is withheld.
+ * All dimensions count the same people, so the total of one would reveal the hidden cells of another: while a
+ * study has a cell below k, only the first dimension with such a cell is released and the others stay empty.
  * k is configuration (medassist.research.k-min); with no value set, nothing is released.
  */
 @Service
@@ -29,10 +33,12 @@ public class ResearchService {
     public record Aggregate(UUID studyId, String dimension, int k, List<Cell> cells, Integer total) {}
 
     /** Grouping expressions over patient p — never an identifier. */
-    static final Map<String, String> DIMENSIONS = Map.of(
-        "sex", "coalesce(p.sex, '?')",
-        "age-band", "case when p.birth_year is null then '?' else ((extract(year from now())::int - p.birth_year) / 10 * 10)::text || '+' end",
-        "dialysis", "case when exists (select 1 from dialysis_session d where d.patient_id = p.id) then 'yes' else 'no' end");
+    static final Map<String, String> DIMENSIONS = new LinkedHashMap<>();   // the order decides which one is released
+    static {
+        DIMENSIONS.put("sex", "coalesce(p.sex, '?')");
+        DIMENSIONS.put("age-band", "case when p.birth_year is null then '?' else ((extract(year from now())::int - p.birth_year) / 10 * 10)::text || '+' end");
+        DIMENSIONS.put("dialysis", "case when exists (select 1 from dialysis_session d where d.patient_id = p.id) then 'yes' else 'no' end");
+    }
 
     private final JdbcClient jdbc;
     private final AuditLog audit;
@@ -84,10 +90,9 @@ public class ResearchService {
         audit.record(user, join ? "research-opt-in" : "research-withdraw", "research_study", studyId, patientId, true, "CONSENT");
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.REPEATABLE_READ)   // every dimension is counted over the same people
     public Aggregate aggregate(CurrentUser user, UUID studyId, String dimension) {
-        String expr = DIMENSIONS.get(dimension);
-        if (expr == null) throw new IllegalArgumentException("Unknown dimension");
+        if (!DIMENSIONS.containsKey(dimension)) throw new IllegalArgumentException("Unknown dimension");
         boolean member = jdbc.sql("""
                 select count(*) from research_study s join research_member m on m.study_id = s.id
                 where s.id = ? and s.status = 'approved' and m.user_id = ?""").params(studyId, user.id()).query(Integer.class).single() > 0;
@@ -96,12 +101,20 @@ public class ResearchService {
             throw new NotFoundException();
         }
         if (kMin < 2) throw new ConflictException("Small-cell threshold (k) is not configured; no data is released");
-        List<Cell> raw = jdbc.sql("""
-                select %s as g, count(*) as n from research_participation r join patient p on p.id = r.patient_id
-                where r.study_id = ? and r.withdrawn_at is null group by 1 order by 1""".formatted(expr))
-            .param(studyId).query((rs, i) -> new Cell(rs.getString("g"), rs.getInt("n"), false)).list();
         audit.record(user, "aggregate", "research_study", studyId, null, true, "RESEARCH|" + dimension);
-        return suppress(studyId, dimension, kMin, raw);
+        for (String d : DIMENSIONS.keySet()) {
+            boolean small = counts(studyId, d).stream().anyMatch(c -> c.count() < kMin);
+            if (small && !d.equals(dimension)) return new Aggregate(studyId, dimension, kMin, List.of(), null);
+            if (small) break;
+        }
+        return suppress(studyId, dimension, kMin, counts(studyId, dimension));
+    }
+
+    private List<Cell> counts(UUID studyId, String dimension) {
+        return jdbc.sql("""
+                select %s as g, count(*) as n from research_participation r join patient p on p.id = r.patient_id
+                where r.study_id = ? and r.withdrawn_at is null group by 1 order by 1""".formatted(DIMENSIONS.get(dimension)))
+            .param(studyId).query((rs, i) -> new Cell(rs.getString("g"), rs.getInt("n"), false)).list();
     }
 
     public static Aggregate suppress(UUID studyId, String dimension, int k, List<Cell> raw) {

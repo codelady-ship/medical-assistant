@@ -34,6 +34,17 @@ public class NotificationService {
     static final String GENERIC_SMS = "Medical Assistant: yeni bildiriş var. Tətbiqə daxil olun. Təcili halda 103.";
     static final int MAX_ATTEMPTS = 3;
 
+    /**
+     * Whether the recipient of notification {@code n} may still see it, checked on every read and send (B034): same
+     * people as {@link #alertRecipients}, so a revoked or expired consent also hides notifications created before.
+     */
+    private static final String STILL_ALLOWED = """
+        (n.patient_id is null
+          or exists (select 1 from patient p where p.id = n.patient_id and p.user_id = n.recipient_id)
+          or exists (select 1 from care_relationship r where r.patient_id = n.patient_id and r.practitioner_id = n.recipient_id and r.active)
+          or (n.kind in ('alert','alert-escalation') and exists (select 1 from consent c where c.patient_id = n.patient_id
+                and c.grantee_id = n.recipient_id and c.revoked_at is null and c.expires_at > now() and 'alerts' = any(c.scopes))))""";
+
     private final JdbcClient jdbc;
     private final FeatureFlags flags;
     private final SandboxGateway gateway;
@@ -91,14 +102,20 @@ public class NotificationService {
     /** Sends due sandbox deliveries; failures retry with backoff (2, 4 min) and fail after 3 attempts. */
     @Transactional
     public int dispatch(OffsetDateTime now) {
-        record Due(UUID id, String channel, String body, int attempts) {}
+        record Due(UUID id, String channel, String body, int attempts, boolean allowed) {}
         List<Due> due = jdbc.sql("""
-                select id, channel, body, attempts from notification_delivery
-                where status = 'pending' and next_attempt_at <= ? order by next_attempt_at limit 200 for update skip locked""")
+                select d.id, d.channel, d.body, d.attempts, """ + STILL_ALLOWED + """
+                 as allowed from notification_delivery d join notification n on n.id = d.notification_id
+                where d.status = 'pending' and d.next_attempt_at <= ? order by d.next_attempt_at limit 200 for update of d skip locked""")
             .param(now).query((rs, i) -> new Due(rs.getObject("id", UUID.class), rs.getString("channel"), rs.getString("body"),
-                rs.getInt("attempts"))).list();
+                rs.getInt("attempts"), rs.getBoolean("allowed"))).list();
         int sent = 0;
         for (Due d : due) {
+            if (!d.allowed()) {
+                jdbc.sql("update notification_delivery set status = 'failed', last_error = 'recipient no longer has access' where id = ?")
+                    .param(d.id()).update();
+                continue;
+            }
             try {
                 gateway.send(d.channel(), d.body());
                 jdbc.sql("update notification_delivery set status = 'sent', attempts = attempts + 1, sent_at = ? where id = ?")
@@ -161,7 +178,8 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public List<Item> inbox(CurrentUser user, boolean unreadOnly) {
         return jdbc.sql("""
-                select * from notification where recipient_id = ? and (not ? or read_at is null)
+                select n.* from notification n where n.recipient_id = ? and (not ? or n.read_at is null) and\s""" + STILL_ALLOWED + """
+
                 order by case severity when 'critical' then 0 when 'high' then 1 else 2 end, created_at desc limit 200""")
             .params(user.id(), unreadOnly).query((rs, i) -> new Item(rs.getObject("id", UUID.class),
                 rs.getObject("patient_id", UUID.class), rs.getString("kind"), rs.getString("severity"), rs.getString("title"),
@@ -170,12 +188,12 @@ public class NotificationService {
             .list();
     }
 
-    /** Only the recipient can mark their own notification; anyone else gets 404. */
+    /** Only the recipient can mark their own notification; anyone else, or a recipient whose access ended, gets 404. */
     @Transactional
     public void mark(CurrentUser user, UUID id, boolean acknowledge) {
-        int n = jdbc.sql(acknowledge
-                ? "update notification set read_at = coalesce(read_at, now()), acknowledged_at = coalesce(acknowledged_at, now()) where id = ? and recipient_id = ?"
-                : "update notification set read_at = coalesce(read_at, now()) where id = ? and recipient_id = ?")
+        int n = jdbc.sql("update notification n set read_at = coalesce(read_at, now())"
+                + (acknowledge ? ", acknowledged_at = coalesce(acknowledged_at, now())" : "")
+                + " where n.id = ? and n.recipient_id = ? and " + STILL_ALLOWED)
             .params(id, user.id()).update();
         if (n == 0) throw new NotFoundException();
     }

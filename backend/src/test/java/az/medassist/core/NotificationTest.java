@@ -193,4 +193,40 @@ class NotificationTest {
             .andExpect(status().isNotFound());
         mvc.perform(get(base + "/adherence?from=" + today + "&to=" + today).with(p.auth())).andExpect(status().isNotFound());
     }
+
+    @Test
+    void revokedConsentHidesEarlierAlertsAndStopsQueuedMessages() throws Exception {
+        P p = patient();
+        UUID family = caregiver(p, "alerts");
+        RequestPostProcessor carer = user(family.toString()).roles("CAREGIVER");
+        mvc.perform(put("/api/v1/notifications/preferences").with(carer).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"smsConsent\":true,\"pushConsent\":false}")).andExpect(status().isOk());
+        emergencySession(p);
+        String id = JsonPath.read(mvc.perform(get("/api/v1/notifications").with(carer)).andExpect(jsonPath("$", hasSize(1)))
+            .andReturn().getResponse().getContentAsString(), "$[0].id");
+
+        jdbc.sql("update consent set revoked_at = now() where grantee_id = ?").param(family).update();
+        mvc.perform(get("/api/v1/notifications").with(carer)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get("/api/v1/notifications?unread=true").with(carer)).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(post("/api/v1/notifications/" + id + "/read").with(carer)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/notifications/" + id + "/acknowledge").with(carer)).andExpect(status().isNotFound());
+        notifications.dispatch(OffsetDateTime.now().plusSeconds(1));
+        assertThat(jdbc.sql("select status from notification_delivery where notification_id = ?::uuid").param(id).query(String.class).single())
+            .isEqualTo("failed");
+        // the patient and the treating doctor still see theirs
+        mvc.perform(get("/api/v1/notifications").with(p.auth())).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/v1/notifications").with(p.doctor())).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void newSymptomOnAnEditedSessionNotifiesAgain() throws Exception {
+        P p = patient();
+        emergencySession(p);
+        String s = jdbc.sql("select id from dialysis_session where patient_id = ?").param(p.patientId()).query(String.class).single();
+        int version = count("select version from dialysis_session where id = ?::uuid", s);
+        mvc.perform(put("/api/v1/patients/" + p.patientId() + "/dialysis-sessions/" + s).with(p.auth()).contentType(MediaType.APPLICATION_JSON).content("""
+            {"version":%d,"session":{"date":"%s","preWeightKg":60,"postWeightKg":58,"symptoms":["chest-pain","seizure"]}}"""
+            .formatted(version, LocalDate.now(MedicationService.ZONE)))).andExpect(status().isOk());
+        assertThat(count("select count(*) from notification where kind = 'alert' and recipient_id = ?", p.doctorId())).isEqualTo(2);
+    }
 }

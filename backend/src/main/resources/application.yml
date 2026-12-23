@@ -68,6 +68,8 @@ medassist:
     token-ttl-seconds: 900
     max-attempts: 5
     starts-per-15-min: 3
+    # Used instead of the limit above ONLY while demo-code is set (reviewers share one published number); capped at 60.
+    demo-starts-per-15-min: ${MEDASSIST_AUTH_DEMO_STARTS:30}
     # SYNTHETIC demo only: a fixed 6-digit code instead of SMS (sandbox numbers, rate limits and lockout still apply).
     # Empty (default) = random codes delivered only to the sandbox outbox.
     demo-code: ${MEDASSIST_AUTH_DEMO_CODE:}

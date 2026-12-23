@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -134,10 +135,11 @@ public class AlertService {
     /**
      * Evaluates a stored dialysis session against the patient's active rules and emergency symptoms.
      * Called by the dialysis module after the session is written (same transaction); idempotent.
+     * After an edit only something new raises an alert: see {@link #alreadyAlerted}.
      */
     @Transactional
     public Evaluation evaluateDialysisSession(UUID sessionId) {
-        Map<String, Object> s = jdbc.sql("select * from dialysis_session where id = ?").param(sessionId)
+        Map<String, Object> s = jdbc.sql("select * from dialysis_session where id = ? for update").param(sessionId)
             .query((rs, i) -> sessionValues(rs)).single();
         UUID patientId = (UUID) s.get("patient_id");
         List<AlertEngine.Rule> rules = jdbc.sql("select * from alert_rule where patient_id = ? and status = 'active'")
@@ -151,7 +153,7 @@ public class AlertService {
         @SuppressWarnings("unchecked")
         List<String> symptoms = (List<String>) s.get("symptoms");
         AlertEngine.Result res = AlertEngine.evaluate(rules, values, symptoms, demoRulesEnabled);
-        List<AlertView> raised = res.findings().stream().map(f -> {
+        List<AlertView> raised = res.findings().stream().filter(f -> !alreadyAlerted(sessionId, f)).map(f -> {
             UUID id = UUID.randomUUID();
             int n = jdbc.sql("""
                     insert into clinical_alert (id, patient_id, kind, rule_id, rule_version, severity, reason,
@@ -165,6 +167,25 @@ public class AlertService {
             return getAlert(id);
         }).filter(a -> a != null).toList();
         return new Evaluation(res.evaluated(), res.skippedMissingData(), raised);
+    }
+
+    /**
+     * True when earlier alerts of this session (open or acknowledged) already cover the finding. A new emergency
+     * symptom, or a value further past the threshold, gives a NEW open alert; the earlier one keeps its acknowledgement.
+     * PROVISIONAL: the exact reopening rule (e.g. how much worse, or a symptom removed and entered again) waits for a clinician.
+     */
+    private boolean alreadyAlerted(UUID sessionId, AlertEngine.Finding f) {
+        if ("emergency-symptom".equals(f.kind())) {
+            Set<String> seen = new HashSet<>();
+            jdbc.sql("select reason from clinical_alert where source_id = ? and kind = 'emergency-symptom'").param(sessionId)
+                .query(String.class).list().forEach(r -> seen.addAll(AlertEngine.symptomsIn(r)));
+            return seen.containsAll(AlertEngine.symptomsIn(f.reason()));
+        }
+        return jdbc.sql("""
+                select count(*) from clinical_alert a join alert_rule r on r.id = a.rule_id
+                where a.source_id = ? and a.rule_id = ?
+                  and case r.comparator when '>=' then a.observed_value >= ? else a.observed_value <= ? end""")
+            .params(sessionId, f.ruleId(), f.observed(), f.observed()).query(Integer.class).single() > 0;
     }
 
     // ---- alerts --------------------------------------------------------------

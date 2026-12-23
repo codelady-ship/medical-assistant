@@ -260,7 +260,9 @@ public class PharmacyService {
                   boolean controlled, String status, String prescriberRole) {}
         Rx rx = jdbc.sql("""
                 select r.patient_id, r.drug, r.active_ingredient, r.dose, r.regimen, r.quantity, r.refills, r.valid_until, r.controlled, r.status, u.role
-                from prescription r join app_user u on u.id = r.prescriber_id where r.id = ?""").param(tok.prescriptionId())
+                from prescription r join app_user u on u.id = r.prescriber_id where r.id = ?"""
+                // a dispense locks the prescription, so two simultaneous ones cannot both count the same remainder
+                + ("dispense".equals(action) ? " for update of r" : "")).param(tok.prescriptionId())
             .query((rs, i) -> new Rx(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getInt(6), rs.getInt(7), rs.getObject(8, LocalDate.class), rs.getBoolean(9), rs.getString(10), rs.getString(11)))
             .single();

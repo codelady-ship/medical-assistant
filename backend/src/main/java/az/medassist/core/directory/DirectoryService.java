@@ -49,6 +49,11 @@ public class DirectoryService {
     /** #13 A197: after a completed visit the response offers the next free slot. */
     public record Outcome(Booking booking, OffsetDateTime nextFreeSlot) {}
 
+    /** A193: a payment hold that has run out, for alias b. */
+    private static final String LAPSED_HOLD = "b.status = 'pending-payment' and b.hold_expires_at < now()";
+    /** A booking (alias b) that still occupies its slot: what search, calendar and booking all mean by "taken" (index booking_one_live). */
+    private static final String TAKES_SLOT = "b.status not in ('cancelled','cancelled-by-specialist','expired') and not (" + LAPSED_HOLD + ")";
+
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final NotificationService notifications;
@@ -154,7 +159,8 @@ public class DirectoryService {
                   and (cast(? as int) is null or coalesce(p.experience_years, 0) >= ?)
                   and (cast(? as uuid) is null or p.clinic_id = ?)
                   and (cast(? as timestamptz) is null or exists (select 1 from availability_slot s where s.profile_id = p.id
-                        and s.starts_at >= ? and not exists (select 1 from booking b where b.slot_id = s.id and b.status <> 'cancelled')))""")
+                        and s.starts_at >= ? and s.starts_at > now()
+                        and not exists (select 1 from booking b where b.slot_id = s.id and\s""" + TAKES_SLOT + ")))")
             .params(f.specialty(), f.specialty(), f.city(), f.city(), f.language(), f.language(), f.online(), f.online(), f.online(),
                 f.maxPriceMinor(), f.maxPriceMinor(), f.minExperience(), f.minExperience(), f.clinicId(), f.clinicId(),
                 f.availableFrom(), f.availableFrom())
@@ -296,12 +302,13 @@ public class DirectoryService {
             .orElseThrow(NotFoundException::new);
         jdbc.sql("""
                 update booking b set status = 'expired' from availability_slot s
-                where s.id = b.slot_id and s.profile_id = ? and b.status = 'pending-payment' and b.hold_expires_at < now()""")
+                where s.id = b.slot_id and s.profile_id = ? and\s""" + LAPSED_HOLD)
             .param(profileId).update();
         return jdbc.sql("""
                 select s.id, s.starts_at, s.ends_at, s.mode, b.id as bid, b.status, b.channel, b.offline_label
                 from availability_slot s
-                left join booking b on b.slot_id = s.id and b.status not in ('cancelled','cancelled-by-specialist','expired')
+                left join booking b on b.slot_id = s.id and\s""" + TAKES_SLOT + """
+
                 where s.profile_id = ? and s.starts_at >= ? and s.starts_at < ? order by s.starts_at""")
             .params(profileId, from, to)
             .query((rs, i) -> {
@@ -317,7 +324,7 @@ public class DirectoryService {
 
     /** A193: lapsed holds release the slot. Returns how many holds expired. */
     private int expireHolds(UUID slotId) {
-        return jdbc.sql("update booking set status = 'expired' where slot_id = ? and status = 'pending-payment' and hold_expires_at < now()")
+        return jdbc.sql("update booking b set status = 'expired' where b.slot_id = ? and " + LAPSED_HOLD)
             .param(slotId).update();
     }
 
@@ -360,7 +367,8 @@ public class DirectoryService {
                   (select avg(stars) from specialist_review r where r.profile_id = p.id) as rating,
                   (select count(*) from specialist_review r where r.profile_id = p.id) as reviews,
                   (select min(s.starts_at) from availability_slot s where s.profile_id = p.id and s.starts_at > now()
-                     and not exists (select 1 from booking b where b.slot_id = s.id and b.status <> 'cancelled')) as next_slot
+                     and not exists (select 1 from booking b where b.slot_id = s.id and\s""" + TAKES_SLOT + """
+                     )) as next_slot
                 from specialist_profile p left join organization o on o.id = p.clinic_id where p.id = ?""")
             .param(id).query(this::row).single();
     }

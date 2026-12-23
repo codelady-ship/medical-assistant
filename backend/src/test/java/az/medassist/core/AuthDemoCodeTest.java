@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** Day 8 — synthetic demo login with a published fixed code; still single-use and locked after wrong tries. */
 @IntegrationTest
-@TestPropertySource(properties = "medassist.auth.demo-code=246810")
+@TestPropertySource(properties = {"medassist.auth.demo-code=246810", "medassist.auth.demo-starts-per-15-min=1000"})
 class AuthDemoCodeTest {
 
     @Autowired MockMvc mvc;
@@ -41,5 +41,12 @@ class AuthDemoCodeTest {
         for (int i = 0; i < 5; i++) verify(ch2, "111111", 401);
         verify(ch2, "246810", 429);                      // lockout still applies
         verify(start("+994000000777"), "246810", 401);   // unknown number: no account, no login
+    }
+
+    @Test
+    void sharedDemoNumberHasAHigherButCappedStartLimit() throws Exception {
+        for (int i = 0; i < 60; i++) start("+994000000555");   // configured 1000, capped at 60
+        mvc.perform(post("/api/v1/auth/otp/start").contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"+994000000555\"}"))
+            .andExpect(status().isTooManyRequests());
     }
 }

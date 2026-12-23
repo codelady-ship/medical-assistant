@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -249,5 +250,68 @@ class AlertTest {
         postJson(base(p) + "/medication-check", DOCTOR, "{\"medication\":\"Başqa\"}").andExpect(jsonPath("$.findings", hasSize(0)));
         postJson(base(p) + "/medication-check", p.auth(), "{\"medication\":\"Penisillin\"}").andExpect(status().isNotFound());
         postJson(base(p) + "/medication-check", SECOND_DOCTOR, "{\"medication\":\"Penisillin\"}").andExpect(status().isNotFound());
+    }
+
+    // ---- edited sessions ----
+
+    void edit(Person p, String sessionId, int sys, String symptoms) throws Exception {
+        int version = jdbc.sql("select version from dialysis_session where id = ?::uuid").param(sessionId).query(Integer.class).single();
+        mvc.perform(put(base(p) + "/dialysis-sessions/" + sessionId).with(p.auth()).contentType(MediaType.APPLICATION_JSON).content("""
+            {"version":%d,"session":{"date":"%s","preWeightKg":60,"postWeightKg":58,"preSystolic":%d,"preDiastolic":80,"prePulse":80,
+             "symptoms":[%s]}}""".formatted(version, TODAY, sys, symptoms))).andExpect(status().isOk());
+    }
+
+    List<String> openReasons(Person p) throws Exception {
+        return JsonPath.read(mvc.perform(get(base(p) + "/alerts?status=open").with(DOCTOR)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8), "$[*].reason");
+    }
+
+    void acknowledgeOpen(Person p) throws Exception {
+        List<String> ids = JsonPath.read(mvc.perform(get(base(p) + "/alerts?status=open").with(DOCTOR)).andReturn().getResponse()
+            .getContentAsString(), "$[*].id");
+        assertThat(ids).hasSize(1);
+        postJson(base(p) + "/alerts/" + ids.get(0) + "/acknowledge", DOCTOR, "{\"note\":\"Baxıldı (demo)\"}").andExpect(status().isOk());
+    }
+
+    @Test
+    void newEmergencySymptomAfterAcknowledgementRaisesAnOpenAlertAndKeepsTheFirst() throws Exception {
+        Person p = patient(false);
+        String s = session(p, TODAY, "60", "58", 130, "\"fainting\"");
+        acknowledgeOpen(p);
+        edit(p, s, 131, "\"fainting\",\"cramps\"");   // no new emergency symptom
+        assertThat(openReasons(p)).isEmpty();
+        edit(p, s, 131, "\"fainting\",\"chest-pain\"");
+        assertThat(openReasons(p)).singleElement().asString().contains("chest-pain", "fainting");
+        edit(p, s, 132, "\"chest-pain\"");             // fewer symptoms: nothing new
+        assertThat(openReasons(p)).hasSize(1);
+        assertThat(jdbc.sql("select ack_note from clinical_alert where patient_id = ? and status = 'acknowledged'").param(p.patientId())
+            .query(String.class).list()).containsExactly("Baxıldı (demo)");
+        // a symptom added while the alert is still open is not lost either
+        edit(p, s, 132, "\"chest-pain\",\"seizure\"");
+        assertThat(openReasons(p)).hasSize(2).anySatisfy(r -> assertThat(r).contains("seizure"));
+    }
+
+    @Test
+    void onlyAWorseValueRaisesTheThresholdAlertAgain() throws Exception {
+        Person p = patient(true);
+        activeRule(p, "pre_systolic", ">=", "170", "high");
+        String s = session(p, TODAY, "60", "58", 182, "");
+        acknowledgeOpen(p);
+        edit(p, s, 182, "");
+        edit(p, s, 175, "");
+        assertThat(openReasons(p)).isEmpty();
+        edit(p, s, 195, "");
+        assertThat(openReasons(p)).singleElement().asString().contains("195");
+        acknowledgeOpen(p);
+
+        // for a "<=" rule, lower is worse
+        Person q = patient(true);
+        activeRule(q, "pre_systolic", "<=", "90", "high");
+        String t = session(q, TODAY, "60", "58", 88, "");
+        acknowledgeOpen(q);
+        edit(q, t, 89, "");
+        assertThat(openReasons(q)).isEmpty();
+        edit(q, t, 84, "");
+        assertThat(openReasons(q)).singleElement().asString().contains("84");
     }
 }

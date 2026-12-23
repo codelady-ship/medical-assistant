@@ -178,8 +178,10 @@ public class FamilyService {
     }
 
     private void decide(UUID invitationId, String status, UUID acceptedBy) {
-        jdbc.sql("update family_invitation set status = ?, accepted_by = ?, decided_at = now() where id = ?")
+        // One-time even when two people answer at once: the second finds no pending row and its transaction rolls back.
+        int n = jdbc.sql("update family_invitation set status = ?, accepted_by = ?, decided_at = now() where id = ? and status = 'pending'")
             .params(status, acceptedBy, invitationId).update();
+        if (n == 0) throw new ConflictException("Invitation is no longer valid");
     }
 
     private Group group(CurrentUser user, UUID groupId) {

@@ -42,6 +42,9 @@ public class AuthService {
     /** Sandbox numbers only (contract: +994000000xxx); a real number can never receive a code from this build. */
     static final String SANDBOX_PHONE = "\\+994000000\\d{3}";
 
+    /** Upper bound for the demo-mode start limit, whatever the configuration says. */
+    static final int MAX_DEMO_STARTS = 60;
+
     private final JdbcClient jdbc;
     private final SandboxGateway sms;
     private final JwtEncoder encoder;
@@ -59,6 +62,7 @@ public class AuthService {
                        @Value("${medassist.auth.token-ttl-seconds:900}") int tokenTtl,
                        @Value("${medassist.auth.max-attempts:5}") int maxAttempts,
                        @Value("${medassist.auth.starts-per-15-min:3}") int startsPer15Min,
+                       @Value("${medassist.auth.demo-starts-per-15-min:30}") int demoStartsPer15Min,
                        @Value("${medassist.auth.demo-code:}") String demoCode) {
         if (!demoCode.isEmpty() && !demoCode.matches("\\d{6}")) throw new IllegalStateException("medassist.auth.demo-code must be 6 digits");
         this.demoCode = demoCode;
@@ -71,7 +75,8 @@ public class AuthService {
         this.codeTtl = Duration.ofSeconds(codeTtl);
         this.tokenTtl = Duration.ofSeconds(tokenTtl);
         this.maxAttempts = maxAttempts;
-        this.startsPer15Min = startsPer15Min;
+        // Demo mode only: reviewers share one published number, so the normal limit would let them lock each other out.
+        this.startsPer15Min = demoCode.isEmpty() ? startsPer15Min : Math.max(startsPer15Min, Math.min(demoStartsPer15Min, MAX_DEMO_STARTS));
     }
 
     public static String normalizePhone(String phone) {
