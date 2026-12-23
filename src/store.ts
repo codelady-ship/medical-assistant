@@ -88,6 +88,12 @@ export const DEMO_REVIEWS: Review[] = [
 /** Demo plans are always ahead of today, so the calendar is never empty in a new demo. */
 const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 
+/** Demo data saved earlier: its two demo plans move ahead again once they are past. Plans people added are never touched. */
+const freshDemo = (c: CalEvent): CalEvent => {
+  const days = c.title.endsWith('(demo)') ? ({ c1: 2, c2: 5 } as Record<string, number>)[c.id] : undefined
+  return days && c.date < today() ? { ...c, date: ahead(days) } : c
+}
+
 function seed(): DB {
   const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789',
     contacts: [{ name: 'Qızı (demo)', relation: 'qızı', fin: '3QZD456', phone: '+994 50 000 00 00' }],
@@ -130,7 +136,7 @@ export function load(rawOverride?: string): DB {
     const raw = rawOverride ?? localStorage.getItem(KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: d.calendar ?? [], docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
+      return { members: d.members ?? [], readings: d.readings ?? [], psych: d.psych ?? [], subs: d.subs ?? [], notices: d.notices ?? [], history: d.history ?? [], sessions: d.sessions ?? [], pros: (d.pros ?? DEMO_PROS).map((p: Pro) => ({ ...p, sector: p.sector ?? 'özəl', ...(p.demo && { languages: [...new Set([...(p.languages ?? []), ...(DEMO_PROS.find((x) => x.id === p.id)?.languages ?? [])])] }) })), credLog: d.credLog ?? [], research: d.research ?? { optedIn: [], k: null }, appointments: d.appointments ?? [], familyReports: d.familyReports ?? [], reviews: d.reviews ?? DEMO_REVIEWS, carePlans: d.carePlans ?? [], evidenceDecisions: d.evidenceDecisions ?? [], names: d.names ?? {}, calendar: (d.calendar ?? []).map(freshDemo), docs: d.docs ?? [], planConfig: d.planConfig ?? defaultPlans(), limitSets: d.limitSets ?? [], clinicalNotes: d.clinicalNotes ?? [], myPatients: d.myPatients ?? {}, psychology: d.psychology ?? emptyPsych(), prescriptions: d.prescriptions ?? [], pharmacy: d.pharmacy ?? emptyPharmacy(), nurse: d.nurse ?? demoNurse(d.members ?? []), pain: d.pain ?? [] }
     }
   } catch { /* zədəli məlumat — yenidən başla */ }
   const db = seed()

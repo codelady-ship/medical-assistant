@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_PROS, DEMO_REVIEWS } from '../store'
 import { LANG_NAMES, ROLE_TITLES, TOPICS } from '../supportContent'
+import { matches } from '../Pros'
 import { inner, typed } from './inner'
 
 const AZ = /[əğıöüşçƏĞİÖÜŞÇ]/
@@ -21,6 +22,12 @@ describe('guides in English', () => {
     expect(inner('en', 'Yanıqda: yanmış yeri 20 dəqiqə sərin axar suyun altında saxlayın. Buz, yağ, pasta sürtməyin.')).toContain('Do not put on ice')
     expect(inner('en', 'Böyük boğulursa: kürəyə 5 zərbə, sonra qarına 5 basqı. 1 yaşdan kiçik körpədə qarına yox, sinəyə 5 basqı.')).toContain('not the abdomen: 5 chest thrusts')
   })
+})
+
+it('specialist search works in both languages; "ENT" does not find "Centre"', () => {
+  const found = (lang: 'az' | 'en', q: string) => DEMO_PROS.filter((p) => matches(p, lang, q)).map((p) => p.id)
+  expect(found('en', 'ENT')).toEqual(['p1']); expect(found('en', 'child psych')).toEqual(['p2']); expect(found('en', 'LOR')).toEqual(['p1'])
+  expect(found('az', 'böyrək')).toEqual(['p3']); expect(found('az', 'kidney')).toEqual([]); expect(found('az', ' ')).toHaveLength(3)
 })
 
 it('the demo specialists and reviews are translated; what a real person typed is not', () => {

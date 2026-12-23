@@ -6,6 +6,7 @@ import { uid } from './store'
 import { useStartOnChange } from './focusHeading'
 import { useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
+import type { Lang } from './i18n/strings'
 
 const DAYS = { az: ['', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B'], en: ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -39,6 +40,12 @@ function nextFree(p: Pro, apps: Appointment[]): { date: string; time: string } |
 export function rating(p: Pro, reviews: Review[]) {
   const rs = reviews.filter((r) => r.proId === p.id && r.patientFin !== p.fin).sort((a, b) => b.date.localeCompare(a.date))
   return { avg: rs.length ? rs.reduce((s, r) => s + r.stars, 0) / rs.length : 0, count: rs.length, list: rs }
+}
+
+/** Search in the original text, and in the English one by the start of a word: "ENT" must not find "Centre". */
+export function matches(p: Pro, lang: Lang, q: string) {
+  const s = q.trim().toLowerCase()
+  return !s || `${p.name} ${p.specialty} ${p.hospital}`.toLowerCase().includes(s) || ` ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`.toLowerCase().includes(' ' + s)
 }
 
 /** Torpilsiz sıra: pullu üstünlük yoxdur. Ən yaxın boş vaxt; bərabərdirsə — hər gün dəyişən təsadüfi sıra. */
@@ -101,7 +108,7 @@ export function ProDirectory({ pros, apps, reviews, fin, initialKind, onBook, on
   useStartOnChange(open)
   const list = useMemo(() => fairOrder(pros.filter((p) =>
     (kind === 'hamısı' || p.kind === kind) && (sector === 'hamısı' || p.sector === sector) && (mode === 'hamısı' || p.modes.includes(mode)) &&
-    (!q.trim() || `${p.name} ${p.specialty} ${p.hospital} ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`.toLowerCase().includes(q.trim().toLowerCase()))), apps), [pros, apps, kind, mode, sector, q, lang])
+    matches(p, lang, q)), apps), [pros, apps, kind, mode, sector, q, lang])
   const pro = pros.find((p) => p.id === open)
   if (pro) return <ProProfile p={pro} apps={apps} reviews={reviews} fin={fin} onBook={onBook} onBack={() => setOpen(null)} />
 

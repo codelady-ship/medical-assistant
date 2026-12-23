@@ -21,6 +21,11 @@ describe('FIN helpers (prototype only — FIN is an identifier, never authentica
 it('the demo calendar always has plans ahead of today', () => {
   vi.useFakeTimers({ now: new Date('2027-05-30T10:00:00Z') })
   expect(load().calendar.map((c) => c.date)).toEqual(['2027-06-01', '2027-06-04'])
+  // the same browser three weeks later: demo plans move ahead, a plan of the user stays where it was
+  const db = load()
+  save({ ...db, calendar: [...db.calendar, { ...db.calendar[0], id: 'x1', title: 'Analiz' }] })
+  vi.setSystemTime(new Date('2027-06-20T10:00:00Z'))
+  expect(load().calendar.map((c) => c.date)).toEqual(['2027-06-22', '2027-06-25', '2027-06-01'])
   vi.useRealTimers()
 })
 
