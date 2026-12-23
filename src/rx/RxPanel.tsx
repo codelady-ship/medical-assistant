@@ -1,8 +1,11 @@
 import { useI18n } from '../i18n/I18n'
 import { useState } from 'react'
+import { num } from '../num'
 import { approve, canPrescribe, revokeRx, validateDraft, visibleRx, type Prescription, type RxDraft } from './prescriptions'
 
-const EMPTY: RxDraft = { drug: '', ingredient: '', dose: '', regimen: '', durationDays: 30, quantity: 30, refills: 0, validUntil: '', controlled: false }
+/** Numbers stay text while typing. */
+type Form = Omit<RxDraft, 'durationDays' | 'quantity' | 'refills'> & Record<'durationDays' | 'quantity' | 'refills', string>
+const EMPTY: Form = { drug: '', ingredient: '', dose: '', regimen: '', durationDays: '30', quantity: '30', refills: '0', validUntil: '', controlled: false }
 const STATUS: Record<Prescription['status'], string> = { draft: 'qaralama', approved: 'təsdiqlənib', revoked: 'ləğv edilib' }
 
 /** #13 A200–A203 — e-prescription draft and approval (mock signature; the official e-Resept is only a sandbox adapter). */
@@ -11,13 +14,13 @@ export function RxPanel({ memberId, fin, role, treating, all, today, now, onChan
   onChange: (all: Prescription[]) => void; extra?: (rx: Prescription) => React.ReactNode
 }) {
   const { tx } = useI18n()
-  const [d, setD] = useState<RxDraft>(EMPTY)
+  const [d, setD] = useState(EMPTY)
   const [err, setErr] = useState('')
   const [reason, setReason] = useState<Record<string, string>>({})
   const mine = visibleRx(all, memberId, fin)
   const writer = canPrescribe(role, treating)
   if (!writer && !mine.length) return null
-  const set = (k: keyof RxDraft, v: string | number | boolean) => setD({ ...d, [k]: v })
+  const set = (k: keyof Form, v: string | boolean) => setD({ ...d, [k]: v })
   const replace = (r: Prescription) => onChange(all.map((x) => (x.id === r.id ? r : x)))
   const act = (f: () => Prescription) => { try { replace(f()); setErr('') } catch (e) { setErr((e as Error).message) } }
   return (
@@ -30,14 +33,15 @@ export function RxPanel({ memberId, fin, role, treating, all, today, now, onChan
             <div key={k}><label htmlFor={'rx-' + k}>{tx(l)}</label><input id={'rx-' + k} value={d[k]} onChange={(e) => set(k, e.target.value)} /></div>
           ))}
           {([['durationDays', 'Müddət (gün)'], ['quantity', 'Miqdar'], ['refills', 'Təkrar']] as const).map(([k, l]) => (
-            <div key={k}><label htmlFor={'rx-' + k}>{tx(l)}</label><input id={'rx-' + k} inputMode="numeric" value={d[k]} onChange={(e) => set(k, Number(e.target.value))} /></div>
+            <div key={k}><label htmlFor={'rx-' + k}>{tx(l)}</label><input id={'rx-' + k} inputMode="numeric" value={d[k]} onChange={(e) => set(k, e.target.value)} /></div>
           ))}
           <div><label htmlFor="rx-valid">{tx('Etibarlıdır (tarixədək)')}</label><input id="rx-valid" type="date" value={d.validUntil} onChange={(e) => set('validUntil', e.target.value)} /></div>
           <label className="check"><input type="checkbox" checked={d.controlled} onChange={(e) => set('controlled', e.target.checked)} /> {tx('Nəzarətli / psixotrop dərman')}</label>
           <button onClick={() => {
-            const p = validateDraft(d, today)
+            const draft: RxDraft = { ...d, durationDays: num(d.durationDays), quantity: num(d.quantity), refills: num(d.refills) }
+            const p = validateDraft(draft, today)
             if (p) return setErr(p)
-            onChange([...all, { id: Math.random().toString(36).slice(2, 10), memberId, prescriberFin: fin, status: 'draft', ...d,
+            onChange([...all, { id: Math.random().toString(36).slice(2, 10), memberId, prescriberFin: fin, status: 'draft', ...draft,
               drug: d.drug.trim(), ingredient: d.ingredient.trim(), dose: d.dose.trim(), regimen: d.regimen.trim() }])
             setD(EMPTY); setErr('')
           }}>{tx('Qaralamanı saxla')}</button>

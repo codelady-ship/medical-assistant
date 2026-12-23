@@ -33,7 +33,7 @@ export function toApi(r: DialysisReading) {
     date: r.date, preWeightKg: r.weightBefore, postWeightKg: r.weightAfter,
     preSystolic: r.sysBefore, preDiastolic: r.diaBefore, postSystolic: r.sysAfter, postDiastolic: r.diaAfter,
     prePulse: r.pulse,
-    measuredFluidRemovalMl: r.ufLiters === undefined ? undefined : Math.round(r.ufLiters * 1000),
+    measuredFluidRemovalMl: r.ufLiters == null ? undefined : Math.round(r.ufLiters * 1000),
     symptoms: r.feelsBad ? [FEELS_BAD] : [],
     notes: r.note || undefined,
   }

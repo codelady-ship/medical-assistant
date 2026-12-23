@@ -4,6 +4,7 @@ import { typed } from './i18n/inner'
 import { useState } from 'react'
 import type { DialysisReading, MedEvent, Member } from './types'
 import { Highlighted } from './Research'
+import { hasMed, removeMed, validEventDate } from './memberData'
 import { today, uid } from './store'
 
 /* ---------- Tibbi tarixçə + hazırkı dərmanlar ---------- */
@@ -15,6 +16,8 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
   const { lang, tx } = useI18n()
   const [f, setF] = useState({ date: '', text: '', organ: '' })
   const [med, setMed] = useState('')
+  const [dateErr, setDateErr] = useState(false)
+  const [medErr, setMedErr] = useState(false)
   const sorted = [...events].sort((a, b) => b.date.localeCompare(a.date))
   const meds = member.meds ?? []
   return (
@@ -34,11 +37,13 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
       )}
       {(canEdit || isDoctor) && (
         <div className="grid">
-          <div><label htmlFor="hd">{tx('Tarix (il-ay)')}</label><input id="hd" placeholder="2025-03" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+          <div><label htmlFor="hd">{tx('Tarix (il-ay)')}</label><input id="hd" placeholder="2025-03" value={f.date} aria-invalid={dateErr || undefined} aria-describedby={dateErr ? 'hd-err' : undefined} onChange={(e) => { setF({ ...f, date: e.target.value }); setDateErr(false) }} />
+            {dateErr && <p className="error" id="hd-err" role="alert">{tx('Tarixi il-ay kimi yazın (məs. 2025-03); gələcək tarix olmaz')}</p>}</div>
           <div><label htmlFor="ht">{tx('Nə olub')}</label><input id="ht" placeholder={tx('Mədə xorası, müalicə alıb')} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></div>
           <div><label htmlFor="ho">{tx('Orqan (istəyə görə)')}</label><input id="ho" placeholder={tx('mədə')} value={f.organ} onChange={(e) => setF({ ...f, organ: e.target.value })} /></div>
           <div className="alignend">
             <button className="primary big" disabled={!f.date.trim() || !f.text.trim()} onClick={() => {
+              if (!validEventDate(f.date.trim(), today())) return setDateErr(true)
               onAdd({ id: uid(), memberId: member.id, date: f.date.trim(), text: f.text.trim(), organ: f.organ.trim() || undefined, by: isDoctor ? 'həkim' : 'özü' })
               setF({ date: '', text: '', organ: '' })
             }}>{tx('+ Əlavə et')}</button>
@@ -48,14 +53,15 @@ export function History({ member, events, canEdit, isDoctor, onAdd, onRemove, on
 
       <h4>{tx('Hazırda qəbul etdiyi dərmanlar')}</h4>
       {meds.length === 0 ? <p className="msub">{tx('Yoxdur.')}</p> : (
-        <div className="row">{meds.map((m) => (
-          <span key={m} className="chip">{m}{(canEdit || isDoctor) && <button aria-label={tx('{name} sil', { name: m })} onClick={() => onMeds(meds.filter((x) => x !== m))}>×</button>}</span>
+        <div className="row">{meds.map((m, i) => (
+          <span key={i} className="chip">{m}{(canEdit || isDoctor) && <button aria-label={tx('{name} sil', { name: m })} onClick={() => onMeds(removeMed(meds, i))}>×</button>}</span>
         ))}</div>
       )}
       {(canEdit || isDoctor) && (
         <div className="row">
-          <input aria-label={tx('Dərman adı')} placeholder={tx('Dərman adı')} value={med} onChange={(e) => setMed(e.target.value)} />
-          <button disabled={!med.trim()} onClick={() => { onMeds([...meds, med.trim()]); setMed('') }}>{tx('+ Dərman')}</button>
+          <input aria-label={tx('Dərman adı')} placeholder={tx('Dərman adı')} value={med} aria-invalid={medErr || undefined} aria-describedby={medErr ? 'med-err' : undefined} onChange={(e) => { setMed(e.target.value); setMedErr(false) }} />
+          <button disabled={!med.trim()} onClick={() => { if (hasMed(meds, med)) return setMedErr(true); onMeds([...meds, med.trim()]); setMed('') }}>{tx('+ Dərman')}</button>
+          {medErr && <p className="error" id="med-err" role="alert">{tx('Bu dərman artıq siyahıdadır')}</p>}
         </div>
       )}
     </div>

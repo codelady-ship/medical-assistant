@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
 import { WorkStats } from './nurse/WorkStats'
-import { proStats } from './nurse/stats'
+import { proStats, yearsWorked } from './nurse/stats'
+import { nurseText } from './nurse/text'
 import type { Appointment, Pro, Review, Work } from './types'
 import { uid } from './store'
+import { num } from './num'
 import { useStartOnChange } from './focusHeading'
 import { useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
+import { fold } from './urgent'
 import type { Lang } from './i18n/strings'
 
 const DAYS = { az: ['', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B'], en: ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
@@ -20,10 +23,11 @@ const initials = (n: string) => n.replace(/^Dr\.\s*/, '').split(/\s+/).slice(0, 
 export function freeSlots(p: Pro, date: Date, apps: Appointment[]): string[] {
   const wd = p.hours.find((h) => h.day === dow(date))
   if (!wd) return []
-  const taken = new Set(apps.filter((a) => a.proId === p.id && a.date === ymd(date) && a.status === 'ödənilib').map((a) => a.time))
+  // whole intervals, because the specialist may have changed the visit length since the booking
+  const taken = apps.filter((a) => a.proId === p.id && a.date === ymd(date) && a.status === 'ödənilib').map((a) => [toMin(a.time), toMin(a.time) + (a.slotMin ?? p.slotMin)])
   const nowMin = ymd(date) === ymd(new Date()) ? new Date().getHours() * 60 + new Date().getMinutes() + 30 : -1
   const out: string[] = []
-  for (let m = toMin(wd.from); m + p.slotMin <= toMin(wd.to); m += p.slotMin) if (m > nowMin && !taken.has(toTime(m))) out.push(toTime(m))
+  for (let m = toMin(wd.from); m + p.slotMin <= toMin(wd.to); m += p.slotMin) if (m > nowMin && !taken.some(([from, to]) => m < to && from < m + p.slotMin)) out.push(toTime(m))
   return out
 }
 
@@ -44,8 +48,8 @@ export function rating(p: Pro, reviews: Review[]) {
 
 /** Search in the original text, and in the English one by the start of a word: "ENT" must not find "Centre". */
 export function matches(p: Pro, lang: Lang, q: string) {
-  const s = q.trim().toLowerCase()
-  return !s || `${p.name} ${p.specialty} ${p.hospital}`.toLowerCase().includes(s) || ` ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`.toLowerCase().includes(' ' + s)
+  const s = fold(q.trim())
+  return !s || fold(`${p.name} ${p.specialty} ${p.hospital}`).includes(s) || fold(` ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`).includes(' ' + s)
 }
 
 /** Torpilsiz sıra: pullu üstünlük yoxdur. Ən yaxın boş vaxt; bərabərdirsə — hər gün dəyişən təsadüfi sıra. */
@@ -164,7 +168,10 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
   const [tab, setTab] = useState<'işlər' | 'rəylər' | 'məlumat' | 'görüş'>('işlər')
   const [view, setView] = useState<Work | null>(null)
   const r = rating(p, reviews)
-  const done = apps.filter((a) => a.proId === p.id && a.status === 'ödənilib' && a.date < ymd(new Date())).length
+  // Same rule as WorkStats: under 5 is not shown, also when it could be found by subtracting the yearly numbers from the total
+  const stats = proStats(p.id, apps, ymd(new Date()))
+  const done = stats.reduce((sum, y) => sum + y.visits, 0)
+  const visits = done < 5 ? nurseText(lang).fewer : stats.some((y) => y.visits < 5) ? '5+' : done
 
   return (
     <section className="profile-ig">
@@ -176,7 +183,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
           <div><b>{p.works.length}</b><span>{tx('iş')}</span></div>
           <div><b>{r.count ? r.avg.toFixed(1) : '—'}</b><span>{tx('reytinq')}</span></div>
           <div><b>{r.count}</b><span>{tx('rəy')}</span></div>
-          <div><b>{done}</b><span>{lang === 'en' ? 'visits' : 'görüş'}</span></div>
+          <div><b>{visits}</b><span>{lang === 'en' ? 'visits' : 'görüş'}</span></div>
         </div>
       </div>
       <h2>{p.name} {p.verified && <span className="tick">✔</span>}</h2>
@@ -232,7 +239,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
         <div className="card">
           <p>🌐 {tx('Dillər')}: {p.languages.join(', ')} · {tx('Forma')}: {p.modes.map((m) => tx(m)).join(' / ')} · {tx('{n} dəq', { n: p.slotMin })}</p>
           <p className="msub">{tx('Təhsil')}: {typed(lang, p.education)}</p>
-          <WorkStats open since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
+          <WorkStats open since={p.since} stats={stats} />
           <h3>{tx('İş saatları')}</h3>
           <div className="tablewrap" tabIndex={0} role="region" aria-label={tx('İş saatları')}><table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[lang][h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table></div>
         </div>
@@ -281,7 +288,7 @@ function Booking({ p, apps, fin, onBook }: { p: Pro; apps: Appointment[]; fin: s
           <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             {tx('{price} ₼ ödənişi təsdiqləyirəm (demo — real ödəniş hələ qoşulmayıb)', { price: p.price })}</label>
           <button className="primary big" disabled={!time || !agree} onClick={() => {
-            const a: Appointment = { id: uid(), proId: p.id, patientFin: fin, date: ymd(days[day]), time, mode, price: p.price, status: 'ödənilib', reason: reason.trim(), createdAt: new Date().toISOString() }
+            const a: Appointment = { id: uid(), proId: p.id, patientFin: fin, date: ymd(days[day]), time, slotMin: p.slotMin, mode, price: p.price, status: 'ödənilib', reason: reason.trim(), createdAt: new Date().toISOString() }
             onBook(a); setDone(a)
           }}>{tx('Ödə və təsdiqlə')}</button>
         </>
@@ -341,28 +348,44 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
     hours: [1, 2, 3, 4, 5].map((day) => ({ day, from: '09:00', to: '17:00' })), modes: ['oflayn'], price: 30, slotMin: 30,
     bio: '', education: '', works: [], languages: ['az'],
   })
+  const [nums, setNums] = useState({ price: String(f.price), slotMin: String(f.slotMin), since: String(f.since ?? '') }) // text while typing
   const blank = { title: '', year: String(new Date().getFullYear()), caption: '', link: '', image: undefined as string | undefined, real: false }
   const [post, setPost] = useState(blank)
   const [err, setErr] = useState('')
+  const [profErr, setProfErr] = useState('')
   const upcoming = existing ? apps.filter((a) => a.proId === existing.id && a.status === 'ödənilib' && a.date >= ymd(new Date())).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)) : []
   const set = <K extends keyof Pro>(k: K, v: Pro[K]) => setF({ ...f, [k]: v })
   const r = existing ? rating(existing, reviews) : null
 
   const pickImage = async (file: File | undefined, target: 'avatar' | 'post') => {
     if (!file) return
-    setErr('')
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setErr(tx('Yalnız JPG, PNG və ya WEBP şəkil'))
-    const mark = await aiTrace(file)
-    if (mark) return setErr(tx('Bu şəkildə AI generatorunun izi tapıldı (“{mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.', { mark }))
-    const url = await shrink(file, target === 'avatar' ? 240 : 720)
-    if (target === 'avatar') set('avatar', url); else setPost({ ...post, image: url })
+    const fail = target === 'avatar' ? setProfErr : setErr
+    fail('')
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return fail(tx('Yalnız JPG, PNG və ya WEBP şəkil'))
+    try {
+      const mark = await aiTrace(file)
+      if (mark) return fail(tx('Bu şəkildə AI generatorunun izi tapıldı (“{mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.', { mark }))
+      const url = await shrink(file, target === 'avatar' ? 240 : 720)
+      if (target === 'avatar') set('avatar', url); else setPost({ ...post, image: url })
+    } catch { fail(tx('Şəkil oxunmadı. Fayl zədəli ola bilər — başqa şəkil seçin.')) }
+  }
+
+  const saveProfile = () => {
+    const price = num(nums.price), slotMin = num(nums.slotMin), since = nums.since.trim() ? num(nums.since) : undefined
+    const problem = !(price >= 0) ? 'Qiyməti rəqəmlə yazın (məs. 30 və ya 9.99)'
+      : !Number.isInteger(slotMin) || slotMin < 10 ? 'Görüş müddəti ən azı 10 dəqiqə və tam ədəd olmalıdır'
+      : since !== undefined && (!Number.isInteger(since) || yearsWorked(since, new Date().getFullYear()) === null) ? 'İşə başladığınız ili düzgün yazın (1950-ci ildən bu ilə qədər)'
+      : f.hours.some((h) => !h.from || h.to <= h.from) ? 'İş saatlarının bitməsi başlamasından sonra olmalıdır' : ''
+    setProfErr(problem && tx(problem))
+    if (problem) return
+    const next = { ...f, price, slotMin, since, verified: existing?.verified ?? false }
+    setF(next); onSave(next); setEdit(false)
   }
 
   const addPost = () => {
     const w: Work = { title: post.title.trim(), year: Number(post.year), caption: post.caption.trim() || undefined, image: post.image,
       link: /^https?:\/\//.test(post.link) ? post.link : undefined, declaredReal: true, postedAt: new Date().toISOString() }
-    const next = { ...f, works: [w, ...f.works] }
-    setF(next); if (existing) onSave({ ...next, verified: existing.verified })
+    setF({ ...f, works: [w, ...f.works] }); if (existing) onSave({ ...existing, works: [w, ...existing.works] }) // only the post: open profile changes are not checked yet
     setPost(blank)
   }
 
@@ -392,9 +415,9 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
             <div><label htmlFor="ph">{tx('Xəstəxana / mərkəz')}</label><input id="ph" value={f.hospital} onChange={(e) => set('hospital', e.target.value)} /></div>
             <div><label htmlFor="pse">{tx('Sektor')}</label><select id="pse" value={f.sector} onChange={(e) => set('sector', e.target.value as Pro['sector'])}><option value="özəl">{tx('özəl')}</option><option value="dövlət">{tx('dövlət')}</option></select></div>
             <div><label htmlFor="pa">{tx('Ünvan')}</label><input id="pa" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
-            <div><label htmlFor="pp">{tx('Qiymət (₼)')}</label><input id="pp" inputMode="numeric" value={f.price} onChange={(e) => set('price', Number(e.target.value.replace(/\D/g, '')) || 0)} /></div>
-            <div><label htmlFor="pm">{tx('Görüş müddəti (dəq)')}</label><input id="pm" inputMode="numeric" value={f.slotMin} onChange={(e) => set('slotMin', Math.max(10, Number(e.target.value.replace(/\D/g, '')) || 30))} /></div>
-            <div><label htmlFor="py">{tx('İşə başladığınız il')}</label><input id="py" inputMode="numeric" maxLength={4} value={f.since ?? ''} onChange={(e) => set('since', Number(e.target.value.replace(/\D/g, '')) || undefined)} /></div>
+            <div><label htmlFor="pp">{tx('Qiymət (₼)')}</label><input id="pp" inputMode="numeric" value={nums.price} onChange={(e) => setNums({ ...nums, price: e.target.value })} /></div>
+            <div><label htmlFor="pm">{tx('Görüş müddəti (dəq)')}</label><input id="pm" inputMode="numeric" value={nums.slotMin} onChange={(e) => setNums({ ...nums, slotMin: e.target.value })} /></div>
+            <div><label htmlFor="py">{tx('İşə başladığınız il')}</label><input id="py" inputMode="numeric" maxLength={4} value={nums.since} onChange={(e) => setNums({ ...nums, since: e.target.value })} /></div>
             <div><label htmlFor="pe">{tx('Təhsil')}</label><input id="pe" value={f.education} onChange={(e) => set('education', e.target.value)} /></div>
           </div>
           <label htmlFor="pb">{tx('Haqqında')}</label>
@@ -416,7 +439,8 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
           })}</div>
           <p className="hint">{tx('Lisenziya administrator tərəfindən yoxlanılana qədər profildə "yoxlanılmayıb" görünəcək. Reytinqi siz dəyişə bilməzsiniz — yalnız pasiyent rəyləri.')}</p>
           <button className="primary big" disabled={!f.name.trim() || !f.specialty.trim() || !f.license.trim() || !f.hours.length || !f.modes.length}
-            onClick={() => { onSave({ ...f, verified: existing?.verified ?? false }); setEdit(false) }}>{tx('Yadda saxla')}</button>
+            onClick={saveProfile}>{tx('Yadda saxla')}</button>
+          {profErr && <p className="error" role="alert">{profErr}</p>}
         </>
       )}
 
