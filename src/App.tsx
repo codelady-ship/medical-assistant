@@ -272,10 +272,10 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'hub' && (
-          <AzOnly><FamilyHub seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
+          <FamilyHub seen={(n) => <SeenBadge status={seenStatus(n, doctorConnected(db.myPatients, n.memberId))} />} fin={user.fin} members={db.members} notices={db.notices} calendar={db.calendar} docs={db.docs} today={today()}
             onBack={() => setScreen({ name: 'home' })} onOpen={(id) => setScreen({ name: 'member', id })}
             onRead={(id) => update({ ...db, notices: db.notices.map((n) => (n.id === id && !n.readBy.includes(user.fin) ? { ...n, readBy: [...n.readBy, user.fin] } : n)) })}
-            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} /></AzOnly>
+            onCalendar={(calendar) => update({ ...db, calendar })} onDocs={(docs) => update({ ...db, docs })} />
         )}
 
         {user?.role === 'admin' && screen.name === 'home' && (

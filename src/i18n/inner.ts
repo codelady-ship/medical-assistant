@@ -41,6 +41,14 @@ const EN: Record<string, string> = {
   'Ailə paneli: xəbərdarlıqlar, təqvim, sənədlər': 'Family panel: alerts, calendar, documents', 'Ailə üzvləri': 'Family members', 'Hələ heç kim əlavə edilməyib.': 'Nobody has been added yet.', '+ Ailə üzvü əlavə et': '+ Add a family member', 'Dializ': 'Dialysis',
   'Ailə üzvü əlavə et': 'Add a family member', 'Adı yazın': 'Enter the name', 'Bu FİN kod artıq əlavə edilib': 'This FIN has already been added', 'Doğum ili (istəyə görə)': 'Year of birth (optional)', 'Xəstəlik': 'Condition', 'Dializ (böyrək çatışmazlığı)': 'Dialysis (kidney failure)',
   'Tədqiqatda iştirak (könüllü)': 'Taking part in research (voluntary)', 'Yalnız anonim say kimi istifadə olunur; istənilən vaxt geri götürə bilərsiniz.': 'Used only as an anonymous count; you can withdraw at any time.',
+  // family panel
+  'Ailə paneli': 'Family panel', 'Burada yalnız sizə icazə verilmiş ailə üzvləri görünür. Abunə başqasının məlumatına giriş vermir.': 'You see only the family members you are allowed to see. A subscription does not give access to anyone else’s data.',
+  'Profil seçimi': 'Choose a profile', 'Hamısı': 'All', '{name} — profilini aç': 'Open the profile of {name}', 'Xəbərdarlıqlar': 'Alerts', 'Xəbərdarlıq yoxdur.': 'No alerts.', 'Təcili': 'Urgent', 'oxunub': 'read', 'Oxudum': 'Mark as read',
+  'Ortaq təqvim': 'Shared calendar', 'Yaxın 60 gündə plan yoxdur.': 'Nothing is planned for the next 60 days.', 'Sil: {title}': 'Delete: {title}', 'Plan əlavə et': 'Add a plan', 'Kim üçün': 'For whom', 'Başlıq': 'Title', 'Saat': 'Time', 'Növ': 'Type', 'Təqvimə əlavə et': 'Add to the calendar',
+  'dializ': 'dialysis', 'görüş': 'appointment', 'analiz': 'lab test', 'dərman': 'medicine', 'digər': 'other', 'epikriz': 'discharge summary', 'resept': 'prescription', 'sığorta': 'insurance',
+  'Ortaq sənədlər': 'Shared documents', 'Sənəd yoxdur.': 'No documents.', 'Sənəd qeydi əlavə et': 'Add a document note', 'Kimin': 'Whose', 'Ad': 'Name', 'Sənədi əlavə et': 'Add the document',
+  'Fayl yükləmə server (şifrəli saxlama) qoşulandan sonra əlavə olunacaq; indi yalnız qeyd saxlanır.': 'File upload will be added once the server (encrypted storage) is connected; for now only the note is saved.',
+  'Ailə üzvünü seçin': 'Choose a family member', 'Başlıq yazın (ən çox 120 simvol)': 'Enter a title (up to 120 characters)', 'Tarixi düzgün yazın': 'Enter a correct date', 'Saat SS:DD formatında olsun': 'Enter the time as HH:MM', 'Növü seçin': 'Choose a type', 'Sənəd tarixi gələcəkdə ola bilməz': 'The document date cannot be in the future',
   // alerts
   '🚨 Təhlükəli vəziyyət: {name}': '🚨 Dangerous values: {name}', 'yaxınınız': 'your relative', 'Xəbərim var': 'I have seen this',
   'Bu xəbərdarlığın səbəbi olan seansı tibb bacısı sonra sildi. Səbəb: {reason} · {at}. Narahatlıq qalırsa, həkimə müraciət edin.': 'A nurse later deleted the session behind this alert. Reason: {reason} · {at}. If you are still worried, contact a doctor.',
@@ -121,6 +129,7 @@ const EN: Record<string, string> = {
 const TYPED: Record<string, string> = {
   'qızı': 'daughter', 'oğlu': 'son', 'həyat yoldaşı': 'spouse', 'anası': 'mother', 'atası': 'father', 'bacısı': 'sister', 'qardaşı': 'brother', 'nəvəsi': 'grandchild',
   'Mədə xorası, müalicə alıb': 'Stomach ulcer, treated', 'Xroniki böyrək xəstəliyi — hemodializə başlanıb': 'Chronic kidney disease, haemodialysis started', 'mədə': 'stomach', 'böyrək': 'kidney',
+  'Dializ seansı (demo)': 'Dialysis session (demo)', 'Nefroloq görüşü (demo)': 'Nephrologist appointment (demo)', 'Aylıq analiz nəticəsi (demo)': 'Monthly lab result (demo)', 'Sintetik nümunə sənəd': 'Synthetic sample document',
 }
 export const typed = (lang: Lang, text: string) => (lang === 'en' && Object.hasOwn(TYPED, text) ? TYPED[text] : text)
 

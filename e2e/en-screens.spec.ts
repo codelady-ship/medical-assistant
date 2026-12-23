@@ -152,10 +152,48 @@ test('family screens that are not translated yet say so and carry lang="az"', as
     await expect(page.locator('main').getByRole('heading').first()).toBeVisible()
     await marked(page, name)
   }
-  await page.getByRole('button', { name: 'Home' }).click()
-  await page.getByRole('button', { name: /^Family panel/ }).click()
-  await marked(page, 'family hub')
-  await expect(page.locator('.seen').first()).toHaveAttribute('lang', 'en') // the bilingual badge inside it
+})
+
+test('family panel: alerts, calendar and documents in English; the kinds are stored in Azerbaijani', async ({ page }) => {
+  await loginEn(page, '5ABC123')
+  await page.evaluate(() => { // a plan that is always within the next 60 days
+    const db = JSON.parse(localStorage.getItem('medasist.v5')!)
+    db.calendar[1].date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)
+    localStorage.setItem('medasist.v5', JSON.stringify(db))
+  })
+  await page.reload()
+  await page.locator('#fin').fill('5ABC123')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await enterPin(page, '2580')
+  await page.getByRole('button', { name: /^Family panel/ }).click({ timeout: 15_000 })
+  await expect(page.locator('.hub-alerts')).toContainText('Blood pressure before dialysis is very high (demo)')
+  await expect(page.locator('.hub-alerts .badge').first()).toHaveText('Urgent')
+  await expect(page.locator('.hub-calendar')).toContainText('Nephrologist appointment (demo) (appointment, Nənə (demo))')
+  await translated(page, 'family panel')
+  await page.getByRole('button', { name: 'Mark as read' }).first().click()
+  await expect(page.locator('.hub-alerts')).toContainText('· read')
+  await page.getByRole('group', { name: 'Choose a profile' }).getByRole('button', { name: 'Nənə (demo)' }).click()
+  await expect(page.getByRole('button', { name: 'Open the profile of Nənə (demo)' })).toBeVisible()
+
+  const cal = page.locator('.hub-calendar'); const docs = page.locator('.hub-docs')
+  await cal.getByLabel('Date', { exact: true }).fill('')
+  await cal.getByRole('button', { name: 'Add to the calendar' }).click()
+  await expect(cal.getByRole('alert').getByRole('listitem')).toHaveText(['Enter a title (up to 120 characters)', 'Enter a correct date'])
+  await docs.getByLabel('Date', { exact: true }).fill('2099-01-01')
+  await docs.getByRole('button', { name: 'Add the document' }).click()
+  await expect(docs.getByRole('alert')).toContainText('The document date cannot be in the future')
+  await translated(page, 'family panel, errors')
+
+  await docs.getByLabel('Date', { exact: true }).fill('2026-11-01')
+  await docs.getByLabel('Name', { exact: true }).fill('Test summary')
+  await docs.getByLabel(/^Type/).selectOption({ label: 'discharge summary' })
+  await docs.getByRole('button', { name: 'Add the document' }).click()
+  await expect(docs.locator('ul').first()).toContainText('Test summary (discharge summary, 2026-11-01')
+  const kind = await page.evaluate(() => (JSON.parse(localStorage.getItem('medasist.v5')!) as { docs: { title: string; kind: string }[] }).docs.find((d) => d.title === 'Test summary')?.kind)
+  expect(kind).toBe('epikriz')
+  await docs.getByRole('button', { name: 'Delete: Test summary' }).click()
+  await expect(docs).not.toContainText('Test summary')
+  await translated(page, 'family panel, after changes')
 })
 
 for (const [fin, role] of [['1DOC001', 'doctor'], ['1PSY002', 'psychologist'], ['1APT001', 'pharmacist'], ['SYNADM1', 'admin'], ['SYNRES1', 'researcher']] as const) {
@@ -179,7 +217,7 @@ test('English mode: nurse', async ({ page }) => {
   await translated(page, 'nurse, patient')
 })
 
-test('a notice whose session was deleted: the safety note is read in English also on an Azerbaijani screen', async ({ page }) => {
+test('a notice whose session was deleted: the safety note is in English on the family panel', async ({ page }) => {
   await loginEn(page, '5ABC123')
   await page.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('medasist.v5')!)
