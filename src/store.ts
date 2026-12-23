@@ -85,6 +85,9 @@ export const DEMO_REVIEWS: Review[] = [
   { id: 'r3', proId: 'p2', appointmentId: 'demo-a3', patientFin: '9AAA003', stars: 5, text: 'Valideyn kimi özümü günahkar hiss etmədim, konkret addımlar verdi (demo rəy).', date: '2026-11-15', demo: true },
 ]
 
+/** Demo plans are always ahead of today, so the calendar is never empty in a new demo. */
+const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+
 function seed(): DB {
   const m: Member = { id: 'demo1', fin: '5ABC123', name: 'Nənə (demo)', birthYear: 1950, condition: 'dializ', ownerFin: '7XYZ789',
     contacts: [{ name: 'Qızı (demo)', relation: 'qızı', fin: '3QZD456', phone: '+994 50 000 00 00' }],
@@ -115,8 +118,8 @@ function seed(): DB {
     { id: 'h2', memberId: m.id, date: '2025-11', text: 'Xroniki böyrək xəstəliyi — hemodializə başlanıb', organ: 'böyrək', by: 'həkim' },
   ], sessions: [], pros: DEMO_PROS, credLog: [], research: { optedIn: [], k: null }, appointments: [], familyReports: [], reviews: DEMO_REVIEWS, carePlans: [], evidenceDecisions: [], names: {},
     calendar: [
-      { id: 'c1', memberId: m.id, date: '2026-12-16', time: '09:00', title: 'Dializ seansı (demo)', kind: 'dializ', by: '7XYZ789' },
-      { id: 'c2', memberId: m.id, date: '2026-12-19', time: '14:30', title: 'Nefroloq görüşü (demo)', kind: 'görüş', by: '3QZD456' },
+      { id: 'c1', memberId: m.id, date: ahead(2), time: '09:00', title: 'Dializ seansı (demo)', kind: 'dializ', by: '7XYZ789' },
+      { id: 'c2', memberId: m.id, date: ahead(5), time: '14:30', title: 'Nefroloq görüşü (demo)', kind: 'görüş', by: '3QZD456' },
     ],
     docs: [{ id: 'd1', memberId: m.id, title: 'Aylıq analiz nəticəsi (demo)', kind: 'analiz', date: '2026-11-20', note: 'Sintetik nümunə sənəd', by: '7XYZ789' }],
     planConfig: defaultPlans(), limitSets: [], clinicalNotes: [], myPatients: {}, psychology: emptyPsych(), prescriptions: [], pharmacy: emptyPharmacy(), nurse: demoNurse([m]), pain: [] }

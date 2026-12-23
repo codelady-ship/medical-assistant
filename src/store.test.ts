@@ -18,6 +18,12 @@ describe('FIN helpers (prototype only — FIN is an identifier, never authentica
   })
 })
 
+it('the demo calendar always has plans ahead of today', () => {
+  vi.useFakeTimers({ now: new Date('2027-05-30T10:00:00Z') })
+  expect(load().calendar.map((c) => c.date)).toEqual(['2027-06-01', '2027-06-04'])
+  vi.useRealTimers()
+})
+
 describe('subscriptions', () => {
   it('adds one month or one year', () => {
     expect(addPlan('2026-01-15', 'monthly')).toBe('2026-02-15')

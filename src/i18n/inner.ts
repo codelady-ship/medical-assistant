@@ -1,3 +1,4 @@
+import { GUIDES } from './guides'
 import type { Lang } from './strings'
 
 /**
@@ -5,6 +6,7 @@ import type { Lang } from './strings'
  * changed: it is translated only on the screen. A text that is not here stays Azerbaijani; e2e/en-screens.spec.ts fails when that happens.
  */
 const EN: Record<string, string> = {
+  ...GUIDES,
   // shared
   '← Geri': '← Back', 'Geri': 'Back', 'Yadda saxla': 'Save', 'Sil': 'Delete', 'Ləğv et': 'Cancel', 'Bağla': 'Close', 'Tarix': 'Date', 'Qeyd': 'Note', 'Dərman': 'Medicine', 'Miqdar': 'Quantity',
   'Ətraflı bax': 'See details', 'FİN kod 7 simvol olmalıdır': 'A FIN has 7 characters', 'FİN': 'FIN', 'FİN kodu': 'FIN', 'Adı': 'Name', 'Telefon': 'Phone', 'Xəta': 'Something went wrong',
@@ -49,6 +51,24 @@ const EN: Record<string, string> = {
   'Ortaq sənədlər': 'Shared documents', 'Sənəd yoxdur.': 'No documents.', 'Sənəd qeydi əlavə et': 'Add a document note', 'Kimin': 'Whose', 'Ad': 'Name', 'Sənədi əlavə et': 'Add the document',
   'Fayl yükləmə server (şifrəli saxlama) qoşulandan sonra əlavə olunacaq; indi yalnız qeyd saxlanır.': 'File upload will be added once the server (encrypted storage) is connected; for now only the note is saved.',
   'Ailə üzvünü seçin': 'Choose a family member', 'Başlıq yazın (ən çox 120 simvol)': 'Enter a title (up to 120 characters)', 'Tarixi düzgün yazın': 'Enter a correct date', 'Saat SS:DD formatında olsun': 'Enter the time as HH:MM', 'Növü seçin': 'Choose a type', 'Sənəd tarixi gələcəkdə ola bilməz': 'The document date cannot be in the future',
+  // specialists, appointments and the specialist's own profile
+  'Mütəxəssislər': 'Specialists', 'Axtar': 'Search', '🔍 Axtar: ixtisas, ad, xəstəxana (məs. LOR, cərrah, ailə psixoloqu)': '🔍 Search: specialty, name, hospital (e.g. ENT, surgeon, family psychologist)', 'Süzgəc': 'Filter',
+  'Həkim və psixoloqlar': 'Doctors and psychologists', 'hamısı': 'all', 'psixoloq': 'psychologist', 'dövlət': 'public', 'özəl': 'private', 'onlayn': 'online', 'oflayn': 'in person', 'Reytinq {v}, {n} rəy': 'Rating {v}, {n} reviews',
+  '{n} rəy': '{n} reviews', 'Hələ rəy yoxdur': 'No reviews yet', 'Hələ rəy yoxdur.': 'No reviews yet.', '⚖️ Pulla yuxarı çıxmaq yoxdur. Reytinq yalnız görüşə gəlmiş pasiyentlərin rəyindəndir. AI ilə yaradılmış iş qəbul edilmir.': '⚖️ Nobody can pay to be higher. The rating comes only from reviews by patients who came to an appointment. Work made with AI is not accepted.',
+  'Lisenziya yoxlanılıb': 'License checked', 'Lisenziya hələ yoxlanılmayıb': 'License not checked yet', 'Ən yaxın boş vaxt: {at}': 'Next free time: {at}', 'Yaxın 3 həftədə boş vaxt yoxdur': 'No free time in the next 3 weeks',
+  'Profilə bax və görüş təyin et': 'See the profile and book', 'Uyğun mütəxəssis tapılmadı.': 'No matching specialist was found.', '← Lent': '← List', 'Demo profil — uydurma şəxs': 'Demo profile: an invented person', 'iş': 'works',
+  'reytinq': 'rating', 'rəy': 'reviews', 'Görüş təyin et': 'Book an appointment', 'işlər': 'work', 'rəylər': 'reviews', 'məlumat': 'details', 'Hələ iş paylaşılmayıb.': 'No work has been shared yet.', 'Mütəxəssis təsdiqləyib: real işdir, AI ilə yaradılmayıb, pasiyent razılığı var.': 'The specialist confirms: this is real work, not made with AI, and the patient has agreed.',
+  'Mənbəyə keç': 'Open the source', 'Rəyi yalnız bu mütəxəssisdə görüşü olmuş pasiyent yaza bilər (hər görüşə bir rəy). Reytinq yalnız bu rəylərin ortalamasıdır.': 'Only a patient who had an appointment with this specialist can write a review (one per appointment). The rating is just the average of these reviews.',
+  'təsdiqlənmiş görüş': 'confirmed appointment', 'Dillər': 'Languages', 'Forma': 'Type of visit', '{n} dəq': '{n} min', 'Təhsil': 'Education', 'İş saatları': 'Working hours', 'Öz profilinizə görüş təyin edə bilməzsiniz.': 'You cannot book an appointment with yourself.',
+  'Görüş təsdiqləndi': 'The appointment is confirmed', '{date} saat {time}': '{date} at {time}', 'demo ödəniş': 'demo payment', 'Video görüş linki görüşdən əvvəl göndəriləcək (növbəti mərhələ).': 'The video link will be sent before the appointment (next stage).',
+  'Ünvan': 'Address', 'Gün': 'Day', '{n} boş': '{n} free', 'Bu gün boş vaxt yoxdur.': 'No free time on this day.', 'Müraciət səbəbi (qısa)': 'Reason for the visit (short)', '{price} ₼ ödənişi təsdiqləyirəm (demo — real ödəniş hələ qoşulmayıb)': 'I confirm the payment of {price} ₼ (demo: real payment is not connected yet)',
+  'Ödə və təsdiqlə': 'Pay and confirm', 'Mənim görüşlərim': 'My appointments', 'Görüşünüz necə keçdi? Rəy yazın': 'How was your appointment? Write a review', 'Ulduz': 'Stars', '{n} ulduz': '{n} stars', 'Rəy': 'Review', 'Rəyi göndər': 'Send the review',
+  'Mənim profilim': 'My profile', 'Profili redaktə et': 'Edit the profile', 'Qarşıdakı görüşlər': 'Upcoming appointments', 'Profil şəkli': 'Profile picture', 'Ad, soyad': 'Full name', 'İxtisas': 'Specialty', 'məs. LOR, cərrah, ailə psixoloqu': 'e.g. ENT, surgeon, family psychologist',
+  'Lisenziya / diplom №': 'License / diploma no.', 'Xəstəxana / mərkəz': 'Hospital / centre', 'Sektor': 'Sector', 'Qiymət (₼)': 'Price (₼)', 'Görüş müddəti (dəq)': 'Length of a visit (min)', 'İşə başladığınız il': 'Year you started working',
+  'Haqqında': 'About', '{day} başlama': '{day} start', '{day} bitmə': '{day} end', 'Lisenziya administrator tərəfindən yoxlanılana qədər profildə "yoxlanılmayıb" görünəcək. Reytinqi siz dəyişə bilməzsiniz — yalnız pasiyent rəyləri.': 'Until an administrator checks the license, the profile shows “not checked”. You cannot change the rating: it comes only from patient reviews.',
+  'Yalnız JPG, PNG və ya WEBP şəkil': 'Only a JPG, PNG or WEBP picture', 'Bu şəkildə AI generatorunun izi tapıldı (“{mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.': 'This picture has the mark of an AI generator (“{mark}”). Pictures made with AI are not accepted, only real work.',
+  'İş paylaş (post)': 'Share your work (post)', 'Məs. cərrahiyyədən əvvəl/sonra, nəşr, sertifikat. Şəkildə pasiyentin üzü və şəxsi məlumatı olmamalıdır.': 'For example before/after surgery, a publication, a certificate. The picture must not show the patient’s face or personal data.',
+  'Önbaxış': 'Preview', 'Şəkil seç': 'Choose a picture', 'İl': 'Year', 'Link (istəyə görə, məs. PubMed)': 'Link (optional, e.g. PubMed)', 'Təsvir': 'Description', 'Qısa təsvir': 'Short description', 'Təsdiqləyirəm: bu mənim real işimdir, AI ilə yaradılmayıb və ya dəyişdirilməyib, pasiyentin yazılı razılığı var.': 'I confirm: this is my own real work, not made or changed with AI, and the patient has agreed in writing.',
   // alerts
   '🚨 Təhlükəli vəziyyət: {name}': '🚨 Dangerous values: {name}', 'yaxınınız': 'your relative', 'Xəbərim var': 'I have seen this',
   'Bu xəbərdarlığın səbəbi olan seansı tibb bacısı sonra sildi. Səbəb: {reason} · {at}. Narahatlıq qalırsa, həkimə müraciət edin.': 'A nurse later deleted the session behind this alert. Reason: {reason} · {at}. If you are still worried, contact a doctor.',
@@ -130,6 +150,13 @@ const TYPED: Record<string, string> = {
   'qızı': 'daughter', 'oğlu': 'son', 'həyat yoldaşı': 'spouse', 'anası': 'mother', 'atası': 'father', 'bacısı': 'sister', 'qardaşı': 'brother', 'nəvəsi': 'grandchild',
   'Mədə xorası, müalicə alıb': 'Stomach ulcer, treated', 'Xroniki böyrək xəstəliyi — hemodializə başlanıb': 'Chronic kidney disease, haemodialysis started', 'mədə': 'stomach', 'böyrək': 'kidney',
   'Dializ seansı (demo)': 'Dialysis session (demo)', 'Nefroloq görüşü (demo)': 'Nephrologist appointment (demo)', 'Aylıq analiz nəticəsi (demo)': 'Monthly lab result (demo)', 'Sintetik nümunə sənəd': 'Synthetic sample document',
+  'LOR — qulaq, burun, boğaz': 'ENT: ear, nose and throat', 'Demo Klinika №1': 'Demo Clinic No. 1', 'Bakı (demo ünvan)': 'Baku (demo address)', 'Uşaq və böyüklərdə xroniki sinusit, adenoid, eşitmə problemləri.': 'Chronic sinusitis, adenoids and hearing problems in children and adults.',
+  'Tibb Universiteti (demo), LOR rezidenturası': 'Medical University (demo), ENT residency', 'Uşaqlarda adenoid hipertrofiyası: 5 illik müşahidə (demo)': 'Enlarged adenoids in children: 5 years of observation (demo)', 'Endoskopik sinus cərrahiyyəsi təcrübəsi (demo)': 'Experience with endoscopic sinus surgery (demo)',
+  'Ailə və uşaq psixoloqu': 'Family and child psychologist', 'Demo Psixoloji Mərkəz': 'Demo Psychology Centre', 'Valideyn–uşaq münasibətləri, doğuşdan sonrakı depressiya, ailə seansları. KDT və sübut əsaslı valideynlik proqramları.': 'Parent–child relationships, postnatal depression, family sessions. CBT and evidence-based parenting programmes.',
+  'Psixologiya magistri (demo), KDT sertifikatı': 'Master of Psychology (demo), CBT certificate', 'Yeni valideynlərdə stress: qrup proqramı nəticələri (demo)': 'Stress in new parents: results of a group programme (demo)',
+  'Nefroloq — böyrək, dializ': 'Nephrologist: kidneys, dialysis', 'Demo Dializ Mərkəzi': 'Demo Dialysis Centre', 'Sumqayıt (demo ünvan)': 'Sumgait (demo address)', 'Hemodializ xəstələrinin izlənməsi, maye və təzyiq nəzarəti.': 'Follow-up of haemodialysis patients, fluid and blood pressure control.',
+  'Tibb Universiteti (demo), nefrologiya': 'Medical University (demo), nephrology', 'Diqqətli idi, hər şeyi izah etdi (demo rəy).': 'Attentive, explained everything (demo review).', 'Növbə bir az gecikdi, amma müalicə kömək etdi (demo rəy).': 'The queue ran a little late, but the treatment helped (demo review).',
+  'Valideyn kimi özümü günahkar hiss etmədim, konkret addımlar verdi (demo rəy).': 'I did not feel guilty as a parent, and got concrete steps (demo review).',
 }
 export const typed = (lang: Lang, text: string) => (lang === 'en' && Object.hasOwn(TYPED, text) ? TYPED[text] : text)
 

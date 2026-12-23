@@ -213,7 +213,7 @@ export default function App() {
         {user && keys && screen.name === 'link' && (
           <AzOnly><LinkDevice keys={keys} role={user.role} db={db} initialCode={linkCode} onBack={() => setScreen({ name: 'home' })} /></AzOnly>
         )}
-        {screen.name === 'support' && <AzOnly><Support onBack={() => setScreen({ name: 'home' })} /></AzOnly>}
+        {screen.name === 'support' && <Support onBack={() => setScreen({ name: 'home' })} />}
         {screen.name === 'dataNote' && <DataNote onBack={() => setScreen(noteReturn?.screen ?? { name: 'home' })}
           keys={user && !pinChanged ? keys : null} backup={user && keys ? {
             off: backupOff,
@@ -338,19 +338,19 @@ export default function App() {
         )}
 
         {user?.role === 'family' && screen.name === 'pros' && (
-          <AzOnly><ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
+          <ProDirectory key={screen.kind ?? 'all'} pros={db.pros.filter(bookable)} apps={db.appointments} reviews={db.reviews} fin={user.fin} initialKind={screen.kind}
             onBack={() => setScreen({ name: 'home' })}
-            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} /></AzOnly>
+            onBook={(a) => setDb((cur) => { const next = { ...cur, appointments: [...cur.appointments, a] }; save(next); return next })} />
         )}
         {user?.role === 'family' && screen.name === 'home' && (
-          <AzOnly><MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
+          <MyAppointments apps={db.appointments} pros={db.pros} reviews={db.reviews} fin={user.fin}
             onReview={(r) => update({ ...db, reviews: [...db.reviews, r] })}
-            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} /></AzOnly>
+            onCancel={(id) => update({ ...db, appointments: db.appointments.map((a) => (a.id === id ? { ...a, status: 'ləğv edilib' } : a)) })} />
         )}
 
         {(user?.role === 'doctor' || user?.role === 'psychologist') && screen.name === 'home' && (
-          <AzOnly><ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
-            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} /></AzOnly>
+          <ProDesk key={user.fin} fin={user.fin} kind={user.role === 'doctor' ? 'həkim' : 'psixoloq'} pros={db.pros} apps={db.appointments} reviews={db.reviews}
+            onSave={(p) => update({ ...db, pros: [...db.pros.filter((x) => x.id !== p.id), afterOwnEdit(db.pros.find((x) => x.id === p.id), p)] })} />
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
