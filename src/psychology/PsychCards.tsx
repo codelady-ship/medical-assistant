@@ -73,6 +73,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
   const [fin, setFin] = useState('')
   const [err, setErr] = useState('')
   const notes = visibleNotes(data, member.id, viewer)
+  if (!viewer.isPatient && !isVerifiedPro(pros, viewer.fin)) return null // a suspended specialist keeps no access from an old permission
   if (notes === null) return null   // family members, admins, researchers: nothing, not even that it exists
   const grants = data.grants.filter((g) => g.memberId === member.id)
   const add = (scope: 'psychology' | 'safety' | 'medicines') => {

@@ -27,7 +27,7 @@ describe('guides in English', () => {
 it('specialist search works in both languages; "ENT" does not find "Centre"', () => {
   const found = (lang: 'az' | 'en', q: string) => DEMO_PROS.filter((p) => matches(p, lang, q)).map((p) => p.id)
   expect(found('en', 'ENT')).toEqual(['p1']); expect(found('en', 'child psych')).toEqual(['p2']); expect(found('en', 'LOR')).toEqual(['p1'])
-  expect(found('az', 'böyrək')).toEqual(['p3']); expect(found('az', 'kidney')).toEqual([]); expect(found('az', ' ')).toHaveLength(3)
+  expect(found('az', 'böyrək')).toEqual(['p3']); expect(found('az', 'DİALİZ')).toEqual(['p3']); expect(found('az', 'KLİNİKA')).toEqual(['p1']); expect(found('az', 'kidney')).toEqual([]); expect(found('az', ' ')).toHaveLength(3)
 })
 
 it('the demo specialists and reviews are translated; what a real person typed is not', () => {

@@ -8,6 +8,7 @@ import { num } from './num'
 import { useStartOnChange } from './focusHeading'
 import { useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
+import { fold } from './urgent'
 import type { Lang } from './i18n/strings'
 
 const DAYS = { az: ['', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B'], en: ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
@@ -47,8 +48,8 @@ export function rating(p: Pro, reviews: Review[]) {
 
 /** Search in the original text, and in the English one by the start of a word: "ENT" must not find "Centre". */
 export function matches(p: Pro, lang: Lang, q: string) {
-  const s = q.trim().toLowerCase()
-  return !s || `${p.name} ${p.specialty} ${p.hospital}`.toLowerCase().includes(s) || ` ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`.toLowerCase().includes(' ' + s)
+  const s = fold(q.trim())
+  return !s || fold(`${p.name} ${p.specialty} ${p.hospital}`).includes(s) || fold(` ${typed(lang, p.specialty)} ${typed(lang, p.hospital)}`).includes(' ' + s)
 }
 
 /** Torpilsiz sıra: pullu üstünlük yoxdur. Ən yaxın boş vaxt; bərabərdirsə — hər gün dəyişən təsadüfi sıra. */

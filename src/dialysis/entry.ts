@@ -55,7 +55,7 @@ const NOT_WELL = /yaxsi hiss (?:et|ele)m(?:ir|edi|eyib)|(?:\bnot|n['’]t) feel(
  * Returns only what it recognised; the user reviews and corrects the preview before saving.
  */
 export function readChat(text: string): Draft {
-  const t = text.toLowerCase().replace(/ə/g, 'e').replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ğ/g, 'g')
+  const t = text.toLowerCase().replaceAll('\u0307', '').replace(/ə/g, 'e').replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ğ/g, 'g')
   const d: Draft = {}
   const n = (s?: string) => (s === undefined ? undefined : Number(s.replace(',', '.')))
   const w = t.match(new RegExp(String.raw`(?:ceki|weight)[^\d]{0,20}?${N}(?:\s*kq|\s*kg)?[^\d]{0,25}?(?:sonra|after)[^\d]{0,10}?${N}`))

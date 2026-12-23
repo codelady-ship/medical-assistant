@@ -94,6 +94,14 @@ describe('psychologist: member data only with the patient\'s grant', () => {
     expect(text).toContain('Demo-Sertralin')
   })
 
+  it('a suspended doctor no longer sees the safety notes, even with an old permission', async () => {
+    const data: PsychData = { ...grant(emptyPsych(), member.id, '1DOC001', 'doctor', 'safety', 't'), notes: [{ id: 'n', memberId: member.id, authorFin: PSY, tier: 'safety', body: 'Demo təhlükəsizlik qeydi', at: 't' }] as never }
+    const see = (pros: Pro[]) => show(PsychPatientCard, { member, viewer: { fin: '1DOC001', role: 'doctor', isPatient: false }, pros, data, today: 't', onChange: () => {} })
+    await see(DEMO_PROS)
+    expect(host.textContent).toContain('Demo təhlükəsizlik qeydi')
+    await see(DEMO_PROS.map((p) => (p.fin === '1DOC001' ? { ...p, suspended: true } : p)))
+    expect(host.textContent).toBe('')
+  })
   it('a suspended or unverified specialist gets no new grant and an empty workspace; the patient can still withdraw', async () => {
     let data: PsychData = g
     const onChange = vi.fn((d: PsychData) => { data = d })

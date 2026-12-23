@@ -41,6 +41,7 @@ describe('chat text reader (rule-based, preview before saving)', () => {
       .toEqual({ weightBefore: 64.2, weightAfter: 62, sysBefore: 145, diaBefore: 88, sysAfter: 128, diaAfter: 79, pulse: 76, ufLiters: 2.1, feelsBad: true })
   })
   it('reads an English message and millilitres', () => {
+    expect(readChat('TƏZYİQ ƏVVƏL 145/88 SONRA 128/79')).toMatchObject({ sysBefore: 145, diaAfter: 79 }) // İ has a hidden dot when lower-cased
     expect(readChat('weight before 70 after 68.5, bp 150/90 after 130/80, pulse 80, fluid 1900 ml'))
       .toEqual({ weightBefore: 70, weightAfter: 68.5, sysBefore: 150, diaBefore: 90, sysAfter: 130, diaAfter: 80, pulse: 80, ufLiters: 1.9 })
   })
