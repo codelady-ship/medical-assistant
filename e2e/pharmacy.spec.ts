@@ -54,6 +54,8 @@ test('QR dispensing is bounded, a FIN opens nothing, an unverified pharmacy cann
   await desk.getByLabel('Verilən miqdar').fill(String(total))
   await desk.getByRole('button', { name: 'Burax' }).click()
   await expect(desk.getByRole('status').last()).toContainText('Buraxılış qeyd edildi')
+  await expect(info).toHaveCount(0) // closed after the dispense: a second press cannot record it again
+  await desk.getByRole('button', { name: 'Yoxla' }).click()
   await expect(info).toContainText('Qalıb: 0')
 
   await switchUser(page, '5ABC123', 'Ailə / pasiyent', true)

@@ -51,6 +51,10 @@ describe('#12 crisis protocol', () => {
     expect(crisisCheck('хочу покончить с собой')).toBe('self-harm')
     expect(crisisCheck('Ərim məni döyür')).toBe('violence')
   })
+  it('finds the words written with capital İ and I (phones start a sentence with a capital)', () => {
+    for (const t of ['İntihar haqqında danışır', 'Intihar', 'INTIHAR', 'ÖLMƏK İSTƏYİRƏM', 'YAŞAMAQ İSTƏMİRƏM', 'yasamaq istəmirəm yox, YASAMAQ ISTEMIREM']) expect(crisisCheck(t), t).toBe('self-harm')
+    for (const t of ['Zorakılıq var', 'ZORAKILIQ', 'TƏHDİD EDİR']) expect(crisisCheck(t), t).toBe('violence')
+  })
   it('returns null for ordinary text', () => {
     expect(crisisCheck('Bu gün yuxum yaxşı idi')).toBeNull()
   })

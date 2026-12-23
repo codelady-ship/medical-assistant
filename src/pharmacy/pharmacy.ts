@@ -53,10 +53,13 @@ export function resolve(d: PharmacyData, rxs: Prescription[], pharmacistFin: str
   return { ok: true, rx, remaining: allowedTotal(rx) - dispensed(d, rx.id) }
 }
 
+export const isAmount = (qty: number) => Number.isInteger(qty) && qty >= 1
+export const AMOUNT = 'Miqdar 1 və ya daha böyük tam ədəd olmalıdır'
+
 export function dispense(d: PharmacyData, rxs: Prescription[], pharmacistFin: string, input: string, qty: number, now: Date): PharmacyData {
   const r = resolve(d, rxs, pharmacistFin, input, now)
   if (!r.ok) throw new Error(r.reason === 'gone' ? 'QR artıq etibarlı deyil' : 'QR tapılmadı')
-  if (!(qty >= 1)) throw new Error('Miqdar müsbət olmalıdır')
+  if (!isAmount(qty)) throw new Error(AMOUNT)
   if (qty > r.remaining) throw new Error(`Bu reseptdə yalnız ${r.remaining} qalıb`)
   const pharmacyId = DEMO_PHARMACIES.find((p) => p.staffFin === pharmacistFin)!.id
   return { ...d, dispenses: [...d.dispenses, { rxId: r.rx.id, qty, at: now.toISOString(), pharmacyId }] }
