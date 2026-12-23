@@ -8,12 +8,14 @@ import { AdminPlans } from './family/AdminPlans'
 import { defaultPlans } from './family/family'
 import { PharmacyDesk, RxQr, SupplyCard } from './pharmacy/PharmacyCards'
 import { emptyPharmacy, issueQr } from './pharmacy/pharmacy'
-import { ProDirectory, freeSlots } from './Pros'
+import { ProDesk, ProDirectory, freeSlots } from './Pros'
 import { PsychologistView, PsychSessions } from './Psychologist'
 import { PsychPatientCard, PsychWorkspace } from './psychology/PsychCards'
 import { emptyPsych, grant, type PsychData } from './psychology/psych'
 import { DEMO_LIMITS } from './rules'
 import type { Prescription } from './rx/prescriptions'
+import { RxPanel } from './rx/RxPanel'
+import { I18nProvider } from './i18n/I18n'
 import { DEMO_PROS, load } from './store'
 import type { Appointment, Pro, Session } from './types'
 
@@ -190,7 +192,9 @@ describe('pharmacy', () => {
     await show(SupplyCard, { memberId: 'm', data: emptyPharmacy(), onChange })
     await type('#sc-drug', 'Demo')
     await type('#sc-qty', '1.5')
-    expect(button('Sorğu göndər')!.disabled).toBe(true)
+    await press('Sorğu göndər')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(host.querySelector('[role=alert]')!.textContent).toContain('tam ədəd')
     await type('#sc-qty', '3')
     await press('Sorğu göndər')
     expect(onChange.mock.calls[0][0].supply[0].qty).toBe(3)
@@ -231,5 +235,73 @@ describe('specialists', () => {
     expect(await profile(Array(3).fill('2024-01-05'))).toBe('5-dən az')
     expect(await profile(Array(7).fill('2024-02-05'))).toBe('7')
     expect(await profile([...Array(7).fill('2024-03-05'), '2023-01-05'])).toBe('5+')
+  })
+})
+
+it('prescription: a decimal or a letter is refused with a message, and the typed text stays', async () => {
+  const onChange = vi.fn()
+  await show(RxPanel, { memberId: 'm', fin: '1DOC001', role: 'doctor', treating: true, all: [], today: '2026-12-23', now: () => 't', onChange })
+  for (const [id, v] of [['drug', 'Demo'], ['ingredient', 'demo'], ['dose', '1'], ['regimen', '1x1']]) await type('#rx-' + id, v)
+  await act(async () => {
+    const el = host.querySelector<HTMLInputElement>('#rx-valid')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, '2027-01-10')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  for (const [text, message] of [['2.5', 'tam ədəd'], ['3a', 'Miqdar 1–1000'], ['', 'Miqdar 1–1000']]) {
+    await type('#rx-quantity', text)
+    expect(host.querySelector<HTMLInputElement>('#rx-quantity')!.value).toBe(text)
+    await press('Qaralamanı saxla')
+    expect(host.querySelector('[role=alert]')!.textContent).toContain(message)
+  }
+  expect(onChange).not.toHaveBeenCalled()
+  await type('#rx-quantity', '20')
+  await press('Qaralamanı saxla')
+  expect(onChange.mock.calls[0][0][0]).toMatchObject({ quantity: 20, durationDays: 30, refills: 0 })
+})
+
+describe('specialist profile form', () => {
+  const p1 = DEMO_PROS[0]
+  const open = async (pro: Pro = p1) => {
+    const onSave = vi.fn()
+    await show(ProDesk, { fin: pro.fin, kind: pro.kind, pros: [pro], apps: [], reviews: [], onSave })
+    await press('Profili redaktə et')
+    return onSave
+  }
+  it('visit length and price are saved as typed; wrong values are refused', async () => {
+    const onSave = await open()
+    for (const bad of ['5', '20.5', '', 'x']) {
+      await type('#pm', bad)
+      await press('Yadda saxla')
+      expect(host.querySelector('[role=alert]')!.textContent).toContain('Görüş müddəti')
+    }
+    expect(onSave).not.toHaveBeenCalled()
+    await type('#pm', '45')
+    await type('#pp', '9.99')
+    await press('Yadda saxla')
+    expect(onSave.mock.calls[0][0]).toMatchObject({ slotMin: 45, price: 9.99 })
+  })
+  it('working hours must end after they start', async () => {
+    const onSave = await open({ ...p1, hours: [{ day: 1, from: '18:00', to: '09:00' }] })
+    await press('Yadda saxla')
+    expect(host.querySelector('[role=alert]')!.textContent).toContain('İş saatları')
+    expect(onSave).not.toHaveBeenCalled()
+  })
+  it('a broken picture gives a message for the profile and for a post, also in English', async () => {
+    vi.stubGlobal('Image', class { onerror = () => {}; set src(_: string) { queueMicrotask(() => this.onerror()) } })
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x' }))
+    const pick = (i: number) => act(async () => {
+      const el = host.querySelectorAll<HTMLInputElement>('input[type=file]')[i]
+      Object.defineProperty(el, 'files', { configurable: true, value: [{ type: 'image/png', arrayBuffer: async () => new ArrayBuffer(4) }] })
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await open()
+    await pick(0)
+    await pick(1)
+    expect([...host.querySelectorAll('[role=alert]')].map((x) => x.textContent!.slice(0, 14))).toEqual(['Şəkil oxunmadı', 'Şəkil oxunmadı'])
+    localStorage.setItem('medasist.lang', 'en')
+    await show(() => createElement(I18nProvider, null, createElement(ProDesk, { fin: p1.fin, kind: p1.kind, pros: [p1], apps: [], reviews: [], onSave: () => {} })), {})
+    await pick(0)
+    expect(host.querySelector('[role=alert]')!.textContent).toContain('could not be read')
   })
 })

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { num } from '../num'
 import type { PlanConfig } from '../types'
 import { validatePlan, type PlanProblem } from './family'
 
@@ -17,7 +18,7 @@ export function AdminPlans({ config, onSave, today }: { config: PlanConfig[]; on
   const [saved, setSaved] = useState(false)
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => { setSaved(false); setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r))) }
   const save = () => {
-    const next: PlanConfig[] = rows.map((r) => ({ ...r, price: r.price.trim() === '' ? null : Number(r.price.replace(',', '.')), maxMembers: Number(r.maxMembers) }))
+    const next: PlanConfig[] = rows.map((r) => ({ ...r, price: r.price.trim() === '' ? null : num(r.price), maxMembers: num(r.maxMembers) }))
     const e = Object.fromEntries(next.map((r) => [r.plan, validatePlan(r)]).filter(([, p]) => p.length))
     setErr(e)
     if (Object.keys(e).length) return

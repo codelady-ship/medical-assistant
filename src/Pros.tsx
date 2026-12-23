@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { WorkStats } from './nurse/WorkStats'
-import { proStats } from './nurse/stats'
+import { proStats, yearsWorked } from './nurse/stats'
 import { nurseText } from './nurse/text'
 import type { Appointment, Pro, Review, Work } from './types'
 import { uid } from './store'
+import { num } from './num'
 import { useStartOnChange } from './focusHeading'
 import { useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
@@ -346,28 +347,44 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
     hours: [1, 2, 3, 4, 5].map((day) => ({ day, from: '09:00', to: '17:00' })), modes: ['oflayn'], price: 30, slotMin: 30,
     bio: '', education: '', works: [], languages: ['az'],
   })
+  const [nums, setNums] = useState({ price: String(f.price), slotMin: String(f.slotMin), since: String(f.since ?? '') }) // text while typing
   const blank = { title: '', year: String(new Date().getFullYear()), caption: '', link: '', image: undefined as string | undefined, real: false }
   const [post, setPost] = useState(blank)
   const [err, setErr] = useState('')
+  const [profErr, setProfErr] = useState('')
   const upcoming = existing ? apps.filter((a) => a.proId === existing.id && a.status === 'ödənilib' && a.date >= ymd(new Date())).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)) : []
   const set = <K extends keyof Pro>(k: K, v: Pro[K]) => setF({ ...f, [k]: v })
   const r = existing ? rating(existing, reviews) : null
 
   const pickImage = async (file: File | undefined, target: 'avatar' | 'post') => {
     if (!file) return
-    setErr('')
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setErr(tx('Yalnız JPG, PNG və ya WEBP şəkil'))
-    const mark = await aiTrace(file)
-    if (mark) return setErr(tx('Bu şəkildə AI generatorunun izi tapıldı (“{mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.', { mark }))
-    const url = await shrink(file, target === 'avatar' ? 240 : 720)
-    if (target === 'avatar') set('avatar', url); else setPost({ ...post, image: url })
+    const fail = target === 'avatar' ? setProfErr : setErr
+    fail('')
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return fail(tx('Yalnız JPG, PNG və ya WEBP şəkil'))
+    try {
+      const mark = await aiTrace(file)
+      if (mark) return fail(tx('Bu şəkildə AI generatorunun izi tapıldı (“{mark}”). AI ilə yaradılmış şəkil qəbul edilmir — yalnız real iş.', { mark }))
+      const url = await shrink(file, target === 'avatar' ? 240 : 720)
+      if (target === 'avatar') set('avatar', url); else setPost({ ...post, image: url })
+    } catch { fail(tx('Şəkil oxunmadı. Fayl zədəli ola bilər — başqa şəkil seçin.')) }
+  }
+
+  const saveProfile = () => {
+    const price = num(nums.price), slotMin = num(nums.slotMin), since = nums.since.trim() ? num(nums.since) : undefined
+    const problem = !(price >= 0) ? 'Qiyməti rəqəmlə yazın (məs. 30 və ya 9.99)'
+      : !Number.isInteger(slotMin) || slotMin < 10 ? 'Görüş müddəti ən azı 10 dəqiqə və tam ədəd olmalıdır'
+      : since !== undefined && (!Number.isInteger(since) || yearsWorked(since, new Date().getFullYear()) === null) ? 'İşə başladığınız ili düzgün yazın (1950-ci ildən bu ilə qədər)'
+      : f.hours.some((h) => !h.from || h.to <= h.from) ? 'İş saatlarının bitməsi başlamasından sonra olmalıdır' : ''
+    setProfErr(problem && tx(problem))
+    if (problem) return
+    const next = { ...f, price, slotMin, since, verified: existing?.verified ?? false }
+    setF(next); onSave(next); setEdit(false)
   }
 
   const addPost = () => {
     const w: Work = { title: post.title.trim(), year: Number(post.year), caption: post.caption.trim() || undefined, image: post.image,
       link: /^https?:\/\//.test(post.link) ? post.link : undefined, declaredReal: true, postedAt: new Date().toISOString() }
-    const next = { ...f, works: [w, ...f.works] }
-    setF(next); if (existing) onSave({ ...next, verified: existing.verified })
+    setF({ ...f, works: [w, ...f.works] }); if (existing) onSave({ ...existing, works: [w, ...existing.works] }) // only the post: open profile changes are not checked yet
     setPost(blank)
   }
 
@@ -397,9 +414,9 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
             <div><label htmlFor="ph">{tx('Xəstəxana / mərkəz')}</label><input id="ph" value={f.hospital} onChange={(e) => set('hospital', e.target.value)} /></div>
             <div><label htmlFor="pse">{tx('Sektor')}</label><select id="pse" value={f.sector} onChange={(e) => set('sector', e.target.value as Pro['sector'])}><option value="özəl">{tx('özəl')}</option><option value="dövlət">{tx('dövlət')}</option></select></div>
             <div><label htmlFor="pa">{tx('Ünvan')}</label><input id="pa" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
-            <div><label htmlFor="pp">{tx('Qiymət (₼)')}</label><input id="pp" inputMode="numeric" value={f.price} onChange={(e) => set('price', Number(e.target.value.replace(/\D/g, '')) || 0)} /></div>
-            <div><label htmlFor="pm">{tx('Görüş müddəti (dəq)')}</label><input id="pm" inputMode="numeric" value={f.slotMin} onChange={(e) => set('slotMin', Math.max(10, Number(e.target.value.replace(/\D/g, '')) || 30))} /></div>
-            <div><label htmlFor="py">{tx('İşə başladığınız il')}</label><input id="py" inputMode="numeric" maxLength={4} value={f.since ?? ''} onChange={(e) => set('since', Number(e.target.value.replace(/\D/g, '')) || undefined)} /></div>
+            <div><label htmlFor="pp">{tx('Qiymət (₼)')}</label><input id="pp" inputMode="numeric" value={nums.price} onChange={(e) => setNums({ ...nums, price: e.target.value })} /></div>
+            <div><label htmlFor="pm">{tx('Görüş müddəti (dəq)')}</label><input id="pm" inputMode="numeric" value={nums.slotMin} onChange={(e) => setNums({ ...nums, slotMin: e.target.value })} /></div>
+            <div><label htmlFor="py">{tx('İşə başladığınız il')}</label><input id="py" inputMode="numeric" maxLength={4} value={nums.since} onChange={(e) => setNums({ ...nums, since: e.target.value })} /></div>
             <div><label htmlFor="pe">{tx('Təhsil')}</label><input id="pe" value={f.education} onChange={(e) => set('education', e.target.value)} /></div>
           </div>
           <label htmlFor="pb">{tx('Haqqında')}</label>
@@ -421,7 +438,8 @@ export function ProDesk({ fin, kind, pros, apps, reviews, onSave }: { fin: strin
           })}</div>
           <p className="hint">{tx('Lisenziya administrator tərəfindən yoxlanılana qədər profildə "yoxlanılmayıb" görünəcək. Reytinqi siz dəyişə bilməzsiniz — yalnız pasiyent rəyləri.')}</p>
           <button className="primary big" disabled={!f.name.trim() || !f.specialty.trim() || !f.license.trim() || !f.hours.length || !f.modes.length}
-            onClick={() => { onSave({ ...f, verified: existing?.verified ?? false }); setEdit(false) }}>{tx('Yadda saxla')}</button>
+            onClick={saveProfile}>{tx('Yadda saxla')}</button>
+          {profErr && <p className="error" role="alert">{profErr}</p>}
         </>
       )}
 

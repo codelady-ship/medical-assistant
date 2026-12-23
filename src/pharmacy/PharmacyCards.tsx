@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { StockUpload } from '../care/StockUpload'
 import type { Prescription } from '../rx/prescriptions'
-import { DEMO_PHARMACIES, SUPPLY_TEXT, allowedTotal, dispense, dispensed, issueQr, move, nextMoves, resolve, type PharmacyData, type SupplyStatus } from './pharmacy'
+import { num } from '../num'
+import { AMOUNT, DEMO_PHARMACIES, SUPPLY_TEXT, allowedTotal, dispense, dispensed, isAmount, issueQr, move, nextMoves, resolve, type PharmacyData, type SupplyStatus } from './pharmacy'
 
 const id = () => Math.random().toString(36).slice(2, 10)
 
@@ -63,7 +64,7 @@ export function PharmacyDesk({ fin, rxs, data, onChange }: { fin: string; rxs: P
               <label htmlFor="pd-qty">Verilən miqdar</label>
               <input id="pd-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
               <button onClick={() => {
-                try { onChange(dispense(data, rxs, fin, checked, Number(qty.replace(',', '.')), new Date())); setChecked(''); setMsg('Buraxılış qeyd edildi') } catch (e) { setMsg((e as Error).message) }
+                try { onChange(dispense(data, rxs, fin, checked, num(qty), new Date())); setChecked(''); setMsg('Buraxılış qeyd edildi') } catch (e) { setMsg((e as Error).message) }
               }}>Burax</button>
             </div>
           )}
@@ -90,7 +91,7 @@ export function SupplyCard({ memberId, data, onChange }: { memberId: string; dat
   const [pid, setPid] = useState(verified[0]?.id ?? '')
   const [drug, setDrug] = useState('')
   const [qty, setQty] = useState('1')
-  const n = Number(qty.replace(',', '.'))
+  const [err, setErr] = useState('')
   const mine = data.supply.filter((s) => s.memberId === memberId)
   return (
     <section className="card" aria-labelledby="sc-h">
@@ -102,10 +103,14 @@ export function SupplyCard({ memberId, data, onChange }: { memberId: string; dat
       <input id="sc-drug" value={drug} onChange={(e) => setDrug(e.target.value)} />
       <label htmlFor="sc-qty">{tx('Miqdar')}</label>
       <input id="sc-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
-      <button disabled={drug.trim().length < 2 || !(Number.isInteger(n) && n >= 1)} onClick={() => {
+      <button disabled={drug.trim().length < 2} onClick={() => {
+        const n = num(qty)
+        if (!isAmount(n)) return setErr(AMOUNT)
+        setErr('')
         onChange({ ...data, supply: [...data.supply, { id: id(), memberId, pharmacyId: pid, drug: drug.trim(), qty: n, status: 'REQUESTED', at: new Date().toISOString() }] })
         setDrug('')
       }}>{tx('Sorğu göndər')}</button>
+      {err && <p className="error" role="alert">{tx(err)}</p>}
       <ul aria-label={tx('Dərman sorğularım')} className="list">
         {mine.map((s) => (
           <li key={s.id}>{s.drug} × {s.qty} — <b>{tx(SUPPLY_TEXT[s.status])}</b>
