@@ -69,7 +69,7 @@ export function ThresholdEditor({ member, sets, me, today, onChange }: {
           </label>
         ))}
         <label>Səbəb / mənbə <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
-        {err.length > 0 && <ul className="errors" role="alert">{err.map((e) => <li key={e}>{e}</li>)}</ul>}
+        {err.length > 0 && <div role="alert"><ul className="errors">{err.map((e) => <li key={e}>{e}</li>)}</ul></div>}
         <button className="primary" onClick={save}>Layihəni saxla</button>
         <p className="hint">Sistem hədd təklif etmir. Layihə başqa həkim təsdiqləyənə qədər işləmir; hər versiya saxlanılır.</p>
       </fieldset>
