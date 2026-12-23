@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { parseLinkCode } from './linkCode'
 import { AzOnly, useI18n } from './i18n/I18n'
 import { typed } from './i18n/inner'
@@ -144,6 +145,12 @@ export default function App() {
     localStorage.setItem('medasist.contrast', contrast ? '1' : '0')
   }, [contrast])
 
+  /** A part of the start page. From another signed-out screen the start page opens first, otherwise the part does not exist yet. */
+  const goTo = (id: string) => {
+    if (!document.getElementById(id)) flushSync(() => setScreen({ name: 'home' }))
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const update = (next: typeof db) => { setDb(next); save(next) }
   /** Applied to the current state, never to a copy taken before a wait (the signature check takes about a second). */
   const changeNurse = (f: (d: NurseData) => NurseData) => setDb((cur) => { const next = { ...cur, nurse: f(cur.nurse) }; save(next); return next })
@@ -177,7 +184,7 @@ export default function App() {
       <header className="topbar">
         <button className="brand" onClick={() => { setScreen({ name: 'home' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('brand.home')}>{t('brand')}</button>
         <nav className="navlinks" aria-label={t('nav.menu')}>
-          {!user && <><a href="#kime">{t('nav.who')}</a><a href="#nece">{t('nav.how')}</a></>}
+          {!user && <><a href="#kime" onClick={(e) => { e.preventDefault(); goTo('kime') }}>{t('nav.who')}</a><a href="#nece" onClick={(e) => { e.preventDefault(); goTo('nece') }}>{t('nav.how')}</a></>}
           <button onClick={() => setScreen({ name: 'care' })}>{t('nav.care')}</button>
           <button onClick={() => setScreen({ name: 'support' })}>{t('nav.training')}</button>
           {user?.role === 'family' && <button onClick={() => setScreen({ name: 'psych' })}>{t('nav.psych')}</button>}
@@ -204,7 +211,7 @@ export default function App() {
             )}
           </div>
           {user ? <button onClick={logout}>{t('nav.logout')}</button>
-            : <button className="cta" onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth' })}>{t('nav.login')}</button>}
+            : <button className="cta" onClick={() => goTo('login')}>{t('nav.login')}</button>}
         </div>
       </header>
 
