@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { WorkStats } from './nurse/WorkStats'
 import { proStats } from './nurse/stats'
+import { nurseText } from './nurse/text'
 import type { Appointment, Pro, Review, Work } from './types'
 import { uid } from './store'
 import { useStartOnChange } from './focusHeading'
@@ -20,10 +21,11 @@ const initials = (n: string) => n.replace(/^Dr\.\s*/, '').split(/\s+/).slice(0, 
 export function freeSlots(p: Pro, date: Date, apps: Appointment[]): string[] {
   const wd = p.hours.find((h) => h.day === dow(date))
   if (!wd) return []
-  const taken = new Set(apps.filter((a) => a.proId === p.id && a.date === ymd(date) && a.status === 'ödənilib').map((a) => a.time))
+  // whole intervals, because the specialist may have changed the visit length since the booking
+  const taken = apps.filter((a) => a.proId === p.id && a.date === ymd(date) && a.status === 'ödənilib').map((a) => [toMin(a.time), toMin(a.time) + (a.slotMin ?? p.slotMin)])
   const nowMin = ymd(date) === ymd(new Date()) ? new Date().getHours() * 60 + new Date().getMinutes() + 30 : -1
   const out: string[] = []
-  for (let m = toMin(wd.from); m + p.slotMin <= toMin(wd.to); m += p.slotMin) if (m > nowMin && !taken.has(toTime(m))) out.push(toTime(m))
+  for (let m = toMin(wd.from); m + p.slotMin <= toMin(wd.to); m += p.slotMin) if (m > nowMin && !taken.some(([from, to]) => m < to && from < m + p.slotMin)) out.push(toTime(m))
   return out
 }
 
@@ -164,7 +166,10 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
   const [tab, setTab] = useState<'işlər' | 'rəylər' | 'məlumat' | 'görüş'>('işlər')
   const [view, setView] = useState<Work | null>(null)
   const r = rating(p, reviews)
-  const done = apps.filter((a) => a.proId === p.id && a.status === 'ödənilib' && a.date < ymd(new Date())).length
+  // Same rule as WorkStats: under 5 is not shown, also when it could be found by subtracting the yearly numbers from the total
+  const stats = proStats(p.id, apps, ymd(new Date()))
+  const done = stats.reduce((sum, y) => sum + y.visits, 0)
+  const visits = done < 5 ? nurseText(lang).fewer : stats.some((y) => y.visits < 5) ? '5+' : done
 
   return (
     <section className="profile-ig">
@@ -176,7 +181,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
           <div><b>{p.works.length}</b><span>{tx('iş')}</span></div>
           <div><b>{r.count ? r.avg.toFixed(1) : '—'}</b><span>{tx('reytinq')}</span></div>
           <div><b>{r.count}</b><span>{tx('rəy')}</span></div>
-          <div><b>{done}</b><span>{lang === 'en' ? 'visits' : 'görüş'}</span></div>
+          <div><b>{visits}</b><span>{lang === 'en' ? 'visits' : 'görüş'}</span></div>
         </div>
       </div>
       <h2>{p.name} {p.verified && <span className="tick">✔</span>}</h2>
@@ -232,7 +237,7 @@ function ProProfile({ p, apps, reviews, fin, onBook, onBack }: { p: Pro; apps: A
         <div className="card">
           <p>🌐 {tx('Dillər')}: {p.languages.join(', ')} · {tx('Forma')}: {p.modes.map((m) => tx(m)).join(' / ')} · {tx('{n} dəq', { n: p.slotMin })}</p>
           <p className="msub">{tx('Təhsil')}: {typed(lang, p.education)}</p>
-          <WorkStats open since={p.since} stats={proStats(p.id, apps, ymd(new Date()))} />
+          <WorkStats open since={p.since} stats={stats} />
           <h3>{tx('İş saatları')}</h3>
           <div className="tablewrap" tabIndex={0} role="region" aria-label={tx('İş saatları')}><table><tbody>{p.hours.map((h) => <tr key={h.day}><td>{DAYS[lang][h.day]}</td><td>{h.from} – {h.to}</td></tr>)}</tbody></table></div>
         </div>
@@ -281,7 +286,7 @@ function Booking({ p, apps, fin, onBook }: { p: Pro; apps: Appointment[]; fin: s
           <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             {tx('{price} ₼ ödənişi təsdiqləyirəm (demo — real ödəniş hələ qoşulmayıb)', { price: p.price })}</label>
           <button className="primary big" disabled={!time || !agree} onClick={() => {
-            const a: Appointment = { id: uid(), proId: p.id, patientFin: fin, date: ymd(days[day]), time, mode, price: p.price, status: 'ödənilib', reason: reason.trim(), createdAt: new Date().toISOString() }
+            const a: Appointment = { id: uid(), proId: p.id, patientFin: fin, date: ymd(days[day]), time, slotMin: p.slotMin, mode, price: p.price, status: 'ödənilib', reason: reason.trim(), createdAt: new Date().toISOString() }
             onBook(a); setDone(a)
           }}>{tx('Ödə və təsdiqlə')}</button>
         </>

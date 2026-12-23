@@ -10,6 +10,16 @@ describe('#21 k-anonymity', () => {
       .toEqual({ cells: [{ group: 'F', count: null, suppressed: true }, { group: 'M', count: 12, suppressed: false }, { group: 'X', count: null, suppressed: true }], total: null })
     expect(suppress([{ group: 'F', count: 10 }, { group: 'M', count: 12 }], 5).total).toBe(22)
   })
+  it('another dimension cannot give the total that a hidden small group needs', () => {
+    // 10 women, one man, one unknown; everyone has the same condition, so its count would be the exact total (12 - 10 = 2 people in 2 groups)
+    const ms = [...Array(10).fill('F'), 'M', '?'].map((sex, i) => m(String(i), sex)), ids = ms.map((x) => x.id)
+    const sex = aggregate(ms, ids, 'sex', 5, 2026)
+    expect(sex).toMatchObject({ total: null, cells: [{ group: '?', count: null }, { group: 'F', count: 10 }, { group: 'M', count: null }] })
+    for (const d of ['age', 'condition'] as const) expect(aggregate(ms, ids, d, 5, 2026)).toEqual({ released: true, k: 5, cells: [], total: null, withheld: true })
+    // two dimensions with small groups: only the first one shows numbers
+    const two = ms.map((x, i) => (i < 2 ? { ...x, birthYear: 1990 } : x))
+    expect(aggregate(two, ids, 'age', 5, 2026)).toMatchObject({ cells: [], withheld: true })
+  })
   it('releases nothing without a configured k', () => {
     expect(aggregate([m('1', 'F')], ['1'], 'sex', null, 2026)).toEqual({ released: false })
     expect(aggregate([m('1', 'F')], ['1'], 'sex', 1, 2026)).toEqual({ released: false })

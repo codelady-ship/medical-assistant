@@ -177,6 +177,7 @@ export interface Appointment {
   patientFin: string
   date: string // YYYY-MM-DD
   time: string // HH:MM
+  slotMin?: number // length when booked; missing in old records
   mode: 'onlayn' | 'oflayn'
   price: number
   status: 'ödənilib' | 'ləğv edilib'

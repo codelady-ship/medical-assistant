@@ -1,4 +1,5 @@
 import type { DialysisReading } from '../types'
+import { fold } from '../urgent'
 
 /**
  * #12 prototype logic — mirrors backend PsychologyService / ChronicService / CrisisProtocol.
@@ -55,8 +56,8 @@ const KEYWORDS: Record<'self-harm' | 'violence', string[]> = {
     'abuse', 'abused', 'меня бьет', 'насилие'],
 }
 export function crisisCheck(text: string): 'self-harm' | 'violence' | null {
-  const t = text.toLowerCase()
-  for (const c of ['self-harm', 'violence'] as const) if (KEYWORDS[c].some((k) => t.includes(k))) return c
+  const t = fold(text) // İ and I both become i, in the text and in the list
+  for (const c of ['self-harm', 'violence'] as const) if (KEYWORDS[c].some((k) => t.includes(fold(k)))) return c
   return null
 }
 

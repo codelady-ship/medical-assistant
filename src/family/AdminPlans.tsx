@@ -12,15 +12,16 @@ const PROBLEM: Record<PlanProblem, string> = { price: 'Qiymət 0–10000 ₼ ara
  * Entitlements are product features; no plan carries clinical record access (B127).
  */
 export function AdminPlans({ config, onSave, today }: { config: PlanConfig[]; onSave: (c: PlanConfig[]) => void; today: string }) {
-  const [rows, setRows] = useState(config)
+  const [rows, setRows] = useState(() => config.map((c) => ({ ...c, price: c.price === null ? '' : String(c.price), maxMembers: String(c.maxMembers) }))) // text while typing: "9." is not a number yet
   const [err, setErr] = useState<Record<string, PlanProblem[]>>({})
   const [saved, setSaved] = useState(false)
-  const set = (i: number, patch: Partial<PlanConfig>) => { setSaved(false); setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r))) }
+  const set = (i: number, patch: Partial<(typeof rows)[number]>) => { setSaved(false); setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r))) }
   const save = () => {
-    const e = Object.fromEntries(rows.map((r) => [r.plan, validatePlan(r)]).filter(([, p]) => p.length))
+    const next: PlanConfig[] = rows.map((r) => ({ ...r, price: r.price.trim() === '' ? null : Number(r.price.replace(',', '.')), maxMembers: Number(r.maxMembers) }))
+    const e = Object.fromEntries(next.map((r) => [r.plan, validatePlan(r)]).filter(([, p]) => p.length))
     setErr(e)
     if (Object.keys(e).length) return
-    onSave(rows.map((r, i) => (JSON.stringify(r) === JSON.stringify(config[i]) ? r : { ...r, updatedAt: today })))
+    onSave(next.map((r, i) => (JSON.stringify(r) === JSON.stringify(config[i]) ? r : { ...r, updatedAt: today })))
     setSaved(true)
   }
   return (
@@ -34,10 +35,10 @@ export function AdminPlans({ config, onSave, today }: { config: PlanConfig[]; on
             {rows.map((r, i) => (
               <tr key={r.plan}>
                 <th scope="row">{TITLE[r.plan]}</th>
-                <td><input aria-label={`${TITLE[r.plan]} qiyməti`} inputMode="decimal" value={r.price ?? ''} placeholder="təyin edilməyib"
-                  onChange={(e) => set(i, { price: e.target.value.trim() === '' ? null : Number(e.target.value.replace(',', '.')) })} /></td>
+                <td><input aria-label={`${TITLE[r.plan]} qiyməti`} inputMode="decimal" value={r.price} placeholder="təyin edilməyib"
+                  onChange={(e) => set(i, { price: e.target.value })} /></td>
                 <td><input aria-label={`${TITLE[r.plan]} maksimum üzv`} inputMode="numeric" value={r.maxMembers}
-                  onChange={(e) => set(i, { maxMembers: Number(e.target.value) })} /></td>
+                  onChange={(e) => set(i, { maxMembers: e.target.value })} /></td>
                 <td><input type="checkbox" aria-label={`${TITLE[r.plan]} aktivdir`} checked={r.active} onChange={(e) => set(i, { active: e.target.checked })} /></td>
                 <td>{r.updatedAt}</td>
               </tr>

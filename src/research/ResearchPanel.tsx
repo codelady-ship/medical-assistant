@@ -18,6 +18,8 @@ export function ResearchPanel({ members, config, year }: { members: Member[]; co
       </div>
       {!a.released ? (
         <p role="status" className="badge warn">Kiçik qrup həddi (k) admin tərəfindən təyin edilməyib — məlumat açılmır.</p>
+      ) : a.withheld ? (
+        <p role="status" className="badge warn">Bu ölçü gizlədilib: başqa ölçüdəki kiçik qrupun sayı buradan hesablana bilər.</p>
       ) : (
         <>
           <table aria-label="Aqreqat">

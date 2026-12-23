@@ -328,7 +328,8 @@ export default function App() {
           <AzOnly><PsychSessions fin={user.fin} sessions={db.sessions} onResearch={research} onBack={() => setScreen({ name: 'home' })}
             onFindPro={() => setScreen({ name: 'pros', kind: 'psixoloq' })} onFamily={() => setScreen({ name: 'family' })}
             name={db.names[user.fin] || 'Psixoloq'} onRename={(n) => update({ ...db, names: { ...db.names, [user.fin]: n } })}
-            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions.filter((x) => x.id !== ses.id), ses] }; save(next); return next })} /></AzOnly>
+            onSave={(ses) => setDb((cur) => { const next = { ...cur, sessions: [...cur.sessions, ses] }; save(next); return next })}
+            onChange={(id, f) => setDb((cur) => { const next = { ...cur, sessions: cur.sessions.map((x) => (x.id === id ? f(x) : x)) }; save(next); return next })} /></AzOnly>
         )}
 
         {user?.role === 'family' && screen.name === 'family' && (
@@ -354,10 +355,10 @@ export default function App() {
         )}
 
         {user?.role === 'psychologist' && screen.name === 'home' && (
-          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
+          <AzOnly><PsychWorkspace extra={(id) => hasGrant(db.psychology, id, user.fin, 'medicines') && <GivenList memberId={id} data={db.nurse} />} fin={user.fin} pros={db.pros} members={db.members} data={db.psychology} today={today()} onChange={(psychology) => update({ ...db, psychology })} /></AzOnly>
         )}
         {(user?.role === 'psychologist' || user?.role === 'doctor') && screen.name === 'home' && (
-          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans}
+          <AzOnly><PsychologistView sessions={db.sessions} members={db.members} history={db.history} psych={db.psych} plans={db.carePlans} pros={db.pros} grants={db.psychology}
             me={{ fin: user.fin, role: user.role === 'doctor' ? 'həkim' : 'psixoloq', name: db.pros.find((p) => p.fin === user.fin)?.name }}
             onPlan={(p) => update({ ...db, carePlans: [...db.carePlans, p] })} /></AzOnly>
         )}

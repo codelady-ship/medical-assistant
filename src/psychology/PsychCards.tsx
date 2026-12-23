@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n/I18n'
 import type { DialysisReading, Member, Pro } from '../types'
-import { CALCULATORS, CRISIS_CONTACTS, METRIC, crisisCheck, TEMPLATES, grant, latest, revoke, visibleNotes, type PsychData, type TemplateKey, type Tier, type Viewer } from './psych'
+import { bookable, isVerifiedPro } from '../directory/directory'
+import { CALCULATORS, CRISIS_CONTACTS, METRIC, crisisCheck, TEMPLATES, grant, hasGrant, latest, revoke, visibleNotes, type PsychData, type TemplateKey, type Tier, type Viewer } from './psych'
 
 const TIER_TEXT: Record<Tier, string> = { private: 'Şəxsi (yalnız müəllif)', 'shared-summary': 'Pasiyentlə paylaşılan xülasə', safety: 'Həkim üçün təhlükəsizlik məlumatı' }
 const id = () => Math.random().toString(36).slice(2, 10)
 
 /** #12 A156/A157/A160/A162 — psychologist workspace: only patients who granted access are listed. */
-export function PsychWorkspace({ fin, members, data, today, onChange, extra }: {
+export function PsychWorkspace({ fin, pros, members, data, today, onChange, extra }: {
   extra?: (memberId: string) => React.ReactNode
-  fin: string; members: Member[]; data: PsychData; today: string; onChange: (d: PsychData) => void
+  fin: string; pros: Pro[]; members: Member[]; data: PsychData; today: string; onChange: (d: PsychData) => void
 }) {
-  const mine = members.filter((m) => data.grants.some((g) => g.memberId === m.id && g.granteeFin === fin && g.scope === 'psychology'))
+  const verified = isVerifiedPro(pros, fin)
+  const mine = verified ? members.filter((m) => hasGrant(data, m.id, fin, 'psychology')) : []
   const [sel, setSel] = useState<string>('')
   const [tier, setTier] = useState<Tier>('private')
   const [body, setBody] = useState('')
@@ -22,7 +24,7 @@ export function PsychWorkspace({ fin, members, data, today, onChange, extra }: {
     <section className="card" aria-labelledby="pw-h">
       <h2 id="pw-h">Psixoloq iş sahəsi</h2>
       <p className="msub">Yalnız sizə giriş vermiş pasiyentlər görünür. Qeydlər dəyişdirilmir və ümumi tibbi tarixçədə göstərilmir. Psixoloq resept yaza bilməz.</p>
-      {!mine.length ? <p role="status">Hələ heç bir pasiyent sizə giriş verməyib.</p> : (
+      {!mine.length ? <p role="status">{verified ? 'Hələ heç bir pasiyent sizə giriş verməyib.' : 'Profiliniz təsdiqli deyil — pasiyent məlumatları açılmır.'}</p> : (
         <>
           <label htmlFor="pw-p">Pasiyent</label>
           <select id="pw-p" value={m?.id} onChange={(e) => setSel(e.target.value)}>
@@ -74,7 +76,7 @@ export function PsychPatientCard({ member, viewer, pros, data, today, onChange, 
   if (notes === null) return null   // family members, admins, researchers: nothing, not even that it exists
   const grants = data.grants.filter((g) => g.memberId === member.id)
   const add = (scope: 'psychology' | 'safety' | 'medicines') => {
-    const p = pros.find((x) => x.fin === fin.trim().toUpperCase())
+    const p = pros.find((x) => x.fin === fin.trim().toUpperCase() && bookable(x))
     if (!p) return setErr('Bu FİN ilə təsdiqli mütəxəssis tapılmadı')
     try {
       onChange(grant(data, member.id, p.fin, p.kind === 'psixoloq' ? 'psychologist' : 'doctor', scope, today))
