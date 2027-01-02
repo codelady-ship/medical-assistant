@@ -1,0 +1,4 @@
+version: 1
+description: "Does this change bring in a security vulnerability?"
+model: opus
+tools: [findings, code]
